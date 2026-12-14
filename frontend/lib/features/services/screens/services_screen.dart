@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/icons/app_icons.dart';
+import '../../../core/theme/app_colors.dart';
 import '../data/services_data.dart';
 import '../models/service_model.dart';
 import '../widgets/character_card.dart';
@@ -102,11 +103,18 @@ class _ServicesScreenState extends State<ServicesScreen>
   @override
   Widget build(BuildContext context) {
     final glow = _selected.characterColor;
+    final colors = context.colors;
+    // Light mode: soft glow on the light background. Dark mode: the night
+    // scene from Figma.
+    final middle = colors.isDark
+        ? const Color(0xFF1B1238)
+        : const Color(0xFFF1ECFF);
+    final edge = colors.isDark ? ClicksoneColors.background : colors.background;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: colors.statusBar,
       child: Scaffold(
-        backgroundColor: ClicksoneColors.background,
+        backgroundColor: edge,
         body: TweenAnimationBuilder<Color?>(
           tween: ColorTween(end: glow),
           duration: const Duration(milliseconds: 700),
@@ -116,9 +124,11 @@ class _ServicesScreenState extends State<ServicesScreen>
                 center: const Alignment(0, -0.1),
                 radius: 1.0,
                 colors: [
-                  (color ?? glow).withValues(alpha: 0.28),
-                  const Color(0xFF1B1238),
-                  ClicksoneColors.background,
+                  (color ?? glow).withValues(
+                    alpha: colors.isDark ? 0.28 : 0.22,
+                  ),
+                  middle,
+                  edge,
                 ],
                 stops: const [0, 0.55, 1],
               ),
@@ -215,10 +225,10 @@ class _Header extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'What We Do',
             style: TextStyle(
-              color: Colors.white,
+              color: context.colors.text,
               fontSize: 28,
               fontWeight: FontWeight.w800,
             ),

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:clicksone_app/app/app_shell.dart';
 import 'package:clicksone_app/app/clicksone_app.dart';
 import 'package:clicksone_app/app/theme.dart';
+import 'package:clicksone_app/features/messages/screens/conversation_detail_screen.dart';
 import 'package:clicksone_app/features/messages/screens/messages_inbox_screen.dart';
 import 'package:clicksone_app/features/profile/screens/profile_screen.dart';
 import 'package:clicksone_app/shared/widgets/gradient_button.dart';
@@ -152,9 +153,7 @@ void main() {
     expect(find.text('No conversations found'), findsOneWidget);
   });
 
-  testWidgets('Messages conversation shows pending detail status', (
-    tester,
-  ) async {
+  testWidgets('Tapping a conversation opens its chat', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         theme: ClicksoneTheme.light,
@@ -163,11 +162,9 @@ void main() {
     );
 
     await tester.tap(find.text('Clicks Team'));
-    await tester.pump();
-    expect(
-      find.text('Conversation details are pending messaging integration.'),
-      findsOneWidget,
-    );
+    await tester.pumpAndSettle();
+    expect(find.byType(ConversationDetailScreen), findsOneWidget);
+    expect(find.text('Online'), findsOneWidget);
   });
 
   testWidgets('Profile renders all demo services and switches tabs', (

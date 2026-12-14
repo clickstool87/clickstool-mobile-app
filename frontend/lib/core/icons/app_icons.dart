@@ -34,7 +34,9 @@ abstract final class AppIcons {
 
   // Forms and account.
   static const email = Icons.mail_rounded;
+  static const emailOutline = Icons.mail_outline_rounded;
   static const lock = Icons.lock_rounded;
+  static const lockOutline = Icons.lock_outline_rounded;
   static const show = Icons.visibility_rounded;
   static const hide = Icons.visibility_off_rounded;
   static const location = Icons.location_on_rounded;
@@ -46,6 +48,10 @@ abstract final class AppIcons {
   static const clock = Icons.schedule_rounded;
   static const pending = Icons.hourglass_empty_rounded;
   static const chat = Icons.forum_rounded;
+  static const read = Icons.done_all_rounded;
+  static const sent = Icons.done_rounded;
+  static const notificationsActive = Icons.notifications_active_rounded;
+  static const notificationsOff = Icons.notifications_off_rounded;
 
   // Dark mode.
   static const darkMode = Icons.dark_mode_rounded;

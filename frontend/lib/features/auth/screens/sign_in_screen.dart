@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 
 import '../../../app/theme.dart';
@@ -151,7 +152,7 @@ class _Header extends StatelessWidget {
             child: IconButton(
               onPressed: onBack,
               tooltip: 'Back to Launch',
-              icon: const Icon(Icons.arrow_back, color: Colors.white),
+              icon: const Icon(AppIcons.back, color: Colors.white),
             ),
           ),
           const Align(
@@ -229,7 +230,7 @@ class _FormCard extends StatelessWidget {
             AuthField(
               controller: emailController,
               hintText: 'Email address',
-              prefixIcon: Icons.email_outlined,
+              prefixIcon: AppIcons.emailOutline,
               keyboardType: TextInputType.emailAddress,
               validator: emailValidator,
             ),
@@ -237,7 +238,7 @@ class _FormCard extends StatelessWidget {
             AuthField(
               controller: passwordController,
               hintText: 'Password',
-              prefixIcon: Icons.lock_outline,
+              prefixIcon: AppIcons.lockOutline,
               validator: passwordValidator,
               obscureText: !passwordVisible,
               onToggleVisibility: onTogglePassword,

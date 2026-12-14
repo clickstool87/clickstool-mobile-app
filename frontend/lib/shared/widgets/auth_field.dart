@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/icons/app_icons.dart';
 import '../../core/theme/app_colors.dart';
 
 class AuthField extends StatelessWidget {
@@ -45,9 +46,7 @@ class AuthField extends StatelessWidget {
                 tooltip: obscureText ? 'Show password' : 'Hide password',
                 onPressed: onToggleVisibility,
                 icon: Icon(
-                  obscureText
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
+                  obscureText ? AppIcons.hide : AppIcons.show,
                   size: 17,
                   color: context.colors.mutedText,
                 ),

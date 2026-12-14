@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/dark_mode_toggle.dart';
 import '../../../core/theme/theme_scope.dart';
@@ -182,7 +183,7 @@ class _ProfileHeader extends StatelessWidget {
               IconButton(
                 onPressed: onSettings,
                 tooltip: 'Settings',
-                icon: const Icon(Icons.settings_outlined, color: Colors.white),
+                icon: const Icon(AppIcons.settings, color: Colors.white),
               ),
             ],
           ),
@@ -242,11 +243,7 @@ class _ProfileHeader extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                Icons.location_on_outlined,
-                color: Color(0xFFE2DAFF),
-                size: 14,
-              ),
+              Icon(AppIcons.location, color: Color(0xFFE2DAFF), size: 14),
               SizedBox(width: 3),
               Text(
                 profile?.location ?? 'Lahore, Pakistan',
@@ -300,15 +297,10 @@ class ProfileServiceRow extends StatelessWidget {
               color: context.colors.primarySoft,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Center(
-              child: Text(
-                service.icon,
-                style: const TextStyle(
-                  color: ClicksoneColors.purple,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+            child: Icon(
+              profileServiceIcon(service.name),
+              color: ClicksoneColors.purple,
+              size: 22,
             ),
           ),
           const SizedBox(width: 12),
@@ -394,4 +386,28 @@ class _SettingsSheet extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The icon for a service row, picked from its name so it matches the
+/// Services screen (no text symbols or emojis).
+IconData profileServiceIcon(String name) {
+  final n = name.toLowerCase();
+  if (n.contains('logo') || n.contains('brand')) return AppIcons.branding;
+  if (n.contains('web')) return AppIcons.website;
+  if (n.contains('social')) return AppIcons.socialMedia;
+  if (n.contains('video')) return AppIcons.video;
+  if (n.contains('motion')) return AppIcons.motion;
+  if (n.contains('ui') || n.contains('ux')) return AppIcons.uiUx;
+  if (n.contains('presentation')) return AppIcons.presentation;
+  if (n.contains('print')) return AppIcons.print;
+  if (n.contains('illustration')) return AppIcons.illustration;
+  if (n.contains('advert') || n.contains('marketing')) {
+    return AppIcons.advertising;
+  }
+  if (n.contains('commerce')) return AppIcons.ecommerce;
+  if (n.contains('newsletter') || n.contains('email')) {
+    return AppIcons.newsletter;
+  }
+  if (n.contains('fashion')) return AppIcons.fashion;
+  return AppIcons.graphic;
 }

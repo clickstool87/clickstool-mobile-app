@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/icons/app_icons.dart';
 import '../core/theme/app_colors.dart';
 
 import 'theme.dart';
@@ -20,7 +21,7 @@ class PendingTabScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(
-                Icons.hourglass_empty_rounded,
+                AppIcons.pending,
                 color: ClicksoneColors.purple,
                 size: 36,
               ),

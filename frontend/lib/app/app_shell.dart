@@ -44,6 +44,8 @@ class _MainShellState extends State<MainShell> {
         ? ProfileRepository(widget.api!, widget.accessToken!)
         : null;
     return Scaffold(
+      // Behind the nav bar and home indicator.
+      backgroundColor: context.colors.surface,
       // Status bar icons follow light/dark mode; a tab such as Services can
       // still ask for light icons with its own region.
       body: AnnotatedRegion<SystemUiOverlayStyle>(

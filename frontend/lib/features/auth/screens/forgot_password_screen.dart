@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 
 import '../../../app/theme.dart';
@@ -123,7 +124,7 @@ class _ForgotPasswordHeader extends StatelessWidget {
             child: IconButton(
               onPressed: onBack,
               tooltip: 'Back to Sign In',
-              icon: const Icon(Icons.arrow_back, color: Colors.white),
+              icon: const Icon(AppIcons.back, color: Colors.white),
             ),
           ),
           const Align(
@@ -202,7 +203,7 @@ class _ForgotPasswordCard extends StatelessWidget {
             AuthField(
               controller: emailController,
               hintText: 'Email address',
-              prefixIcon: Icons.email_outlined,
+              prefixIcon: AppIcons.emailOutline,
               keyboardType: TextInputType.emailAddress,
               validator: emailValidator,
             ),

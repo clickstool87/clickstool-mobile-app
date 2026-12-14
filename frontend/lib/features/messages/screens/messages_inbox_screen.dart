@@ -1,17 +1,29 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 
 import '../../../app/theme.dart';
 import '../data/messages_repository.dart';
+import '../models/app_notification.dart';
 import '../models/conversation.dart';
+import '../widgets/messages_header.dart';
 import 'conversation_detail_screen.dart';
+import 'notifications_screen.dart';
 
 class MessagesInboxScreen extends StatefulWidget {
-  const MessagesInboxScreen({this.onOpenProfile, this.repository, super.key});
+  const MessagesInboxScreen({
+    this.onOpenProfile,
+    this.repository,
+    this.notifications,
+    super.key,
+  });
 
   final VoidCallback? onOpenProfile;
   final MessagesRepository? repository;
+
+  /// Defaults to the app-wide [appNotifications].
+  final NotificationsController? notifications;
 
   @override
   State<MessagesInboxScreen> createState() => _MessagesInboxScreenState();
@@ -62,37 +74,26 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
     super.dispose();
   }
 
+  NotificationsController get _notifications =>
+      widget.notifications ?? appNotifications;
+
   void _openConversation(Conversation conversation) {
-    if (widget.repository != null && conversation.id != null) {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => ConversationDetailScreen(
-            conversation: conversation,
-            repository: widget.repository!,
-          ),
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ConversationDetailScreen(
+          conversation: conversation,
+          repository: widget.repository,
         ),
-      );
-      return;
-    }
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Conversation details are pending messaging integration.',
-          ),
-        ),
-      );
+      ),
+    );
   }
 
-  void _showNotificationsPending() {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Notifications are pending backend integration.'),
-        ),
-      );
+  void _openNotifications() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NotificationsScreen(controller: _notifications),
+      ),
+    );
   }
 
   @override
@@ -110,7 +111,8 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
                 setState(() => _query = value);
                 if (widget.repository != null) _loadConversations();
               },
-              onNotifications: _showNotificationsPending,
+              notifications: _notifications,
+              onNotifications: _openNotifications,
             ),
             Expanded(
               child: _error != null
@@ -147,11 +149,13 @@ class _MessagesHeader extends StatelessWidget {
   const _MessagesHeader({
     required this.controller,
     required this.onChanged,
+    required this.notifications,
     required this.onNotifications,
   });
 
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
+  final NotificationsController notifications;
   final VoidCallback onNotifications;
 
   @override
@@ -188,7 +192,7 @@ class _MessagesHeader extends StatelessWidget {
                     onPressed: onNotifications,
                     tooltip: 'Notifications',
                     icon: const Icon(
-                      Icons.notifications_none_rounded,
+                      AppIcons.notifications,
                       color: Colors.white,
                       size: 24,
                     ),
@@ -196,24 +200,31 @@ class _MessagesHeader extends StatelessWidget {
                   Positioned(
                     top: 3,
                     right: 3,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFF5A6D),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFF6732FF)),
-                      ),
-                      child: const Text(
-                        '3',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                    child: ValueListenableBuilder<List<AppNotification>>(
+                      valueListenable: notifications,
+                      builder: (context, _, _) {
+                        final unread = notifications.unreadCount;
+                        if (unread == 0) return const SizedBox.shrink();
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFF5A6D),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFF6732FF)),
+                          ),
+                          child: Text(
+                            '$unread',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -228,13 +239,13 @@ class _MessagesHeader extends StatelessWidget {
             textInputAction: TextInputAction.search,
             style: TextStyle(color: context.colors.text, fontSize: 12),
             decoration: InputDecoration(
-              hintText: 'Search messages',
+              hintText: 'Search conversations...',
               hintStyle: TextStyle(
                 color: context.colors.mutedText,
                 fontSize: 12,
               ),
               prefixIcon: Icon(
-                Icons.search_rounded,
+                AppIcons.search,
                 color: context.colors.mutedText,
                 size: 19,
               ),
@@ -246,7 +257,7 @@ class _MessagesHeader extends StatelessWidget {
                         controller.clear();
                         onChanged('');
                       },
-                      icon: const Icon(Icons.close, size: 17),
+                      icon: const Icon(AppIcons.close, size: 17),
                     ),
               filled: true,
               fillColor: context.colors.surface.withValues(alpha: 0.96),
@@ -289,7 +300,7 @@ class _ConversationRow extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              _TeamAvatar(label: conversation.avatarLabel),
+              LetterAvatar(label: conversation.avatarLabel, online: true),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -345,45 +356,6 @@ class _ConversationRow extends StatelessWidget {
   }
 }
 
-class _TeamAvatar extends StatelessWidget {
-  const _TeamAvatar({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 51,
-      height: 51,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF7C46FF), Color(0xFF32137D)],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: ClicksoneColors.purple.withValues(alpha: 0.2),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Center(
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _UnreadCount extends StatelessWidget {
   const _UnreadCount({required this.count});
 
@@ -429,7 +401,7 @@ class _EmptyMessagesState extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               child: const Icon(
-                Icons.forum_outlined,
+                AppIcons.chat,
                 color: ClicksoneColors.purple,
                 size: 28,
               ),

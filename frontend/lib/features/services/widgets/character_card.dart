@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
 import '../models/service_model.dart';
 import 'flame_name.dart';
 
@@ -78,7 +79,7 @@ class CharacterCard extends StatelessWidget {
               maxLines: 2,
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Colors.white.withValues(alpha: 0.85),
+                color: context.colors.text.withValues(alpha: 0.85),
                 fontSize: 14,
                 fontWeight: FontWeight.w500,
               ),
