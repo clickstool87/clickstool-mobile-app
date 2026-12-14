@@ -1,0 +1,273 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:clicksone_app/app/app_shell.dart';
+import 'package:clicksone_app/app/clicksone_app.dart';
+import 'package:clicksone_app/app/theme.dart';
+import 'package:clicksone_app/features/messages/screens/messages_inbox_screen.dart';
+import 'package:clicksone_app/features/profile/screens/profile_screen.dart';
+import 'package:clicksone_app/shared/widgets/gradient_button.dart';
+
+void main() {
+  testWidgets('Get Started opens the Sign In screen', (tester) async {
+    await tester.pumpWidget(const ClicksoneApp(testMode: true));
+
+    expect(find.text('Clicksone'), findsOneWidget);
+    await tester.tap(find.text('Get Started'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('Email address'), findsOneWidget);
+    expect(find.text('Password'), findsOneWidget);
+  });
+
+  testWidgets('Launch Sign in link opens Sign In and Back returns', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ClicksoneApp(testMode: true));
+
+    await tester.tap(find.text('Already have an account? Sign in'));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome back'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Back to Launch'));
+    await tester.pumpAndSettle();
+    expect(find.text('Get Started'), findsOneWidget);
+  });
+
+  testWidgets('Android back from Sign In returns to Launch', (tester) async {
+    await tester.pumpWidget(const ClicksoneApp(testMode: true));
+    await tester.tap(find.text('Get Started'));
+    await tester.pumpAndSettle();
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Get Started'), findsOneWidget);
+    expect(find.text('Welcome back'), findsNothing);
+  });
+
+  testWidgets('Sign In validates email and required password', (tester) async {
+    await tester.pumpWidget(const ClicksoneApp(testMode: true));
+    await tester.tap(find.text('Get Started'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.widgetWithText(GradientButton, 'Sign In'));
+    await tester.pump();
+    expect(find.text('Email is required'), findsOneWidget);
+    expect(find.text('Password is required'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField).first, 'not-an-email');
+    await tester.enterText(find.byType(TextFormField).last, 'secret');
+    await tester.tap(find.widgetWithText(GradientButton, 'Sign In'));
+    await tester.pump();
+    expect(find.text('Enter a valid email address'), findsOneWidget);
+
+    await tester.enterText(
+      find.byType(TextFormField).first,
+      'person@example.com',
+    );
+    await tester.tap(find.widgetWithText(GradientButton, 'Sign In'));
+    await tester.pump();
+    expect(
+      find.text('Sign in is ready for backend integration.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Password visibility toggle changes the field mode', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ClicksoneApp(testMode: true));
+    await tester.tap(find.text('Get Started'));
+    await tester.pumpAndSettle();
+
+    final passwordField = find.byType(EditableText).last;
+    expect(tester.widget<EditableText>(passwordField).obscureText, isTrue);
+    await tester.tap(find.byTooltip('Show password'));
+    await tester.pump();
+    expect(tester.widget<EditableText>(passwordField).obscureText, isFalse);
+  });
+
+  testWidgets('Forgot Password validates email and returns to Sign In', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ClicksoneApp(testMode: true));
+    await tester.tap(find.text('Get Started'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SingleChildScrollView), findsOneWidget);
+
+    await tester.tap(find.text('Forgot Password?'));
+    await tester.pumpAndSettle();
+    expect(find.text('Reset your password'), findsOneWidget);
+    expect(find.text('Back to Sign In'), findsOneWidget);
+    expect(find.byType(SingleChildScrollView), findsOneWidget);
+
+    await tester.tap(find.text('Send Reset Link'));
+    await tester.pump();
+    expect(find.text('Email is required'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField), 'not-an-email');
+    await tester.tap(find.text('Send Reset Link'));
+    await tester.pump();
+    expect(find.text('Enter a valid email address'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextFormField), 'person@example.com');
+    await tester.tap(find.text('Send Reset Link'));
+    await tester.pump();
+    expect(
+      find.text('Reset email delivery is pending backend integration.'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Back to Sign In'));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome back'), findsOneWidget);
+  });
+
+  testWidgets('Messages search filters by name and preview', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ClicksoneTheme.light,
+        home: const MessagesInboxScreen(),
+      ),
+    );
+
+    expect(find.text('Messages'), findsOneWidget);
+    expect(find.text('Clicks Team'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('messages-search')),
+      'project update',
+    );
+    await tester.pump();
+    expect(find.text('Clicks Team'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('messages-search')),
+      'does not exist',
+    );
+    await tester.pump();
+    expect(find.text('Clicks Team'), findsNothing);
+    expect(find.text('No conversations found'), findsOneWidget);
+  });
+
+  testWidgets('Messages conversation shows pending detail status', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ClicksoneTheme.light,
+        home: const MessagesInboxScreen(),
+      ),
+    );
+
+    await tester.tap(find.text('Clicks Team'));
+    await tester.pump();
+    expect(
+      find.text('Conversation details are pending messaging integration.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('Profile renders all demo services and switches tabs', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: ClicksoneTheme.light,
+        home: const MainShell(initialIndex: 3),
+      ),
+    );
+
+    expect(find.text('Profile'), findsNWidgets(2));
+    expect(find.text('Ayesha Khan'), findsOneWidget);
+    expect(find.text('DEMO DATA'), findsOneWidget);
+    expect(find.byType(ProfileServiceRow), findsNWidgets(3));
+    expect(find.text('Logo & Brand Identity'), findsOneWidget);
+    expect(find.text('Web Design & Dev'), findsOneWidget);
+    expect(find.text('Social Media Design'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pump();
+    expect(
+      find.text('Settings are pending the profile integration.'),
+      findsOneWidget,
+    );
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    expect(find.text('Video Editing'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('nav-messages')));
+    await tester.pumpAndSettle();
+    expect(find.text('Clicks Team'), findsOneWidget);
+  });
+
+  testWidgets('Messages and Profile share the four-tab navigation shell', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: MainShell(initialIndex: 2)),
+    );
+
+    expect(find.byKey(const ValueKey('nav-home')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nav-services')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nav-messages')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nav-profile')), findsOneWidget);
+    expect(find.text('Clicks Team'), findsOneWidget);
+    final messagesLabel = tester.widget<Text>(
+      find.descendant(
+        of: find.byKey(const ValueKey('nav-messages')),
+        matching: find.text('Messages'),
+      ),
+    );
+    expect(messagesLabel.style?.color, ClicksoneColors.purple);
+
+    await tester.tap(find.byKey(const ValueKey('nav-profile')));
+    await tester.pumpAndSettle();
+    expect(find.text('Ayesha Khan'), findsOneWidget);
+    final profileLabel = tester.widget<Text>(
+      find.descendant(
+        of: find.byKey(const ValueKey('nav-profile')),
+        matching: find.text('Profile'),
+      ),
+    );
+    expect(profileLabel.style?.color, ClicksoneColors.purple);
+
+    await tester.tap(find.byKey(const ValueKey('nav-messages')));
+    await tester.pumpAndSettle();
+    expect(find.text('Clicks Team'), findsOneWidget);
+  });
+
+  testWidgets('Named Messages and Profile routes mount inside MainShell', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ClicksoneApp(testMode: true));
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+
+    navigator.pushNamed('/messages');
+    await tester.pumpAndSettle();
+    expect(find.text('Clicks Team'), findsOneWidget);
+    expect(find.byKey(const ValueKey('nav-messages')), findsOneWidget);
+
+    navigator.pushNamed('/profile');
+    await tester.pumpAndSettle();
+    expect(find.text('Ayesha Khan'), findsOneWidget);
+    expect(find.byKey(const ValueKey('nav-profile')), findsOneWidget);
+  });
+
+  testWidgets('Forgot Password header arrow returns to Sign In', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ClicksoneApp(testMode: true));
+    await tester.tap(find.text('Get Started'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Forgot Password?'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Back to Sign In'));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome back'), findsOneWidget);
+  });
+}

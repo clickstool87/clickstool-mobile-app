@@ -1,0 +1,344 @@
+import 'package:flutter/material.dart';
+
+import '../../../app/theme.dart';
+import '../data/profile_repository.dart';
+import '../models/profile.dart';
+import '../models/profile_service.dart';
+
+class ProfileScreen extends StatefulWidget {
+  const ProfileScreen({this.onOpenMessages, this.repository, super.key});
+
+  final VoidCallback? onOpenMessages;
+  final ProfileRepository? repository;
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  Profile? _profile;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.repository != null) _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final profile = await widget.repository!.fetch();
+      if (mounted) setState(() => _profile = profile);
+    } on Exception catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    }
+  }
+
+  void _showSettingsPending(BuildContext context) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Settings are pending the profile integration.'),
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final profile = _profile;
+    final services = profile?.services ?? demoProfileServices;
+    return Scaffold(
+      backgroundColor: const Color(0xFFF8F7FC),
+      body: SafeArea(
+        bottom: false,
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: _ProfileHeader(
+                profile: profile,
+                onSettings: () => _showSettingsPending(context),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
+              sliver: SliverList(
+                delegate: SliverChildListDelegate([
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Active Services',
+                          style: TextStyle(
+                            color: ClicksoneColors.text,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: ClicksoneColors.purpleSoft,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          profile == null ? 'DEMO DATA' : 'LIVE DATA',
+                          style: TextStyle(
+                            color: ClicksoneColors.purple,
+                            fontSize: 8,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 13),
+                  if (_error != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        _error!,
+                        style: const TextStyle(color: Colors.red, fontSize: 11),
+                      ),
+                    ),
+                  for (final service in services) ...[
+                    ProfileServiceRow(service: service),
+                    const SizedBox(height: 10),
+                  ],
+                  const SizedBox(height: 3),
+                  Center(
+                    child: Text(
+                      profile == null
+                          ? 'Service details are sample values until the profile backend is connected.'
+                          : 'Services loaded from the local Clicksone API.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: ClicksoneColors.mutedText,
+                        fontSize: 9,
+                      ),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader({required this.onSettings, this.profile});
+
+  final VoidCallback onSettings;
+  final Profile? profile;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(20, 17, 20, 28),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF2F187A), Color(0xFF6732FF)],
+        ),
+        borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Profile',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: onSettings,
+                tooltip: 'Settings',
+                icon: const Icon(Icons.settings_outlined, color: Colors.white),
+              ),
+            ],
+          ),
+          const SizedBox(height: 17),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                width: 82,
+                height: 82,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.25),
+                  border: Border.all(color: Colors.white, width: 3),
+                ),
+                child: const Center(
+                  child: Text(
+                    'AK',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                right: 0,
+                bottom: 2,
+                child: Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF37B980),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 3),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            profile?.name ?? 'Ayesha Khan',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            profile?.email ?? 'ayesha.khan@example.com',
+            style: TextStyle(color: Color(0xFFE2DAFF), fontSize: 11),
+          ),
+          const SizedBox(height: 5),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.location_on_outlined,
+                color: Color(0xFFE2DAFF),
+                size: 14,
+              ),
+              SizedBox(width: 3),
+              Text(
+                profile?.location ?? 'Lahore, Pakistan',
+                style: TextStyle(color: Color(0xFFE2DAFF), fontSize: 10),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          Text(
+            profile == null ? 'DEMO PROFILE' : 'LIVE PROFILE',
+            style: TextStyle(
+              color: Color(0xFFE2DAFF),
+              fontSize: 8,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.7,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ProfileServiceRow extends StatelessWidget {
+  const ProfileServiceRow({required this.service, super.key});
+
+  final ProfileService service;
+
+  @override
+  Widget build(BuildContext context) {
+    final statusColor = Color(service.statusColor);
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF39206D).withValues(alpha: 0.05),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: ClicksoneColors.purpleSoft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Center(
+              child: Text(
+                service.icon,
+                style: const TextStyle(
+                  color: ClicksoneColors.purple,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  service.name,
+                  style: const TextStyle(
+                    color: ClicksoneColors.text,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  service.price,
+                  style: const TextStyle(
+                    color: ClicksoneColors.mutedText,
+                    fontSize: 10,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+              color: statusColor.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              service.status,
+              style: TextStyle(
+                color: statusColor,
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
