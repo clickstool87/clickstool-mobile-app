@@ -1,0 +1,30 @@
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class MessageResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    conversation_id: int
+    sender_id: int
+    body: str
+    created_at: datetime
+
+
+class ConversationResponse(BaseModel):
+    id: int
+    name: str
+    avatar_label: str
+    preview: str
+    timestamp: datetime | None
+    unread_count: int
+
+
+class ConversationDetailResponse(ConversationResponse):
+    messages: list[MessageResponse]
+
+
+class MessageCreate(BaseModel):
+    body: str = Field(min_length=1, max_length=5000)

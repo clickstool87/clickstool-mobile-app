@@ -1,0 +1,1 @@
+"""Clicksone FastAPI application."""
