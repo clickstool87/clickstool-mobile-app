@@ -50,8 +50,9 @@ class ServiceModel {
   /// Null until the images are added; a placeholder is shown instead.
   final String? characterImage;
 
-  /// Emoji shown in the coloured icon tile, as in the Figma design.
-  final String icon;
+  /// Icon shown in the coloured icon tile (the Figma emojis are
+  /// prototype placeholders only).
+  final IconData icon;
 
   /// Theme colour of the service: icon tile, header glow and Order button.
   final Color accentColor;

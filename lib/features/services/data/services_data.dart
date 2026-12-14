@@ -10,7 +10,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'branding-identity',
     title: 'Branding & Brand Identity',
-    icon: '🏷️',
+    icon: Icons.sell_outlined,
     accentColor: Color(0xFFF0714F),
     rating: 5.0,
     reviewCount: 87,
@@ -43,7 +43,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'ui-ux-design',
     title: 'UI/UX Design',
-    icon: '📐',
+    icon: Icons.design_services_outlined,
     accentColor: Color(0xFF5B3FE0),
     rating: 4.8,
     reviewCount: 56,
@@ -72,7 +72,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'website-design',
     title: 'Website & Web Design',
-    icon: '🖥️',
+    icon: Icons.desktop_windows_outlined,
     accentColor: Color(0xFF5FD3A8),
     rating: 4.8,
     reviewCount: 78,
@@ -105,7 +105,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'presentation-design',
     title: 'Presentation Design',
-    icon: '📊',
+    icon: Icons.bar_chart_rounded,
     accentColor: Color(0xFFE05A7E),
     rating: 4.9,
     reviewCount: 203,
@@ -134,7 +134,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'print-publication',
     title: 'Print & Publication',
-    icon: '📰',
+    icon: Icons.newspaper_outlined,
     accentColor: Color(0xFF6A4FD8),
     rating: 4.7,
     reviewCount: 39,
@@ -163,7 +163,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'motion-graphics',
     title: 'Motion Graphics',
-    icon: '🎬',
+    icon: Icons.movie_filter_outlined,
     accentColor: Color(0xFF9B2FE6),
     rating: 4.7,
     reviewCount: 45,
@@ -196,7 +196,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'video-multimedia',
     title: 'Video & Multimedia',
-    icon: '🎥',
+    icon: Icons.videocam_outlined,
     accentColor: Color(0xFFC8334F),
     rating: 4.8,
     reviewCount: 91,
@@ -229,7 +229,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'graphic-design',
     title: 'Graphic Design',
-    icon: '🎨',
+    icon: Icons.palette_outlined,
     accentColor: Color(0xFF6A3DF5),
     rating: 4.9,
     reviewCount: 124,
@@ -262,7 +262,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'illustration-art',
     title: 'Illustration & Art',
-    icon: '🖌️',
+    icon: Icons.brush_outlined,
     accentColor: Color(0xFF4A9AE8),
     rating: 4.9,
     reviewCount: 67,
@@ -295,7 +295,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'social-media-design',
     title: 'Social Media Design',
-    icon: '📱',
+    icon: Icons.phone_iphone_rounded,
     accentColor: Color(0xFFF0883A),
     rating: 4.9,
     reviewCount: 312,
@@ -328,7 +328,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'advertising-marketing',
     title: 'Advertising & Marketing',
-    icon: '📢',
+    icon: Icons.campaign_outlined,
     accentColor: Color(0xFFF07030),
     rating: 4.8,
     reviewCount: 138,
@@ -353,7 +353,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'ecommerce-design',
     title: 'Ecommerce Design',
-    icon: '🛒',
+    icon: Icons.shopping_cart_outlined,
     accentColor: Color(0xFF4CAF50),
     rating: 4.9,
     reviewCount: 52,
@@ -378,7 +378,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'email-newsletter',
     title: 'Email & Newsletter',
-    icon: '📧',
+    icon: Icons.mail_outline_rounded,
     accentColor: Color(0xFF3B82F6),
     rating: 4.9,
     reviewCount: 183,
@@ -406,7 +406,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'fashion-apparel',
     title: 'Fashion & Apparel',
-    icon: '👗',
+    icon: Icons.checkroom_outlined,
     accentColor: Color(0xFFE0A526),
     rating: 0,
     reviewCount: 0,

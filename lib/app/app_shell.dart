@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../features/messages/screens/messages_inbox_screen.dart';
 import '../features/profile/screens/profile_screen.dart';
@@ -33,13 +34,18 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: [
-          for (var i = 0; i < _tabs.length; i++)
-            // Pause animations on tabs that are not showing.
-            TickerMode(enabled: i == _currentIndex, child: _tabs[i]),
-        ],
+      // Dark status bar icons by default (light tabs); a tab such as
+      // Services can still ask for light icons with its own region.
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.dark,
+        child: IndexedStack(
+          index: _currentIndex,
+          children: [
+            for (var i = 0; i < _tabs.length; i++)
+              // Pause animations on tabs that are not showing.
+              TickerMode(enabled: i == _currentIndex, child: _tabs[i]),
+          ],
+        ),
       ),
       bottomNavigationBar: AppBottomNavigation(
         currentIndex: _currentIndex,

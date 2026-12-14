@@ -36,7 +36,7 @@ class PortfolioPreview extends StatelessWidget {
             ),
           ),
           alignment: Alignment.center,
-          child: Text(service.icon, style: const TextStyle(fontSize: 30)),
+          child: Icon(service.icon, color: Colors.white, size: 30),
         ),
       ),
     );

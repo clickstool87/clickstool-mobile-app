@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../app/app_shell.dart';
 import '../../../app/theme.dart';
-import '../../../shared/widgets/app_bottom_navigation.dart';
 import '../models/service_model.dart';
 import '../widgets/package_card.dart';
 import '../widgets/portfolio_preview.dart';
@@ -33,9 +31,6 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
     super.dispose();
   }
 
-  /// Services is tab 1 in [AppBottomNavigation].
-  static const _servicesTab = 1;
-
   void _onOrder() {
     // Ordering stays visibly pending until the backend integration.
     final package = service.packages[_selectedPackage];
@@ -51,17 +46,6 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
       );
   }
 
-  void _onTabSelected(int index) {
-    if (index == _servicesTab) {
-      Navigator.of(context).maybePop();
-      return;
-    }
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => MainShell(initialIndex: index)),
-      (_) => false,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -69,10 +53,6 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: Colors.white,
-        bottomNavigationBar: AppBottomNavigation(
-          currentIndex: _servicesTab,
-          onSelected: _onTabSelected,
-        ),
         body: SingleChildScrollView(
           child: Column(
             children: [
@@ -134,7 +114,10 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                       const _SectionTitle('Portfolio Preview'),
                       const SizedBox(height: 12),
                       PortfolioPreview(service: service),
-                      const SizedBox(height: 16),
+                      // Keep the last row above the home indicator.
+                      SizedBox(
+                        height: 16 + MediaQuery.paddingOf(context).bottom,
+                      ),
                     ],
                   ),
                 ),
@@ -163,7 +146,11 @@ class _DeliveryInfo extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Text('🕒', style: TextStyle(fontSize: 14)),
+          const Icon(
+            Icons.schedule_rounded,
+            size: 16,
+            color: ClicksoneColors.purple,
+          ),
           const SizedBox(width: 8),
           Text(
             'Delivery: $deliveryTime',

@@ -48,7 +48,7 @@ class ServiceHeader extends StatelessWidget {
                   color: service.accentColor,
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: Text(service.icon, style: const TextStyle(fontSize: 26)),
+                child: Icon(service.icon, color: Colors.white, size: 26),
               ),
               const SizedBox(width: 14),
               Expanded(

@@ -124,7 +124,7 @@ class _CharacterPlaceholder extends StatelessWidget {
                 shadows: [Shadow(color: color, blurRadius: 24)],
               ),
             ),
-            Text(service.icon, style: const TextStyle(fontSize: 28)),
+            Icon(service.icon, color: Colors.white, size: 28),
           ],
         ),
       ),
