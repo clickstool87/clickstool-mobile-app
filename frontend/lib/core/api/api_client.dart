@@ -188,7 +188,15 @@ class ApiClient {
 
 String _validatedBaseUrl(String value) {
   final normalized = value.replaceFirst(RegExp(r'/$'), '');
-  if (kReleaseMode && !normalized.startsWith('https://')) {
+  final uri = Uri.tryParse(normalized);
+  final isLocalDevelopmentHost =
+      uri != null &&
+      (uri.host == 'localhost' ||
+          uri.host == '127.0.0.1' ||
+          uri.host == '10.0.2.2');
+  if (kReleaseMode &&
+      !normalized.startsWith('https://') &&
+      !isLocalDevelopmentHost) {
     throw StateError('Release builds require an HTTPS API_BASE_URL.');
   }
   return normalized;
