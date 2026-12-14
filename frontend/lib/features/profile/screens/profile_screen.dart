@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/icons/app_icons.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/dark_mode_toggle.dart';
+import '../../../core/theme/theme_scope.dart';
+
 import '../../../app/theme.dart';
 import '../data/profile_repository.dart';
 import '../models/profile.dart';
@@ -35,6 +40,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _showSettingsPending(BuildContext context) {
+    // With the app's theme set up, the gear opens the Dark Mode switch.
+    if (ThemeScope.maybeOf(context) != null) {
+      showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (_) => const _SettingsSheet(),
+      );
+      return;
+    }
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -49,7 +63,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final profile = _profile;
     final services = profile?.services ?? demoProfileServices;
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F7FC),
+      backgroundColor: context.colors.background,
       body: SafeArea(
         bottom: false,
         child: CustomScrollView(
@@ -66,11 +80,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 delegate: SliverChildListDelegate([
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Active Services',
                           style: TextStyle(
-                            color: ClicksoneColors.text,
+                            color: context.colors.text,
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
                           ),
@@ -82,7 +96,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: ClicksoneColors.purpleSoft,
+                          color: context.colors.primarySoft,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -118,7 +132,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           : 'Services loaded from the local Clicksone API.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: ClicksoneColors.mutedText,
+                        color: context.colors.mutedText,
                         fontSize: 9,
                       ),
                     ),
@@ -169,7 +183,7 @@ class _ProfileHeader extends StatelessWidget {
               IconButton(
                 onPressed: onSettings,
                 tooltip: 'Settings',
-                icon: const Icon(Icons.settings_outlined, color: Colors.white),
+                icon: const Icon(AppIcons.settings, color: Colors.white),
               ),
             ],
           ),
@@ -229,11 +243,7 @@ class _ProfileHeader extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                Icons.location_on_outlined,
-                color: Color(0xFFE2DAFF),
-                size: 14,
-              ),
+              Icon(AppIcons.location, color: Color(0xFFE2DAFF), size: 14),
               SizedBox(width: 3),
               Text(
                 profile?.location ?? 'Lahore, Pakistan',
@@ -268,7 +278,7 @@ class ProfileServiceRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -284,18 +294,13 @@ class ProfileServiceRow extends StatelessWidget {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: ClicksoneColors.purpleSoft,
+              color: context.colors.primarySoft,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Center(
-              child: Text(
-                service.icon,
-                style: const TextStyle(
-                  color: ClicksoneColors.purple,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+            child: Icon(
+              profileServiceIcon(service.name),
+              color: ClicksoneColors.purple,
+              size: 22,
             ),
           ),
           const SizedBox(width: 12),
@@ -305,8 +310,8 @@ class ProfileServiceRow extends StatelessWidget {
               children: [
                 Text(
                   service.name,
-                  style: const TextStyle(
-                    color: ClicksoneColors.text,
+                  style: TextStyle(
+                    color: context.colors.text,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -314,8 +319,8 @@ class ProfileServiceRow extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   service.price,
-                  style: const TextStyle(
-                    color: ClicksoneColors.mutedText,
+                  style: TextStyle(
+                    color: context.colors.mutedText,
                     fontSize: 10,
                   ),
                 ),
@@ -341,4 +346,68 @@ class ProfileServiceRow extends StatelessWidget {
       ),
     );
   }
+}
+
+class _SettingsSheet extends StatelessWidget {
+  const _SettingsSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Settings',
+              style: TextStyle(
+                color: context.colors.text,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 14),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(color: context.colors.border),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const DarkModeTile(),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Other settings are pending the profile integration.',
+              style: TextStyle(color: context.colors.mutedText, fontSize: 11),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The icon for a service row, picked from its name so it matches the
+/// Services screen (no text symbols or emojis).
+IconData profileServiceIcon(String name) {
+  final n = name.toLowerCase();
+  if (n.contains('logo') || n.contains('brand')) return AppIcons.branding;
+  if (n.contains('web')) return AppIcons.website;
+  if (n.contains('social')) return AppIcons.socialMedia;
+  if (n.contains('video')) return AppIcons.video;
+  if (n.contains('motion')) return AppIcons.motion;
+  if (n.contains('ui') || n.contains('ux')) return AppIcons.uiUx;
+  if (n.contains('presentation')) return AppIcons.presentation;
+  if (n.contains('print')) return AppIcons.print;
+  if (n.contains('illustration')) return AppIcons.illustration;
+  if (n.contains('advert') || n.contains('marketing')) {
+    return AppIcons.advertising;
+  }
+  if (n.contains('commerce')) return AppIcons.ecommerce;
+  if (n.contains('newsletter') || n.contains('email')) {
+    return AppIcons.newsletter;
+  }
+  if (n.contains('fashion')) return AppIcons.fashion;
+  return AppIcons.graphic;
 }

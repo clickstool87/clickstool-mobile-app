@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/api/api_client.dart';
+import '../core/theme/app_colors.dart';
 import '../features/messages/data/messages_repository.dart';
 import '../features/messages/screens/messages_inbox_screen.dart';
 import '../features/profile/data/profile_repository.dart';
 import '../features/profile/screens/profile_screen.dart';
+import '../features/services/screens/services_screen.dart';
 import '../shared/widgets/app_bottom_navigation.dart';
 import 'pending_tab_screen.dart';
 
@@ -41,14 +44,25 @@ class _MainShellState extends State<MainShell> {
         ? ProfileRepository(widget.api!, widget.accessToken!)
         : null;
     return Scaffold(
-      body: IndexedStack(
-        index: _currentIndex,
-        children: [
-          const PendingTabScreen(title: 'Home'),
-          const PendingTabScreen(title: 'Services'),
-          MessagesInboxScreen(repository: messages),
-          ProfileScreen(repository: profile),
-        ],
+      // Behind the nav bar and home indicator.
+      backgroundColor: context.colors.surface,
+      // Status bar icons follow light/dark mode; a tab such as Services can
+      // still ask for light icons with its own region.
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: context.colors.statusBar,
+        child: IndexedStack(
+          index: _currentIndex,
+          children: [
+            for (final (i, tab) in [
+              const PendingTabScreen(title: 'Home'),
+              const ServicesScreen(),
+              MessagesInboxScreen(repository: messages),
+              ProfileScreen(repository: profile),
+            ].indexed)
+              // Pause animations on tabs that are not showing.
+              TickerMode(enabled: i == _currentIndex, child: tab),
+          ],
+        ),
       ),
       bottomNavigationBar: AppBottomNavigation(
         currentIndex: _currentIndex,

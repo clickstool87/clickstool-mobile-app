@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../core/icons/app_icons.dart';
+import '../../core/theme/app_colors.dart';
+
 import '../../app/theme.dart';
 
 class AppBottomNavigation extends StatelessWidget {
@@ -15,23 +18,23 @@ class AppBottomNavigation extends StatelessWidget {
   static const _items = [
     _NavigationItem(
       label: 'Home',
-      icon: Icons.home_outlined,
-      selectedIcon: Icons.home_rounded,
+      icon: AppIcons.homeOutline,
+      selectedIcon: AppIcons.home,
     ),
     _NavigationItem(
       label: 'Services',
-      icon: Icons.design_services_outlined,
-      selectedIcon: Icons.design_services,
+      icon: AppIcons.servicesOutline,
+      selectedIcon: AppIcons.services,
     ),
     _NavigationItem(
       label: 'Messages',
-      icon: Icons.chat_bubble_outline_rounded,
-      selectedIcon: Icons.chat_bubble_rounded,
+      icon: AppIcons.messagesOutline,
+      selectedIcon: AppIcons.messages,
     ),
     _NavigationItem(
       label: 'Profile',
-      icon: Icons.person_outline_rounded,
-      selectedIcon: Icons.person_rounded,
+      icon: AppIcons.profileOutline,
+      selectedIcon: AppIcons.profile,
     ),
   ];
 
@@ -41,9 +44,9 @@ class AppBottomNavigation extends StatelessWidget {
       top: false,
       child: Container(
         height: 78,
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
+        decoration: BoxDecoration(
+          color: context.colors.surface,
+          boxShadow: const [
             BoxShadow(
               color: Color(0x140F0B1D),
               blurRadius: 16,
@@ -95,7 +98,7 @@ class _NavigationButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? ClicksoneColors.purple : const Color(0xFF777181);
+    final color = selected ? ClicksoneColors.purple : context.colors.mutedText;
     return Semantics(
       button: true,
       selected: selected,

@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
+import '../../../core/icons/app_icons.dart';
 import '../../../app/theme.dart';
 import '../../../core/session/session_store.dart';
 import '../../../shared/widgets/brand_mark.dart';
@@ -80,7 +81,7 @@ class LaunchScreen extends StatelessWidget {
                     const Spacer(flex: 5),
                     GradientButton(
                       label: 'Get Started',
-                      icon: Icons.arrow_forward,
+                      icon: AppIcons.forward,
                       onPressed: () => _openSignIn(context),
                     ),
                     const SizedBox(height: 12),

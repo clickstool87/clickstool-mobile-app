@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../core/icons/app_icons.dart';
+import '../core/theme/app_colors.dart';
+
 import 'theme.dart';
 
 class PendingTabScreen extends StatelessWidget {
@@ -10,7 +13,7 @@ class PendingTabScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F7FC),
+      backgroundColor: context.colors.background,
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -18,27 +21,24 @@ class PendingTabScreen extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(
-                Icons.hourglass_empty_rounded,
+                AppIcons.pending,
                 color: ClicksoneColors.purple,
                 size: 36,
               ),
               const SizedBox(height: 14),
               Text(
                 '$title is pending',
-                style: const TextStyle(
-                  color: ClicksoneColors.text,
+                style: TextStyle(
+                  color: context.colors.text,
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 7),
-              const Text(
+              Text(
                 'This tab will be connected in a later milestone.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: ClicksoneColors.mutedText,
-                  fontSize: 11,
-                ),
+                style: TextStyle(color: context.colors.mutedText, fontSize: 11),
               ),
             ],
           ),

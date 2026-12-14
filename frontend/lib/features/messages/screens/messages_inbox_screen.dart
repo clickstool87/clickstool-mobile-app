@@ -1,15 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../core/icons/app_icons.dart';
+import '../../../core/theme/app_colors.dart';
 
 import '../../../app/theme.dart';
 import '../data/messages_repository.dart';
+import '../models/app_notification.dart';
 import '../models/conversation.dart';
+import '../widgets/messages_header.dart';
 import 'conversation_detail_screen.dart';
+import 'notifications_screen.dart';
 
 class MessagesInboxScreen extends StatefulWidget {
-  const MessagesInboxScreen({this.onOpenProfile, this.repository, super.key});
+  const MessagesInboxScreen({
+    this.onOpenProfile,
+    this.repository,
+    this.notifications,
+    super.key,
+  });
 
   final VoidCallback? onOpenProfile;
   final MessagesRepository? repository;
+
+  /// Defaults to the app-wide [appNotifications].
+  final NotificationsController? notifications;
 
   @override
   State<MessagesInboxScreen> createState() => _MessagesInboxScreenState();
@@ -60,81 +75,78 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
     super.dispose();
   }
 
+  NotificationsController get _notifications =>
+      widget.notifications ?? appNotifications;
+
   void _openConversation(Conversation conversation) {
-    if (widget.repository != null && conversation.id != null) {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => ConversationDetailScreen(
-            conversation: conversation,
-            repository: widget.repository!,
-          ),
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ConversationDetailScreen(
+          conversation: conversation,
+          repository: widget.repository,
         ),
-      );
-      return;
-    }
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Conversation details are pending messaging integration.',
-          ),
-        ),
-      );
+      ),
+    );
   }
 
-  void _showNotificationsPending() {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Notifications are pending backend integration.'),
-        ),
-      );
+  void _openNotifications() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NotificationsScreen(controller: _notifications),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final conversations = _filteredConversations;
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F7FC),
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            _MessagesHeader(
-              controller: _searchController,
-              onChanged: (value) {
-                setState(() => _query = value);
-                if (widget.repository != null) _loadConversations();
-              },
-              onNotifications: _showNotificationsPending,
-            ),
-            Expanded(
-              child: _error != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(_error!, textAlign: TextAlign.center),
+    // White status bar icons on the purple header, in both modes.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: context.colors.background,
+        // The purple header runs up under the status bar (it adds the
+        // status bar height to its own top padding).
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: Column(
+            children: [
+              _MessagesHeader(
+                controller: _searchController,
+                onChanged: (value) {
+                  setState(() => _query = value);
+                  if (widget.repository != null) _loadConversations();
+                },
+                notifications: _notifications,
+                onNotifications: _openNotifications,
+              ),
+              Expanded(
+                child: _error != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(_error!, textAlign: TextAlign.center),
+                        ),
+                      )
+                    : conversations.isEmpty
+                    ? const _EmptyMessagesState()
+                    : ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                        itemCount: conversations.length,
+                        separatorBuilder: (_, index) =>
+                            const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          final conversation = conversations[index];
+                          return _ConversationRow(
+                            conversation: conversation,
+                            onTap: () => _openConversation(conversation),
+                          );
+                        },
                       ),
-                    )
-                  : conversations.isEmpty
-                  ? const _EmptyMessagesState()
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-                      itemCount: conversations.length,
-                      separatorBuilder: (_, index) =>
-                          const SizedBox(height: 10),
-                      itemBuilder: (context, index) {
-                        final conversation = conversations[index];
-                        return _ConversationRow(
-                          conversation: conversation,
-                          onTap: () => _openConversation(conversation),
-                        );
-                      },
-                    ),
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -145,18 +157,25 @@ class _MessagesHeader extends StatelessWidget {
   const _MessagesHeader({
     required this.controller,
     required this.onChanged,
+    required this.notifications,
     required this.onNotifications,
   });
 
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
+  final NotificationsController notifications;
   final VoidCallback onNotifications;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        MediaQuery.paddingOf(context).top + 18,
+        20,
+        22,
+      ),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
@@ -186,7 +205,7 @@ class _MessagesHeader extends StatelessWidget {
                     onPressed: onNotifications,
                     tooltip: 'Notifications',
                     icon: const Icon(
-                      Icons.notifications_none_rounded,
+                      AppIcons.notifications,
                       color: Colors.white,
                       size: 24,
                     ),
@@ -194,24 +213,31 @@ class _MessagesHeader extends StatelessWidget {
                   Positioned(
                     top: 3,
                     right: 3,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFF5A6D),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: const Color(0xFF6732FF)),
-                      ),
-                      child: const Text(
-                        '3',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                    child: ValueListenableBuilder<List<AppNotification>>(
+                      valueListenable: notifications,
+                      builder: (context, _, _) {
+                        final unread = notifications.unreadCount;
+                        if (unread == 0) return const SizedBox.shrink();
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 5,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFF5A6D),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFF6732FF)),
+                          ),
+                          child: Text(
+                            '$unread',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        );
+                      },
                     ),
                   ),
                 ],
@@ -224,16 +250,16 @@ class _MessagesHeader extends StatelessWidget {
             controller: controller,
             onChanged: onChanged,
             textInputAction: TextInputAction.search,
-            style: const TextStyle(color: ClicksoneColors.text, fontSize: 12),
+            style: TextStyle(color: context.colors.text, fontSize: 12),
             decoration: InputDecoration(
-              hintText: 'Search messages',
-              hintStyle: const TextStyle(
-                color: ClicksoneColors.mutedText,
+              hintText: 'Search conversations...',
+              hintStyle: TextStyle(
+                color: context.colors.mutedText,
                 fontSize: 12,
               ),
-              prefixIcon: const Icon(
-                Icons.search_rounded,
-                color: ClicksoneColors.mutedText,
+              prefixIcon: Icon(
+                AppIcons.search,
+                color: context.colors.mutedText,
                 size: 19,
               ),
               suffixIcon: controller.text.isEmpty
@@ -244,10 +270,10 @@ class _MessagesHeader extends StatelessWidget {
                         controller.clear();
                         onChanged('');
                       },
-                      icon: const Icon(Icons.close, size: 17),
+                      icon: const Icon(AppIcons.close, size: 17),
                     ),
               filled: true,
-              fillColor: Colors.white.withValues(alpha: 0.96),
+              fillColor: context.colors.surface.withValues(alpha: 0.96),
               contentPadding: const EdgeInsets.symmetric(vertical: 13),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -259,7 +285,7 @@ class _MessagesHeader extends StatelessWidget {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: Colors.white),
+                borderSide: BorderSide(color: context.colors.surface),
               ),
             ),
           ),
@@ -278,7 +304,7 @@ class _ConversationRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: context.colors.surface,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
@@ -287,7 +313,7 @@ class _ConversationRow extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              _TeamAvatar(label: conversation.avatarLabel),
+              LetterAvatar(label: conversation.avatarLabel, online: true),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -298,8 +324,8 @@ class _ConversationRow extends StatelessWidget {
                         Expanded(
                           child: Text(
                             conversation.name,
-                            style: const TextStyle(
-                              color: ClicksoneColors.text,
+                            style: TextStyle(
+                              color: context.colors.text,
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
                             ),
@@ -307,8 +333,8 @@ class _ConversationRow extends StatelessWidget {
                         ),
                         Text(
                           conversation.timestamp,
-                          style: const TextStyle(
-                            color: ClicksoneColors.mutedText,
+                          style: TextStyle(
+                            color: context.colors.mutedText,
                             fontSize: 10,
                           ),
                         ),
@@ -322,8 +348,8 @@ class _ConversationRow extends StatelessWidget {
                             conversation.preview,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: ClicksoneColors.mutedText,
+                            style: TextStyle(
+                              color: context.colors.mutedText,
                               fontSize: 11,
                             ),
                           ),
@@ -336,45 +362,6 @@ class _ConversationRow extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TeamAvatar extends StatelessWidget {
-  const _TeamAvatar({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 51,
-      height: 51,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF7C46FF), Color(0xFF32137D)],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: ClicksoneColors.purple.withValues(alpha: 0.2),
-            blurRadius: 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Center(
-        child: Text(
-          label,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
           ),
         ),
       ),
@@ -422,30 +409,30 @@ class _EmptyMessagesState extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: const BoxDecoration(
-                color: ClicksoneColors.purpleSoft,
+              decoration: BoxDecoration(
+                color: context.colors.primarySoft,
                 shape: BoxShape.circle,
               ),
               child: const Icon(
-                Icons.forum_outlined,
+                AppIcons.chat,
                 color: ClicksoneColors.purple,
                 size: 28,
               ),
             ),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'No conversations found',
               style: TextStyle(
-                color: ClicksoneColors.text,
+                color: context.colors.text,
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Try searching for a different name or keyword.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: ClicksoneColors.mutedText, fontSize: 11),
+              style: TextStyle(color: context.colors.mutedText, fontSize: 11),
             ),
           ],
         ),
