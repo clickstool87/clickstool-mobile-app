@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
@@ -99,46 +100,53 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
   @override
   Widget build(BuildContext context) {
     final conversations = _filteredConversations;
-    return Scaffold(
-      backgroundColor: context.colors.background,
-      body: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            _MessagesHeader(
-              controller: _searchController,
-              onChanged: (value) {
-                setState(() => _query = value);
-                if (widget.repository != null) _loadConversations();
-              },
-              notifications: _notifications,
-              onNotifications: _openNotifications,
-            ),
-            Expanded(
-              child: _error != null
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Text(_error!, textAlign: TextAlign.center),
+    // White status bar icons on the purple header, in both modes.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: context.colors.background,
+        // The purple header runs up under the status bar (it adds the
+        // status bar height to its own top padding).
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: Column(
+            children: [
+              _MessagesHeader(
+                controller: _searchController,
+                onChanged: (value) {
+                  setState(() => _query = value);
+                  if (widget.repository != null) _loadConversations();
+                },
+                notifications: _notifications,
+                onNotifications: _openNotifications,
+              ),
+              Expanded(
+                child: _error != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(_error!, textAlign: TextAlign.center),
+                        ),
+                      )
+                    : conversations.isEmpty
+                    ? const _EmptyMessagesState()
+                    : ListView.separated(
+                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                        itemCount: conversations.length,
+                        separatorBuilder: (_, index) =>
+                            const SizedBox(height: 10),
+                        itemBuilder: (context, index) {
+                          final conversation = conversations[index];
+                          return _ConversationRow(
+                            conversation: conversation,
+                            onTap: () => _openConversation(conversation),
+                          );
+                        },
                       ),
-                    )
-                  : conversations.isEmpty
-                  ? const _EmptyMessagesState()
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
-                      itemCount: conversations.length,
-                      separatorBuilder: (_, index) =>
-                          const SizedBox(height: 10),
-                      itemBuilder: (context, index) {
-                        final conversation = conversations[index];
-                        return _ConversationRow(
-                          conversation: conversation,
-                          onTap: () => _openConversation(conversation),
-                        );
-                      },
-                    ),
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -162,7 +170,12 @@ class _MessagesHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        MediaQuery.paddingOf(context).top + 18,
+        20,
+        22,
+      ),
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
