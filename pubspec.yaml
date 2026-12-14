@@ -53,6 +53,10 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # Specialist characters for the Services screen (from the Clicksone website).
+  assets:
+    - assets/characters/
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg
