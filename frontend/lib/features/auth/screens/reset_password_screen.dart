@@ -1,20 +1,22 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/icons/app_icons.dart';
 import '../../../app/theme.dart';
 import '../../../shared/widgets/auth_field.dart';
 import '../../../shared/widgets/gradient_button.dart';
 import '../data/auth_repository.dart';
+import '../validation/password_validator.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
   const ResetPasswordScreen({
     required this.email,
     required this.authRepository,
+    this.initialToken,
     super.key,
   });
 
   final String email;
   final AuthRepository authRepository;
+  final String? initialToken;
 
   @override
   State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
@@ -26,6 +28,14 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   bool _busy = false;
+  bool _passwordVisible = false;
+  bool _confirmVisible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialToken != null) _token.text = widget.initialToken!;
+  }
 
   @override
   void dispose() {
@@ -78,7 +88,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             AuthField(
               controller: _token,
               hintText: 'Reset token',
-              prefixIcon: AppIcons.key,
+              prefixIcon: Icons.key_outlined,
               validator: (value) => value == null || value.trim().isEmpty
                   ? 'Reset token is required'
                   : null,
@@ -87,18 +97,22 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             AuthField(
               controller: _password,
               hintText: 'New password',
-              prefixIcon: AppIcons.lockOutline,
-              obscureText: true,
-              validator: (value) => value == null || value.length < 8
-                  ? 'Use at least 8 characters'
-                  : null,
+              prefixIcon: Icons.lock_outline,
+              obscureText: !_passwordVisible,
+              onToggleVisibility: () =>
+                  setState(() => _passwordVisible = !_passwordVisible),
+              validator: (value) => value == null || value.isEmpty
+                  ? 'Password is required'
+                  : validatePasswordPolicy(value),
             ),
             const SizedBox(height: 12),
             AuthField(
               controller: _confirm,
               hintText: 'Confirm password',
-              prefixIcon: AppIcons.lockOutline,
-              obscureText: true,
+              prefixIcon: Icons.lock_outline,
+              obscureText: !_confirmVisible,
+              onToggleVisibility: () =>
+                  setState(() => _confirmVisible = !_confirmVisible),
               validator: (value) =>
                   value != _password.text ? 'Passwords do not match' : null,
             ),

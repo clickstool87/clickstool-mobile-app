@@ -1,14 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/icons/app_icons.dart';
-import '../../../core/theme/app_colors.dart';
-
 import '../../../app/theme.dart';
 import '../../../shared/widgets/auth_field.dart';
-import '../../../shared/widgets/brand_mark.dart';
 import '../../../shared/widgets/gradient_button.dart';
 import '../data/auth_repository.dart';
-import 'reset_password_screen.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({this.authRepository, super.key});
@@ -22,6 +17,8 @@ class ForgotPasswordScreen extends StatefulWidget {
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
+  bool _isSubmitting = false;
+  bool _requestSent = false;
 
   @override
   void dispose() {
@@ -40,26 +37,21 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    if (widget.authRepository != null) {
-      try {
-        await widget.authRepository!.requestPasswordReset(
-          _emailController.text.trim(),
-        );
-        if (!mounted) return;
-        await Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => ResetPasswordScreen(
-              email: _emailController.text.trim(),
-              authRepository: widget.authRepository!,
-            ),
-          ),
-        );
-      } on Exception catch (error) {
-        if (mounted) _showMessage(error.toString());
-      }
+    if (widget.authRepository == null) {
+      _showMessage('Reset email delivery is pending backend integration.');
       return;
     }
-    _showMessage('Reset email delivery is pending backend integration.');
+    setState(() => _isSubmitting = true);
+    try {
+      await widget.authRepository!.requestPasswordReset(
+        _emailController.text.trim(),
+      );
+      if (mounted) setState(() => _requestSent = true);
+    } on Exception catch (error) {
+      if (mounted) _showMessage(error.toString());
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   void _showMessage(String message) {
@@ -68,100 +60,89 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  void _backToSignIn() {
-    Navigator.of(context).maybePop();
-  }
+  void _backToSignIn() => Navigator.of(context).maybePop();
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ClicksoneColors.background,
+      backgroundColor: const Color(0xFFF8F7FF),
       body: SafeArea(
         child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.only(bottom: 24),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight - 24,
-                ),
-                child: Column(
-                  children: [
-                    _ForgotPasswordHeader(onBack: _backToSignIn),
-                    _ForgotPasswordCard(
-                      formKey: _formKey,
-                      emailController: _emailController,
-                      emailValidator: _validateEmail,
-                      onSubmit: _submit,
-                      onBack: _backToSignIn,
-                    ),
-                  ],
-                ),
+          builder: (context, constraints) => SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Column(
+                children: [
+                  _ForgotHeader(onBack: _backToSignIn),
+                  _ForgotForm(
+                    formKey: _formKey,
+                    emailController: _emailController,
+                    emailValidator: _validateEmail,
+                    isSubmitting: _isSubmitting,
+                    requestSent: _requestSent,
+                    onSubmit: _submit,
+                    onBack: _backToSignIn,
+                  ),
+                ],
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _ForgotPasswordHeader extends StatelessWidget {
-  const _ForgotPasswordHeader({required this.onBack});
+class _ForgotHeader extends StatelessWidget {
+  const _ForgotHeader({required this.onBack});
 
   final VoidCallback onBack;
 
   @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 205,
-      child: Stack(
-        children: [
-          Positioned(
-            top: 4,
-            left: 8,
-            child: IconButton(
-              onPressed: onBack,
-              tooltip: 'Back to Sign In',
-              icon: const Icon(AppIcons.back, color: Colors.white),
-            ),
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    height: 150,
+    padding: const EdgeInsets.fromLTRB(16, 9, 20, 16),
+    decoration: ClicksoneColors.headerDecoration,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        IconButton(
+          onPressed: onBack,
+          tooltip: 'Back to Sign In',
+          style: IconButton.styleFrom(
+            backgroundColor: Colors.white.withValues(alpha: 0.12),
+            foregroundColor: Colors.white,
           ),
-          const Align(
-            alignment: Alignment(0, -0.24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                BrandMark(compact: true),
-                SizedBox(height: 14),
-                Text(
-                  'Forgot Password?',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                SizedBox(height: 5),
-                Text(
-                  'Enter your email and we will help you reset it.',
-                  style: TextStyle(color: Color(0xFFC5BFD2), fontSize: 10),
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
+          icon: const Icon(Icons.arrow_back, size: 18),
+        ),
+        const Spacer(),
+        const Text(
+          'Forgot Password',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
           ),
-        ],
-      ),
-    );
-  }
+        ),
+        const SizedBox(height: 3),
+        const Text(
+          "We'll send a reset link to your email",
+          style: TextStyle(color: Color(0xFFD2CBE3), fontSize: 10),
+        ),
+      ],
+    ),
+  );
 }
 
-class _ForgotPasswordCard extends StatelessWidget {
-  const _ForgotPasswordCard({
+class _ForgotForm extends StatelessWidget {
+  const _ForgotForm({
     required this.formKey,
     required this.emailController,
     required this.emailValidator,
+    required this.isSubmitting,
+    required this.requestSent,
     required this.onSubmit,
     required this.onBack,
   });
@@ -169,67 +150,81 @@ class _ForgotPasswordCard extends StatelessWidget {
   final GlobalKey<FormState> formKey;
   final TextEditingController emailController;
   final String? Function(String?) emailValidator;
+  final bool isSubmitting;
+  final bool requestSent;
   final VoidCallback onSubmit;
   final VoidCallback onBack;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(22, 26, 22, 30),
-      decoration: BoxDecoration(
-        color: context.colors.surface,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      child: Form(
-        key: formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Reset your password',
-              style: TextStyle(
-                color: context.colors.text,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(22, 16, 22, 30),
+    child: Form(
+      key: formKey,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 100,
+              height: 100,
+              decoration: const BoxDecoration(
+                color: Color(0xFFE2D5FF),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.key_rounded,
+                color: Color(0xFFFFC400),
+                size: 52,
               ),
             ),
-            const SizedBox(height: 7),
-            Text(
-              'We will send a reset link to the email connected to your account.',
-              style: TextStyle(color: context.colors.mutedText, fontSize: 11),
+          ),
+          const SizedBox(height: 18),
+          const Text(
+            'Enter your email address',
+            style: TextStyle(
+              color: ClicksoneColors.text,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
             ),
-            const SizedBox(height: 20),
-            AuthField(
-              controller: emailController,
-              hintText: 'Email address',
-              prefixIcon: AppIcons.emailOutline,
-              keyboardType: TextInputType.emailAddress,
-              validator: emailValidator,
-            ),
-            const SizedBox(height: 16),
-            GradientButton(label: 'Send Reset Link', onPressed: onSubmit),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            "We'll send a secure link to reset your password.",
+            style: TextStyle(color: ClicksoneColors.mutedText, fontSize: 10),
+          ),
+          const SizedBox(height: 20),
+          AuthField(
+            controller: emailController,
+            hintText: 'Enter email address',
+            prefixIcon: Icons.email_outlined,
+            keyboardType: TextInputType.emailAddress,
+            validator: emailValidator,
+          ),
+          if (requestSent) ...[
             const SizedBox(height: 12),
-            Center(
-              child: TextButton(
-                onPressed: onBack,
-                child: const Text(
-                  'Back to Sign In',
-                  style: TextStyle(color: ClicksoneColors.purple, fontSize: 11),
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Center(
-              child: Text(
-                'Email delivery is pending backend integration.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: context.colors.mutedText, fontSize: 9),
-              ),
+            const Text(
+              'If an account matches, a reset link has been sent.',
+              style: TextStyle(color: Color(0xFF247A58), fontSize: 10),
             ),
           ],
-        ),
+          const SizedBox(height: 14),
+          GradientButton(
+            label: isSubmitting ? 'Sending...' : 'Send Reset Link',
+            icon: Icons.arrow_forward,
+            onPressed: isSubmitting ? null : onSubmit,
+          ),
+          const SizedBox(height: 8),
+          Center(
+            child: TextButton(
+              onPressed: onBack,
+              child: const Text(
+                '← Back to Sign In',
+                style: TextStyle(color: ClicksoneColors.purple, fontSize: 10),
+              ),
+            ),
+          ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }

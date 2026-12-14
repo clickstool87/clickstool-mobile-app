@@ -18,7 +18,7 @@ class Conversation(Base):
         back_populates="conversation", cascade="all, delete-orphan"
     )
     messages: Mapped[list["Message"]] = relationship(
-        back_populates="conversation", cascade="all, delete-orphan", order_by="Message.created_at"
+        back_populates="conversation", cascade="all, delete-orphan", order_by="[Message.created_at, Message.id]"
     )
 
 

@@ -35,6 +35,53 @@ class ApiClient {
     return AuthSession.fromJson(data);
   }
 
+  Future<SignUpResult> signUp(
+    String name,
+    String email,
+    String password, {
+    String? firebaseIdToken,
+  }) async {
+    final data = await _send(
+      'POST',
+      '/api/v1/auth/signup',
+      body: {
+        'name': name,
+        'email': email,
+        'password': password,
+        'firebase_id_token': ?firebaseIdToken,
+      },
+    );
+    return SignUpResult.fromJson(data as Map<String, dynamic>);
+  }
+
+  /// Swaps a Firebase ID token for a Clicksone session.
+  Future<AuthSession> firebaseSession(String idToken) async {
+    final data = await _send(
+      'POST',
+      '/api/v1/auth/firebase/session',
+      body: {'id_token': idToken},
+    );
+    return AuthSession.fromJson(data);
+  }
+
+  Future<String> verifyEmail(String email, String code) async {
+    final data = await _send(
+      'POST',
+      '/api/v1/auth/verify-email',
+      body: {'email': email, 'code': code},
+    );
+    return data['message'] as String? ?? 'Email verified.';
+  }
+
+  Future<String> resendVerificationCode(String email) async {
+    final data = await _send(
+      'POST',
+      '/api/v1/auth/verify-email/resend',
+      body: {'email': email},
+    );
+    return data['message'] as String? ?? 'A new code has been sent.';
+  }
+
   Future<Profile> fetchProfile(String token) async {
     final data = await _send('GET', '/api/v1/profile/me', token: token);
     return Profile.fromJson(data);

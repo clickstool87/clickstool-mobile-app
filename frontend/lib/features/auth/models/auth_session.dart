@@ -12,6 +12,25 @@ class AuthSession {
   }
 }
 
+/// What Sign Up returns: the new (pending) account and whether its code email went out.
+class SignUpResult {
+  const SignUpResult({
+    required this.user,
+    required this.message,
+    this.codeSent = true,
+  });
+
+  final AuthUser user;
+  final String message;
+  final bool codeSent;
+
+  factory SignUpResult.fromJson(Map<String, dynamic> json) => SignUpResult(
+    user: AuthUser.fromJson(json['user'] as Map<String, dynamic>),
+    message: json['message'] as String? ?? '',
+    codeSent: json['code_sent'] as bool? ?? true,
+  );
+}
+
 class AuthUser {
   const AuthUser({
     required this.id,

@@ -118,9 +118,10 @@ void main() {
 
     Color profileBackground() => tester
         .widget<Scaffold>(
+          // Settings is a full page now, so Profile sits offstage under it.
           find.descendant(
-            of: find.byType(ProfileScreen),
-            matching: find.byType(Scaffold),
+            of: find.byType(ProfileScreen, skipOffstage: false),
+            matching: find.byType(Scaffold, skipOffstage: false),
           ),
         )
         .backgroundColor!;

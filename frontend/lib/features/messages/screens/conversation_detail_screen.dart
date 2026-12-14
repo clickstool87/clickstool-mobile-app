@@ -13,11 +13,15 @@ class ChatMessage {
     required this.text,
     required this.time,
     required this.mine,
+    this.label,
   });
 
   final String text;
   final String time;
   final bool mine;
+
+  /// Sender name shown above the bubble, e.g. "Clicksone Assistant".
+  final String? label;
 }
 
 /// Sample thread shown until the conversation comes from the backend.
@@ -100,6 +104,11 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
               text: m.body,
               time: formatChatTime(m.createdAt),
               mine: m.senderId == me,
+              label: m.isAssistant
+                  ? (m.senderName.isEmpty
+                        ? 'Clicksone Assistant'
+                        : m.senderName)
+                  : null,
             ),
         ];
       });
@@ -185,6 +194,9 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
                   const SizedBox(width: 12),
                   LetterAvatar(
                     label: widget.conversation.avatarLabel,
+                    color: widget.conversation.isTeam
+                        ? clicksTeamAvatarColor
+                        : null,
                     size: 42,
                     online: true,
                   ),
@@ -306,6 +318,20 @@ class _Bubble extends StatelessWidget {
             ? CrossAxisAlignment.end
             : CrossAxisAlignment.start,
         children: [
+          if (message.label != null && !mine) ...[
+            Padding(
+              padding: const EdgeInsets.only(left: 4),
+              child: Text(
+                message.label!,
+                style: TextStyle(
+                  color: colors.primary,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+          ],
           ConstrainedBox(
             constraints: BoxConstraints(
               maxWidth: MediaQuery.sizeOf(context).width * 0.74,

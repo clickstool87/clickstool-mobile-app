@@ -38,6 +38,7 @@ def seed() -> None:
                 password_hash=hash_password(SECOND_PASSWORD),
                 name="Clicks Team",
                 location="Remote",
+                role="sales",
             )
             db.add(other)
             db.flush()

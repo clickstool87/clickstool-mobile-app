@@ -92,7 +92,10 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
   void _openNotifications() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => NotificationsScreen(controller: _notifications),
+        builder: (_) => NotificationsScreen(
+          controller: _notifications,
+          messagesRepository: widget.repository,
+        ),
       ),
     );
   }
@@ -313,7 +316,11 @@ class _ConversationRow extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           child: Row(
             children: [
-              LetterAvatar(label: conversation.avatarLabel, online: true),
+              LetterAvatar(
+                label: conversation.avatarLabel,
+                online: true,
+                color: conversation.isTeam ? clicksTeamAvatarColor : null,
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

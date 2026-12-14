@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
+import '../data/messages_repository.dart';
 import '../models/app_notification.dart';
 import '../models/conversation.dart';
 import '../widgets/messages_header.dart';
@@ -11,20 +12,43 @@ import 'conversation_detail_screen.dart';
 /// Opened from the bell on Messages. Tapping a notification marks it read;
 /// a message notification also opens the chat.
 class NotificationsScreen extends StatelessWidget {
-  const NotificationsScreen({required this.controller, super.key});
+  const NotificationsScreen({
+    required this.controller,
+    this.messagesRepository,
+    super.key,
+  });
 
   final NotificationsController controller;
 
-  void _open(BuildContext context, AppNotification notification) {
+  /// When signed in, message notifications open the live Clicks Team chat.
+  final MessagesRepository? messagesRepository;
+
+  Future<void> _open(BuildContext context, AppNotification notification) async {
     controller.markRead(notification.id);
-    if (notification.kind == NotificationKind.message) {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) =>
-              ConversationDetailScreen(conversation: demoConversations.first),
-        ),
-      );
+    if (notification.kind != NotificationKind.message) return;
+    final repository = messagesRepository;
+    var conversation = demoConversations.first;
+    if (repository != null) {
+      try {
+        final live = await repository.list();
+        if (live.isNotEmpty) conversation = live.first;
+      } on Exception catch (error) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(error.toString())));
+        return;
+      }
     }
+    if (!context.mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ConversationDetailScreen(
+          conversation: conversation,
+          repository: conversation.isDemo ? null : repository,
+        ),
+      ),
+    );
   }
 
   @override
@@ -104,6 +128,18 @@ class NotificationsScreen extends StatelessWidget {
                       : ListView(
                           padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
                           children: [
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: Text(
+                                'Sample notifications. Live alerts are not '
+                                'connected to the API yet.',
+                                key: const ValueKey('notifications-demo-label'),
+                                style: TextStyle(
+                                  color: colors.mutedText,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ),
                             if (today.isNotEmpty) ...[
                               const _SectionLabel('TODAY'),
                               for (final n in today)

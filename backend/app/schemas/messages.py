@@ -9,7 +9,10 @@ class MessageResponse(BaseModel):
     id: int
     conversation_id: int
     sender_id: int
+    sender_name: str = ""
     body: str
+    source: str = "user"
+    reply_to_id: int | None = None
     created_at: datetime
 
 
@@ -17,6 +20,8 @@ class ConversationResponse(BaseModel):
     id: int
     name: str
     avatar_label: str
+    # "team" marks the customer's single Clicks Team thread; everything else is "direct".
+    kind: str = "direct"
     preview: str
     timestamp: datetime | None
     unread_count: int

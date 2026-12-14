@@ -54,18 +54,25 @@ class HeaderBackButton extends StatelessWidget {
   }
 }
 
+/// Fill for the Clicks Team avatar (white "C" on orange).
+const clicksTeamAvatarColor = Color(0xFFFF8A1F);
+
 /// Letter avatar with the brand gradient, used in the list and the chat.
 class LetterAvatar extends StatelessWidget {
   const LetterAvatar({
     required this.label,
     this.size = 51,
     this.online = false,
+    this.color,
     super.key,
   });
 
   final String label;
   final double size;
   final bool online;
+
+  /// A solid fill instead of the default purple gradient.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -77,11 +84,14 @@ class LetterAvatar extends StatelessWidget {
           height: size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFF7C46FF), Color(0xFF32137D)],
-            ),
+            color: color,
+            gradient: color != null
+                ? null
+                : const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF7C46FF), Color(0xFF32137D)],
+                  ),
             border: online
                 ? Border.all(color: Colors.white.withValues(alpha: 0.6))
                 : null,

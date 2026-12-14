@@ -8,6 +8,22 @@ abstract final class ClicksoneColors {
   static const text = Color(0xFF151126);
   static const mutedText = Color(0xFF8D879D);
   static const border = Color(0xFFE6DEFF);
+  static const headerGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      Color(0xFF0B0918),
+      Color(0xFF17102F),
+      Color(0xFF2A1855),
+      Color(0xFF0B0918),
+    ],
+    stops: [0, 0.38, 0.7, 1],
+  );
+
+  static const headerDecoration = BoxDecoration(
+    gradient: headerGradient,
+    borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+  );
 }
 
 abstract final class ClicksoneTheme {

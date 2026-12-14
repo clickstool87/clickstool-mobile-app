@@ -4,6 +4,8 @@ import '../core/api/api_client.dart';
 import '../core/session/session_store.dart';
 import '../core/theme/dark_mode.dart';
 import '../features/auth/screens/launch_screen.dart';
+import '../features/auth/data/auth_repository.dart';
+import '../features/auth/screens/reset_password_screen.dart';
 import 'auth_required_screen.dart';
 import 'app_shell.dart';
 import 'session_gate.dart';
@@ -44,6 +46,21 @@ class ClicksoneApp extends StatelessWidget {
         '/profile': (_) => testMode
             ? const MainShell(initialIndex: 3)
             : const AuthRequiredScreen(),
+      },
+      onGenerateRoute: (settings) {
+        final uri = Uri.tryParse(settings.name ?? '');
+        if (uri?.path == '/reset-password') {
+          final api = ApiClient();
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => ResetPasswordScreen(
+              email: uri?.queryParameters['email'] ?? '',
+              initialToken: uri?.queryParameters['token'],
+              authRepository: ApiAuthRepository(api),
+            ),
+          );
+        }
+        return null;
       },
     );
   }

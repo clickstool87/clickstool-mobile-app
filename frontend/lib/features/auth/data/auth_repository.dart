@@ -3,8 +3,11 @@ import '../models/auth_session.dart';
 
 abstract interface class AuthRepository {
   Future<AuthSession> signIn(String email, String password);
+  Future<SignUpResult> signUp(String name, String email, String password);
   Future<void> requestPasswordReset(String email);
   Future<void> confirmPasswordReset(String token, String password);
+  Future<String> verifyEmail(String email, String code);
+  Future<String> resendVerificationCode(String email);
 }
 
 class ApiAuthRepository implements AuthRepository {
@@ -17,10 +20,22 @@ class ApiAuthRepository implements AuthRepository {
       api.login(email, password);
 
   @override
+  Future<SignUpResult> signUp(String name, String email, String password) =>
+      api.signUp(name, email, password);
+
+  @override
   Future<void> requestPasswordReset(String email) =>
       api.requestPasswordReset(email);
 
   @override
   Future<void> confirmPasswordReset(String token, String password) =>
       api.confirmPasswordReset(token, password);
+
+  @override
+  Future<String> verifyEmail(String email, String code) =>
+      api.verifyEmail(email, code);
+
+  @override
+  Future<String> resendVerificationCode(String email) =>
+      api.resendVerificationCode(email);
 }

@@ -7,7 +7,13 @@ class Conversation {
     required this.unreadCount,
     required this.avatarLabel,
     this.isDemo = true,
+    this.kind = 'direct',
   });
+
+  /// "team" is the customer's single Clicks Team thread (orange "C" avatar).
+  final String kind;
+
+  bool get isTeam => kind == 'team';
 
   final String name;
   final int? id;
@@ -23,8 +29,11 @@ class Conversation {
     preview: json['preview'] as String,
     timestamp: _displayTime(json['updated_at'] as String?),
     unreadCount: json['unread_count'] as int? ?? 0,
-    avatarLabel: (json['name'] as String).substring(0, 1).toUpperCase(),
+    avatarLabel: (json['avatar_label'] as String?)?.isNotEmpty == true
+        ? json['avatar_label'] as String
+        : (json['name'] as String).substring(0, 1).toUpperCase(),
     isDemo: false,
+    kind: json['kind'] as String? ?? 'direct',
   );
 }
 
@@ -34,18 +43,28 @@ class Message {
     required this.body,
     required this.senderId,
     required this.createdAt,
+    this.senderName = '',
+    this.source = 'user',
   });
 
   final int id;
   final String body;
   final int senderId;
   final DateTime createdAt;
+  final String senderName;
+
+  /// "user" for people, "assistant" for the automated Clicksone Assistant.
+  final String source;
+
+  bool get isAssistant => source == 'assistant';
 
   factory Message.fromJson(Map<String, dynamic> json) => Message(
     id: json['id'] as int,
     body: json['body'] as String,
     senderId: json['sender_id'] as int,
     createdAt: DateTime.parse(json['created_at'] as String),
+    senderName: json['sender_name'] as String? ?? '',
+    source: json['source'] as String? ?? 'user',
   );
 }
 
@@ -88,5 +107,6 @@ const demoConversations = [
     timestamp: '10:42 AM',
     unreadCount: 3,
     avatarLabel: 'C',
+    kind: 'team',
   ),
 ];

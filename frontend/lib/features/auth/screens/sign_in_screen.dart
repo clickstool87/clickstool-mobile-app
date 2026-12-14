@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/icons/app_icons.dart';
-import '../../../core/theme/app_colors.dart';
-
 import '../../../app/theme.dart';
+import '../../../core/api/api_client.dart';
 import '../../../core/session/session_store.dart';
 import '../../../shared/widgets/auth_field.dart';
 import '../../../shared/widgets/brand_mark.dart';
@@ -11,18 +9,24 @@ import '../../../shared/widgets/gradient_button.dart';
 import '../data/auth_repository.dart';
 import '../models/auth_session.dart';
 import 'forgot_password_screen.dart';
+import 'sign_up_screen.dart';
+import 'verify_email_screen.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({
     this.authRepository,
     this.sessionStore,
     this.onAuthenticated,
+    this.initialEmail,
+    this.confirmationMessage,
     super.key,
   });
 
   final AuthRepository? authRepository;
   final SessionStore? sessionStore;
   final ValueChanged<AuthSession>? onAuthenticated;
+  final String? initialEmail;
+  final String? confirmationMessage;
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
@@ -34,6 +38,19 @@ class _SignInScreenState extends State<SignInScreen> {
   final _passwordController = TextEditingController();
   bool _passwordVisible = false;
   bool _isSubmitting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialEmail != null) {
+      _emailController.text = widget.initialEmail!;
+    }
+    if (widget.confirmationMessage != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showPendingMessage(widget.confirmationMessage!);
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -73,6 +90,14 @@ class _SignInScreenState extends State<SignInScreen> {
         Navigator.of(context).pop();
         widget.onAuthenticated?.call(session);
       }
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      if (error.statusCode == 403) {
+        // A new account that has not entered its email code yet.
+        _openVerifyEmail(_emailController.text.trim().toLowerCase());
+      } else {
+        _showPendingMessage(error.toString());
+      }
     } on Exception catch (error) {
       if (mounted) _showPendingMessage(error.toString());
     } finally {
@@ -80,9 +105,41 @@ class _SignInScreenState extends State<SignInScreen> {
     }
   }
 
+  void _openVerifyEmail(String email) {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => VerifyEmailScreen(
+          email: email,
+          authRepository: widget.authRepository!,
+          sessionStore: widget.sessionStore,
+          onAuthenticated: widget.onAuthenticated,
+          notice:
+              'Please verify your email first. Enter your code or tap '
+              'Resend code.',
+          codeJustSent: false,
+        ),
+      ),
+    );
+  }
+
   void _openForgotPassword() {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const ForgotPasswordScreen()),
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ForgotPasswordScreen(authRepository: widget.authRepository),
+      ),
+    );
+  }
+
+  void _openSignUp() {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => SignUpScreen(
+          authRepository: widget.authRepository,
+          sessionStore: widget.sessionStore,
+          onAuthenticated: widget.onAuthenticated,
+        ),
+      ),
     );
   }
 
@@ -121,6 +178,7 @@ class _SignInScreenState extends State<SignInScreen> {
                       passwordValidator: _validatePassword,
                       onSubmit: _submit,
                       isSubmitting: _isSubmitting,
+                      onSignUp: _openSignUp,
                       onPending: _showPendingMessage,
                       onForgotPassword: _openForgotPassword,
                     ),
@@ -142,43 +200,46 @@ class _Header extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 205,
-      child: Stack(
-        children: [
-          Positioned(
-            top: 4,
-            left: 8,
-            child: IconButton(
-              onPressed: onBack,
-              tooltip: 'Back to Launch',
-              icon: const Icon(AppIcons.back, color: Colors.white),
+    return Container(
+      decoration: ClicksoneColors.headerDecoration,
+      child: SizedBox(
+        height: 205,
+        child: Stack(
+          children: [
+            Positioned(
+              top: 4,
+              left: 8,
+              child: IconButton(
+                onPressed: onBack,
+                tooltip: 'Back to Launch',
+                icon: const Icon(Icons.arrow_back, color: Colors.white),
+              ),
             ),
-          ),
-          const Align(
-            alignment: Alignment(0, -0.24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                BrandMark(compact: true),
-                SizedBox(height: 14),
-                Text(
-                  'Welcome back',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
+            const Align(
+              alignment: Alignment(0, -0.24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  BrandMark(compact: true),
+                  SizedBox(height: 14),
+                  Text(
+                    'Welcome back',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                SizedBox(height: 5),
-                Text(
-                  'Sign in to your creative universe',
-                  style: TextStyle(color: Color(0xFFC5BFD2), fontSize: 10),
-                ),
-              ],
+                  SizedBox(height: 5),
+                  Text(
+                    'Sign in to your creative universe',
+                    style: TextStyle(color: Color(0xFFC5BFD2), fontSize: 10),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -195,6 +256,7 @@ class _FormCard extends StatelessWidget {
     required this.passwordValidator,
     required this.onSubmit,
     required this.isSubmitting,
+    required this.onSignUp,
     required this.onPending,
     required this.onForgotPassword,
   });
@@ -208,6 +270,7 @@ class _FormCard extends StatelessWidget {
   final String? Function(String?) passwordValidator;
   final VoidCallback onSubmit;
   final bool isSubmitting;
+  final VoidCallback onSignUp;
   final ValueChanged<String> onPending;
   final VoidCallback onForgotPassword;
 
@@ -216,8 +279,8 @@ class _FormCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(22, 18, 22, 30),
-      decoration: BoxDecoration(
-        color: context.colors.surface,
+      decoration: const BoxDecoration(
+        color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Form(
@@ -225,12 +288,12 @@ class _FormCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _AuthTabs(onPending: onPending),
+            _AuthTabs(onSignUp: onSignUp),
             const SizedBox(height: 18),
             AuthField(
               controller: emailController,
               hintText: 'Email address',
-              prefixIcon: AppIcons.emailOutline,
+              prefixIcon: Icons.email_outlined,
               keyboardType: TextInputType.emailAddress,
               validator: emailValidator,
             ),
@@ -238,7 +301,7 @@ class _FormCard extends StatelessWidget {
             AuthField(
               controller: passwordController,
               hintText: 'Password',
-              prefixIcon: AppIcons.lockOutline,
+              prefixIcon: Icons.lock_outline,
               validator: passwordValidator,
               obscureText: !passwordVisible,
               onToggleVisibility: onTogglePassword,
@@ -266,18 +329,18 @@ class _FormCard extends StatelessWidget {
             const SizedBox(height: 14),
             Row(
               children: [
-                Expanded(child: Divider(color: context.colors.border)),
+                const Expanded(child: Divider(color: Color(0xFFE8E4ED))),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Text(
                     'or continue with',
                     style: TextStyle(
-                      color: context.colors.mutedText.withValues(alpha: 0.8),
+                      color: ClicksoneColors.mutedText.withValues(alpha: 0.8),
                       fontSize: 9,
                     ),
                   ),
                 ),
-                Expanded(child: Divider(color: context.colors.border)),
+                const Expanded(child: Divider(color: Color(0xFFE8E4ED))),
               ],
             ),
             const SizedBox(height: 10),
@@ -286,7 +349,9 @@ class _FormCard extends StatelessWidget {
                 Expanded(
                   child: _ProviderButton(
                     label: 'G  Google',
-                    onPressed: () => onPending('Google sign-in is pending.'),
+                    onPressed: () => onPending(
+                      'Google sign-in needs the approved OAuth client configuration.',
+                    ),
                   ),
                 ),
                 const SizedBox(width: 14),
@@ -307,16 +372,16 @@ class _FormCard extends StatelessWidget {
 }
 
 class _AuthTabs extends StatelessWidget {
-  const _AuthTabs({required this.onPending});
+  const _AuthTabs({required this.onSignUp});
 
-  final ValueChanged<String> onPending;
+  final VoidCallback onSignUp;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: context.colors.field,
+        color: const Color(0xFFF4F1FA),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -325,10 +390,7 @@ class _AuthTabs extends StatelessWidget {
             child: _TabButton(label: 'Sign In', active: true, onPressed: () {}),
           ),
           Expanded(
-            child: _TabButton(
-              label: 'Sign Up',
-              onPressed: () => onPending('Sign up is pending.'),
-            ),
+            child: _TabButton(label: 'Sign Up', onPressed: onSignUp),
           ),
         ],
       ),
@@ -353,7 +415,7 @@ class _TabButton extends StatelessWidget {
       onPressed: onPressed,
       style: TextButton.styleFrom(
         backgroundColor: active ? ClicksoneColors.purple : Colors.transparent,
-        foregroundColor: active ? Colors.white : context.colors.mutedText,
+        foregroundColor: active ? Colors.white : ClicksoneColors.mutedText,
         minimumSize: const Size(0, 30),
         padding: EdgeInsets.zero,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -381,10 +443,10 @@ class _ProviderButton extends StatelessWidget {
       style: OutlinedButton.styleFrom(
         backgroundColor: dark
             ? ClicksoneColors.background
-            : context.colors.field,
-        foregroundColor: dark ? Colors.white : context.colors.text,
+            : const Color(0xFFF7F5FB),
+        foregroundColor: dark ? Colors.white : ClicksoneColors.text,
         side: BorderSide(
-          color: dark ? ClicksoneColors.background : context.colors.border,
+          color: dark ? ClicksoneColors.background : const Color(0xFFE0DCE8),
         ),
         minimumSize: const Size(0, 31),
         padding: EdgeInsets.zero,

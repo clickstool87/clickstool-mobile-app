@@ -1,0 +1,327 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../../app/theme.dart';
+import '../../../core/session/session_store.dart';
+import '../../../shared/widgets/auth_field.dart';
+import '../../../shared/widgets/brand_mark.dart';
+import '../../../shared/widgets/gradient_button.dart';
+import '../data/auth_repository.dart';
+import '../models/auth_session.dart';
+import 'sign_in_screen.dart';
+
+/// Asks for the 6-digit code emailed after Sign Up, then returns to Sign In
+/// with the email filled in.
+class VerifyEmailScreen extends StatefulWidget {
+  const VerifyEmailScreen({
+    required this.email,
+    required this.authRepository,
+    this.sessionStore,
+    this.onAuthenticated,
+    this.notice,
+    this.codeJustSent = true,
+    this.noticeIsError = false,
+    super.key,
+  });
+
+  /// Shows [notice] in the error colour, e.g. when the code email failed.
+  final bool noticeIsError;
+
+  final String email;
+  final AuthRepository authRepository;
+  final SessionStore? sessionStore;
+  final ValueChanged<AuthSession>? onAuthenticated;
+
+  /// Shown under the code field when the screen opens.
+  final String? notice;
+
+  /// True right after a code was emailed, so Resend waits out the cooldown.
+  final bool codeJustSent;
+
+  @override
+  State<VerifyEmailScreen> createState() => _VerifyEmailScreenState();
+}
+
+class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
+  static const _resendCooldown = 60;
+
+  final _formKey = GlobalKey<FormState>();
+  final _codeController = TextEditingController();
+  bool _verifying = false;
+  bool _resending = false;
+  String? _feedback;
+  bool _feedbackIsError = false;
+  int _resendIn = 0;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _feedback = widget.notice;
+    _feedbackIsError = widget.noticeIsError;
+    if (widget.codeJustSent) _startCooldown();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _codeController.dispose();
+    super.dispose();
+  }
+
+  void _startCooldown() {
+    _timer?.cancel();
+    setState(() => _resendIn = _resendCooldown);
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) return timer.cancel();
+      setState(() => _resendIn -= 1);
+      if (_resendIn <= 0) timer.cancel();
+    });
+  }
+
+  String? _validateCode(String? value) {
+    final code = value?.trim() ?? '';
+    if (code.isEmpty) return 'Verification code is required';
+    if (!RegExp(r'^\d{6}$').hasMatch(code)) return 'Enter the 6-digit code';
+    return null;
+  }
+
+  void _show(String message, {required bool error}) {
+    setState(() {
+      _feedback = message;
+      _feedbackIsError = error;
+    });
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _verify() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() {
+      _verifying = true;
+      _feedback = null;
+    });
+    try {
+      final message = await widget.authRepository.verifyEmail(
+        widget.email,
+        _codeController.text.trim(),
+      );
+      if (!mounted) return;
+      _returnToSignIn(message);
+    } on Exception catch (error) {
+      if (mounted) _show(error.toString(), error: true);
+    } finally {
+      if (mounted) setState(() => _verifying = false);
+    }
+  }
+
+  Future<void> _resend() async {
+    setState(() => _resending = true);
+    try {
+      await widget.authRepository.resendVerificationCode(widget.email);
+      if (!mounted) return;
+      _codeController.clear();
+      _startCooldown();
+      _show('A new code has been sent to ${widget.email}.', error: false);
+    } on Exception catch (error) {
+      if (mounted) _show(error.toString(), error: true);
+    } finally {
+      if (mounted) setState(() => _resending = false);
+    }
+  }
+
+  void _returnToSignIn([String? message]) {
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => SignInScreen(
+          authRepository: widget.authRepository,
+          sessionStore: widget.sessionStore,
+          onAuthenticated: widget.onAuthenticated,
+          initialEmail: widget.email,
+          confirmationMessage: message,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final resendLabel = _resending
+        ? 'Sending...'
+        : _resendIn > 0
+        ? 'Resend code in ${_resendIn}s'
+        : 'Resend code';
+    return Scaffold(
+      backgroundColor: ClicksoneColors.background,
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: Column(
+                children: [
+                  _VerifyHeader(onBack: _returnToSignIn),
+                  Container(
+                    width: double.infinity,
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight - 190,
+                    ),
+                    padding: const EdgeInsets.fromLTRB(22, 22, 22, 28),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(24),
+                      ),
+                    ),
+                    child: Form(
+                      key: _formKey,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Verify your email',
+                            style: TextStyle(
+                              color: ClicksoneColors.text,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Enter the 6-digit code we sent to',
+                            style: TextStyle(
+                              color: ClicksoneColors.mutedText,
+                              fontSize: 10,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            widget.email,
+                            key: const ValueKey('verify-email-address'),
+                            style: const TextStyle(
+                              color: ClicksoneColors.purple,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          AuthField(
+                            controller: _codeController,
+                            hintText: '6-digit code',
+                            prefixIcon: Icons.pin_outlined,
+                            keyboardType: TextInputType.number,
+                            validator: _validateCode,
+                          ),
+                          if (_feedback != null) ...[
+                            const SizedBox(height: 10),
+                            Text(
+                              _feedback!,
+                              style: TextStyle(
+                                color: _feedbackIsError
+                                    ? const Color(0xFFB42318)
+                                    : const Color(0xFF247A58),
+                                fontSize: 10,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 16),
+                          GradientButton(
+                            label: _verifying ? 'Verifying...' : 'Verify',
+                            onPressed: _verifying ? null : _verify,
+                          ),
+                          const SizedBox(height: 8),
+                          Center(
+                            child: TextButton(
+                              onPressed: _resending || _resendIn > 0
+                                  ? null
+                                  : _resend,
+                              child: Text(
+                                resendLabel,
+                                style: TextStyle(
+                                  color: _resending || _resendIn > 0
+                                      ? ClicksoneColors.mutedText
+                                      : ClicksoneColors.purple,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ),
+                          ),
+                          Center(
+                            child: TextButton(
+                              onPressed: _returnToSignIn,
+                              child: const Text(
+                                '← Back to Sign In',
+                                style: TextStyle(
+                                  color: ClicksoneColors.purple,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _VerifyHeader extends StatelessWidget {
+  const _VerifyHeader({required this.onBack});
+
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    decoration: ClicksoneColors.headerDecoration,
+    child: SizedBox(
+      height: 190,
+      child: Stack(
+        children: [
+          Positioned(
+            top: 4,
+            left: 8,
+            child: IconButton(
+              onPressed: onBack,
+              tooltip: 'Back to Sign In',
+              icon: const Icon(Icons.arrow_back, color: Colors.white),
+            ),
+          ),
+          const Align(
+            alignment: Alignment(0, -0.2),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                BrandMark(compact: true),
+                SizedBox(height: 14),
+                Text(
+                  'Check your inbox',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: 5),
+                Text(
+                  'One quick step to secure your account',
+                  style: TextStyle(color: Color(0xFFC5BFD2), fontSize: 10),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}

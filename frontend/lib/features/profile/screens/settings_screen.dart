@@ -1,0 +1,370 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../../core/icons/app_icons.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/dark_mode_toggle.dart';
+import '../../../core/theme/theme_scope.dart';
+import '../../auth/data/auth_repository.dart';
+import '../../auth/screens/forgot_password_screen.dart';
+import '../../messages/data/messages_repository.dart';
+import '../../messages/models/app_notification.dart';
+import '../../messages/models/conversation.dart';
+import '../../messages/screens/conversation_detail_screen.dart';
+import '../../messages/screens/notifications_screen.dart';
+import '../../messages/widgets/messages_header.dart';
+
+/// Full Settings page, opened from the gear on Profile.
+///
+/// Restored from the earlier local Settings screen (saved in the
+/// "checkpoint before demo-scope cleanup" stash) and connected to the
+/// current app: Zainab's Dark Mode tile and Notifications screen, the
+/// existing password reset flow, the Clicks Team chat and Logout.
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({
+    required this.name,
+    required this.email,
+    this.authRepository,
+    this.messagesRepository,
+    this.notifications,
+    this.onSignOut,
+    super.key,
+  });
+
+  final String name;
+  final String email;
+  final AuthRepository? authRepository;
+  final MessagesRepository? messagesRepository;
+
+  /// Defaults to the app-wide [appNotifications] shared with the bells.
+  final NotificationsController? notifications;
+
+  /// Clears the session; the app then shows the signed-out screen.
+  final Future<void> Function()? onSignOut;
+
+  NotificationsController get _notifications =>
+      notifications ?? appNotifications;
+
+  void _openChangePassword(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ForgotPasswordScreen(authRepository: authRepository),
+      ),
+    );
+  }
+
+  void _openNotifications(BuildContext context) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => NotificationsScreen(
+          controller: _notifications,
+          messagesRepository: messagesRepository,
+        ),
+      ),
+    );
+  }
+
+  /// Help opens the customer's Clicks Team conversation.
+  Future<void> _openHelp(BuildContext context) async {
+    final repository = messagesRepository!;
+    final Conversation conversation;
+    try {
+      final live = await repository.list();
+      if (live.isEmpty) return;
+      conversation = live.first;
+    } on Exception catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error.toString())));
+      return;
+    }
+    if (!context.mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ConversationDetailScreen(
+          conversation: conversation,
+          repository: repository,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmLogout(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Log out?'),
+        content: const Text('You will need to sign in again on this device.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm-logout'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Logout'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    // Close Settings (and anything above the app shell) first.
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    await onSignOut!();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: colors.background,
+        body: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            MessagesHeader(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                MediaQuery.paddingOf(context).top + 14,
+                20,
+                22,
+              ),
+              child: const Row(
+                children: [
+                  HeaderBackButton(),
+                  SizedBox(width: 14),
+                  Text(
+                    'Settings',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _AccountCard(name: name, email: email),
+                  const SizedBox(height: 24),
+                  const _SectionTitle('Account'),
+                  const SizedBox(height: 10),
+                  _SettingsRow(
+                    icon: AppIcons.key,
+                    title: 'Change Password',
+                    subtitle: 'We email you a secure reset link',
+                    onTap: authRepository == null
+                        ? null
+                        : () => _openChangePassword(context),
+                  ),
+                  if (ThemeScope.maybeOf(context) != null) ...[
+                    const SizedBox(height: 10),
+                    const DarkModeTile(),
+                  ],
+                  const SizedBox(height: 22),
+                  const _SectionTitle('Notifications'),
+                  const SizedBox(height: 10),
+                  ValueListenableBuilder<List<AppNotification>>(
+                    valueListenable: _notifications,
+                    builder: (context, _, _) {
+                      final unread = _notifications.unreadCount;
+                      return _SettingsRow(
+                        icon: AppIcons.notifications,
+                        title: 'Notifications',
+                        subtitle: unread == 0
+                            ? 'You are all caught up'
+                            : '$unread unread',
+                        onTap: () => _openNotifications(context),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 22),
+                  const _SectionTitle('Help'),
+                  const SizedBox(height: 10),
+                  _SettingsRow(
+                    icon: AppIcons.chat,
+                    title: 'Get Help',
+                    subtitle: 'Chat with the Clicks Team',
+                    onTap: messagesRepository == null
+                        ? null
+                        : () => _openHelp(context),
+                  ),
+                  const SizedBox(height: 22),
+                  _SettingsRow(
+                    key: const ValueKey('settings-logout'),
+                    icon: AppIcons.logout,
+                    title: 'Logout',
+                    subtitle: 'Sign out of this device',
+                    destructive: true,
+                    onTap: onSignOut == null
+                        ? null
+                        : () => _confirmLogout(context),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountCard extends StatelessWidget {
+  const _AccountCard({required this.name, required this.email});
+
+  final String name;
+  final String email;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final initial = name.trim().isEmpty ? '?' : name.trim()[0].toUpperCase();
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: colors.shadow,
+            blurRadius: 14,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          LetterAvatar(label: initial, size: 52),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: colors.text,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  email,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: colors.mutedText, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    title.toUpperCase(),
+    style: TextStyle(
+      color: context.colors.mutedText,
+      fontSize: 11,
+      fontWeight: FontWeight.w700,
+      letterSpacing: 0.8,
+    ),
+  );
+}
+
+/// Same shape as Zainab's [DarkModeTile], so the rows line up.
+class _SettingsRow extends StatelessWidget {
+  const _SettingsRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.destructive = false,
+    super.key,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final enabled = onTap != null;
+    final accent = destructive ? colors.danger : colors.primary;
+    return Opacity(
+      opacity: enabled ? 1 : 0.5,
+      child: Material(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: destructive
+                        ? colors.danger.withValues(alpha: 0.12)
+                        : colors.primarySoft,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, color: accent, size: 21),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          color: destructive ? colors.danger : colors.text,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: colors.mutedText, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(AppIcons.forward, color: colors.mutedText, size: 18),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

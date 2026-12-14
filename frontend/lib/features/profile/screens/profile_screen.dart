@@ -2,19 +2,32 @@ import 'package:flutter/material.dart';
 
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
-import '../../../core/theme/dark_mode_toggle.dart';
-import '../../../core/theme/theme_scope.dart';
 
 import '../../../app/theme.dart';
+import '../../auth/data/auth_repository.dart';
+import '../../messages/data/messages_repository.dart';
 import '../data/profile_repository.dart';
 import '../models/profile.dart';
 import '../models/profile_service.dart';
+import 'settings_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
-  const ProfileScreen({this.onOpenMessages, this.repository, super.key});
+  const ProfileScreen({
+    this.onOpenMessages,
+    this.repository,
+    this.authRepository,
+    this.messagesRepository,
+    this.onSignOut,
+    super.key,
+  });
 
   final VoidCallback? onOpenMessages;
   final ProfileRepository? repository;
+
+  /// Settings uses these for Change Password, Get Help and Logout.
+  final AuthRepository? authRepository;
+  final MessagesRepository? messagesRepository;
+  final Future<void> Function()? onSignOut;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -39,23 +52,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
-  void _showSettingsPending(BuildContext context) {
-    // With the app's theme set up, the gear opens the Dark Mode switch.
-    if (ThemeScope.maybeOf(context) != null) {
-      showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        builder: (_) => const _SettingsSheet(),
-      );
-      return;
-    }
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text('Settings are pending the profile integration.'),
+  void _openSettings(BuildContext context) {
+    final profile = _profile;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsScreen(
+          name: profile?.name ?? 'Ayesha Khan',
+          email: profile?.email ?? 'ayesha.khan@example.com',
+          authRepository: widget.authRepository,
+          messagesRepository: widget.messagesRepository,
+          onSignOut: widget.onSignOut,
         ),
-      );
+      ),
+    );
   }
 
   @override
@@ -71,7 +80,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             SliverToBoxAdapter(
               child: _ProfileHeader(
                 profile: profile,
-                onSettings: () => _showSettingsPending(context),
+                onSettings: () => _openSettings(context),
               ),
             ),
             SliverPadding(
@@ -343,46 +352,6 @@ class ProfileServiceRow extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _SettingsSheet extends StatelessWidget {
-  const _SettingsSheet();
-
-  @override
-  Widget build(BuildContext context) {
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Settings',
-              style: TextStyle(
-                color: context.colors.text,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 14),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border.all(color: context.colors.border),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: const DarkModeTile(),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Other settings are pending the profile integration.',
-              style: TextStyle(color: context.colors.mutedText, fontSize: 11),
-            ),
-          ],
-        ),
       ),
     );
   }

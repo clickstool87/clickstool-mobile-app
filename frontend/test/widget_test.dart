@@ -100,8 +100,8 @@ void main() {
 
     await tester.tap(find.text('Forgot Password?'));
     await tester.pumpAndSettle();
-    expect(find.text('Reset your password'), findsOneWidget);
-    expect(find.text('Back to Sign In'), findsOneWidget);
+    expect(find.text('Forgot Password'), findsOneWidget);
+    expect(find.textContaining('Back to Sign In'), findsOneWidget);
     expect(find.byType(SingleChildScrollView), findsOneWidget);
 
     await tester.tap(find.text('Send Reset Link'));
@@ -121,7 +121,7 @@ void main() {
       findsOneWidget,
     );
 
-    await tester.tap(find.text('Back to Sign In'));
+    await tester.tap(find.textContaining('Back to Sign In'));
     await tester.pumpAndSettle();
     expect(find.text('Welcome back'), findsOneWidget);
   });
@@ -185,12 +185,13 @@ void main() {
     expect(find.text('Web Design & Dev'), findsOneWidget);
     expect(find.text('Social Media Design'), findsOneWidget);
 
+    // The gear opens the full Settings page; back returns to Profile.
     await tester.tap(find.byTooltip('Settings'));
-    await tester.pump();
-    expect(
-      find.text('Settings are pending the profile integration.'),
-      findsOneWidget,
-    );
+    await tester.pumpAndSettle();
+    expect(find.text('Change Password'), findsOneWidget);
+    expect(find.text('Logout'), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pumpAndSettle();
 
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
     await tester.pumpAndSettle();
