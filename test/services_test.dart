@@ -44,7 +44,7 @@ void main() {
     expect(find.text('What We Do'), findsOneWidget);
     expect(find.text('Icon'), findsWidgets);
 
-    await tester.tap(find.text('View Packages →'));
+    await tester.tap(find.text('View Packages'));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -66,7 +66,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
 
-    await tester.tap(find.text('View Packages →'));
+    await tester.tap(find.text('View Packages'));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -82,8 +82,8 @@ void main() {
     await tester.ensureVisible(find.text('Starter'));
     await tester.tap(find.text('Starter'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Order Now →'));
-    await tester.tap(find.text('Order Now →'));
+    await tester.ensureVisible(find.text('Order Now'));
+    await tester.tap(find.text('Order Now'));
     await tester.pump();
 
     expect(
@@ -99,7 +99,7 @@ void main() {
     );
 
     expect(find.text('Packages coming soon'), findsOneWidget);
-    expect(find.text('Order Now →'), findsNothing);
+    expect(find.text('Order Now'), findsNothing);
     expect(find.text('Meet Goldie'), findsOneWidget);
   });
 }

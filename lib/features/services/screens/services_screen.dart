@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/icons/app_icons.dart';
 import '../data/services_data.dart';
 import '../models/service_model.dart';
 import '../widgets/character_card.dart';
@@ -259,15 +260,20 @@ class _ViewPackagesButton extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(25),
           onTap: onPressed,
-          child: const Center(
-            child: Text(
-              'View Packages →',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
+          child: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                'View Packages',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
+              SizedBox(width: 6),
+              Icon(AppIcons.forward, color: Colors.white, size: 18),
+            ],
           ),
         ),
       ),

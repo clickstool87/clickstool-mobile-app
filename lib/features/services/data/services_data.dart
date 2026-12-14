@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/icons/app_icons.dart';
+
 import '../models/service_model.dart';
 
 /// Data for all 14 services. The first 13 come from the Clicksone Figma
@@ -10,7 +12,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'branding-identity',
     title: 'Branding & Brand Identity',
-    icon: Icons.sell_outlined,
+    icon: AppIcons.branding,
     accentColor: Color(0xFFF0714F),
     rating: 5.0,
     reviewCount: 87,
@@ -43,7 +45,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'ui-ux-design',
     title: 'UI/UX Design',
-    icon: Icons.design_services_outlined,
+    icon: AppIcons.uiUx,
     accentColor: Color(0xFF5B3FE0),
     rating: 4.8,
     reviewCount: 56,
@@ -72,7 +74,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'website-design',
     title: 'Website & Web Design',
-    icon: Icons.desktop_windows_outlined,
+    icon: AppIcons.website,
     accentColor: Color(0xFF5FD3A8),
     rating: 4.8,
     reviewCount: 78,
@@ -105,7 +107,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'presentation-design',
     title: 'Presentation Design',
-    icon: Icons.bar_chart_rounded,
+    icon: AppIcons.presentation,
     accentColor: Color(0xFFE05A7E),
     rating: 4.9,
     reviewCount: 203,
@@ -134,7 +136,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'print-publication',
     title: 'Print & Publication',
-    icon: Icons.newspaper_outlined,
+    icon: AppIcons.print,
     accentColor: Color(0xFF6A4FD8),
     rating: 4.7,
     reviewCount: 39,
@@ -163,7 +165,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'motion-graphics',
     title: 'Motion Graphics',
-    icon: Icons.movie_filter_outlined,
+    icon: AppIcons.motion,
     accentColor: Color(0xFF9B2FE6),
     rating: 4.7,
     reviewCount: 45,
@@ -196,7 +198,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'video-multimedia',
     title: 'Video & Multimedia',
-    icon: Icons.videocam_outlined,
+    icon: AppIcons.video,
     accentColor: Color(0xFFC8334F),
     rating: 4.8,
     reviewCount: 91,
@@ -229,7 +231,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'graphic-design',
     title: 'Graphic Design',
-    icon: Icons.palette_outlined,
+    icon: AppIcons.graphic,
     accentColor: Color(0xFF6A3DF5),
     rating: 4.9,
     reviewCount: 124,
@@ -262,7 +264,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'illustration-art',
     title: 'Illustration & Art',
-    icon: Icons.brush_outlined,
+    icon: AppIcons.illustration,
     accentColor: Color(0xFF4A9AE8),
     rating: 4.9,
     reviewCount: 67,
@@ -295,7 +297,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'social-media-design',
     title: 'Social Media Design',
-    icon: Icons.phone_iphone_rounded,
+    icon: AppIcons.socialMedia,
     accentColor: Color(0xFFF0883A),
     rating: 4.9,
     reviewCount: 312,
@@ -328,7 +330,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'advertising-marketing',
     title: 'Advertising & Marketing',
-    icon: Icons.campaign_outlined,
+    icon: AppIcons.advertising,
     accentColor: Color(0xFFF07030),
     rating: 4.8,
     reviewCount: 138,
@@ -353,7 +355,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'ecommerce-design',
     title: 'Ecommerce Design',
-    icon: Icons.shopping_cart_outlined,
+    icon: AppIcons.ecommerce,
     accentColor: Color(0xFF4CAF50),
     rating: 4.9,
     reviewCount: 52,
@@ -378,7 +380,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'email-newsletter',
     title: 'Email & Newsletter',
-    icon: Icons.mail_outline_rounded,
+    icon: AppIcons.newsletter,
     accentColor: Color(0xFF3B82F6),
     rating: 4.9,
     reviewCount: 183,
@@ -406,7 +408,7 @@ const List<ServiceModel> servicesData = [
   ServiceModel(
     id: 'fashion-apparel',
     title: 'Fashion & Apparel',
-    icon: Icons.checkroom_outlined,
+    icon: AppIcons.fashion,
     accentColor: Color(0xFFE0A526),
     rating: 0,
     reviewCount: 0,

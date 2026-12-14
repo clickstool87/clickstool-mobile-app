@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/icons/app_icons.dart';
+
 import '../../../app/theme.dart';
 import '../theme/service_colors.dart';
 import '../models/service_model.dart';
@@ -70,7 +72,7 @@ class ServiceHeader extends StatelessWidget {
                       Row(
                         children: [
                           const Icon(
-                            Icons.star_rounded,
+                            AppIcons.star,
                             size: 16,
                             color: ServiceColors.rating,
                           ),
@@ -128,7 +130,7 @@ class _BackButton extends StatelessWidget {
         child: const SizedBox(
           width: 36,
           height: 36,
-          child: Icon(Icons.arrow_back_rounded, color: Colors.white, size: 20),
+          child: Icon(AppIcons.back, color: Colors.white, size: 20),
         ),
       ),
     );

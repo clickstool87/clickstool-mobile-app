@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_colors.dart';
 
 import '../../../app/theme.dart';
 import '../theme/service_colors.dart';
@@ -20,13 +21,12 @@ class PackageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final titleColor = isSelected ? Colors.white : ClicksoneColors.text;
+    final colors = context.colors;
+    final titleColor = isSelected ? Colors.white : colors.text;
     final detailsColor = isSelected
         ? Colors.white.withValues(alpha: 0.75)
-        : ClicksoneColors.mutedText;
-    final priceColor = isSelected
-        ? ServiceColors.popularPrice
-        : ClicksoneColors.purple;
+        : colors.mutedText;
+    final priceColor = isSelected ? ServiceColors.popularPrice : colors.primary;
 
     return GestureDetector(
       onTap: onTap,
@@ -34,16 +34,20 @@ class PackageCard extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
-          color: isSelected ? ServiceColors.cardDark : Colors.white,
+          color: isSelected ? ServiceColors.cardDark : colors.surface,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: isSelected ? ServiceColors.cardDark : ClicksoneColors.border,
+            // In dark mode the selected card gets a purple edge so it still
+            // stands out from the dark page.
+            color: isSelected
+                ? (colors.isDark ? colors.primary : ServiceColors.cardDark)
+                : colors.border,
             width: 1.5,
           ),
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: ClicksoneColors.purple.withValues(alpha: 0.25),
+                    color: colors.primary.withValues(alpha: 0.25),
                     blurRadius: 18,
                     offset: const Offset(0, 6),
                   ),

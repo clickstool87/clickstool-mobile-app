@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/app_colors.dart';
+
+import '../../../core/icons/app_icons.dart';
 import 'package:flutter/services.dart';
 
-import '../../../app/theme.dart';
 import '../models/service_model.dart';
 import '../widgets/package_card.dart';
 import '../widgets/portfolio_preview.dart';
@@ -52,7 +54,7 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
       // White status bar icons over the dark header.
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: context.colors.surface,
         body: SingleChildScrollView(
           child: Column(
             children: [
@@ -64,9 +66,9 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
-                  decoration: const BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.vertical(
+                  decoration: BoxDecoration(
+                    color: context.colors.surface,
+                    borderRadius: const BorderRadius.vertical(
                       top: Radius.circular(28),
                     ),
                   ),
@@ -75,8 +77,8 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                     children: [
                       Text(
                         service.description,
-                        style: const TextStyle(
-                          color: ClicksoneColors.mutedText,
+                        style: TextStyle(
+                          color: context.colors.mutedText,
                           fontSize: 14,
                           height: 1.45,
                         ),
@@ -137,25 +139,22 @@ class _DeliveryInfo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: ClicksoneColors.purpleSoft,
+        color: colors.surfaceMuted,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
-          const Icon(
-            Icons.schedule_rounded,
-            size: 16,
-            color: ClicksoneColors.purple,
-          ),
+          Icon(AppIcons.clock, size: 16, color: colors.primary),
           const SizedBox(width: 8),
           Text(
             'Delivery: $deliveryTime',
-            style: const TextStyle(
-              color: ClicksoneColors.text,
+            style: TextStyle(
+              color: colors.text,
               fontSize: 13,
               fontWeight: FontWeight.w600,
             ),
@@ -175,8 +174,8 @@ class _SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text(
       text,
-      style: const TextStyle(
-        color: ClicksoneColors.text,
+      style: TextStyle(
+        color: context.colors.text,
         fontSize: 16,
         fontWeight: FontWeight.w700,
       ),
@@ -215,9 +214,16 @@ class _OrderButton extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
           ),
         ),
-        child: const Text(
-          'Order Now →',
-          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Order Now',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            ),
+            SizedBox(width: 6),
+            Icon(AppIcons.forward, size: 18),
+          ],
         ),
       ),
     );
@@ -231,31 +237,32 @@ class _PackagesComingSoon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: ClicksoneColors.purpleSoft,
+        color: colors.surfaceMuted,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: ClicksoneColors.border),
+        border: Border.all(color: colors.border),
       ),
-      child: const Column(
+      child: Column(
         children: [
-          Icon(Icons.hourglass_empty_rounded, color: ClicksoneColors.purple),
-          SizedBox(height: 8),
+          Icon(AppIcons.pending, color: colors.primary),
+          const SizedBox(height: 8),
           Text(
             'Packages coming soon',
             style: TextStyle(
-              color: ClicksoneColors.text,
+              color: colors.text,
               fontSize: 15,
               fontWeight: FontWeight.w700,
             ),
           ),
-          SizedBox(height: 4),
+          const SizedBox(height: 4),
           Text(
             'Packages and prices for this service will be added soon.',
             textAlign: TextAlign.center,
-            style: TextStyle(color: ClicksoneColors.mutedText, fontSize: 12),
+            style: TextStyle(color: colors.mutedText, fontSize: 12),
           ),
         ],
       ),
