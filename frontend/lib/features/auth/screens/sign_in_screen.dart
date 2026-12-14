@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
+
 import '../../../app/theme.dart';
 import '../../../core/session/session_store.dart';
 import '../../../shared/widgets/auth_field.dart';
@@ -213,8 +215,8 @@ class _FormCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(22, 18, 22, 30),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: context.colors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Form(
@@ -263,18 +265,18 @@ class _FormCard extends StatelessWidget {
             const SizedBox(height: 14),
             Row(
               children: [
-                const Expanded(child: Divider(color: Color(0xFFE8E4ED))),
+                Expanded(child: Divider(color: context.colors.border)),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Text(
                     'or continue with',
                     style: TextStyle(
-                      color: ClicksoneColors.mutedText.withValues(alpha: 0.8),
+                      color: context.colors.mutedText.withValues(alpha: 0.8),
                       fontSize: 9,
                     ),
                   ),
                 ),
-                const Expanded(child: Divider(color: Color(0xFFE8E4ED))),
+                Expanded(child: Divider(color: context.colors.border)),
               ],
             ),
             const SizedBox(height: 10),
@@ -313,7 +315,7 @@ class _AuthTabs extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: const Color(0xFFF4F1FA),
+        color: context.colors.field,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -350,7 +352,7 @@ class _TabButton extends StatelessWidget {
       onPressed: onPressed,
       style: TextButton.styleFrom(
         backgroundColor: active ? ClicksoneColors.purple : Colors.transparent,
-        foregroundColor: active ? Colors.white : ClicksoneColors.mutedText,
+        foregroundColor: active ? Colors.white : context.colors.mutedText,
         minimumSize: const Size(0, 30),
         padding: EdgeInsets.zero,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -378,10 +380,10 @@ class _ProviderButton extends StatelessWidget {
       style: OutlinedButton.styleFrom(
         backgroundColor: dark
             ? ClicksoneColors.background
-            : const Color(0xFFF7F5FB),
-        foregroundColor: dark ? Colors.white : ClicksoneColors.text,
+            : context.colors.field,
+        foregroundColor: dark ? Colors.white : context.colors.text,
         side: BorderSide(
-          color: dark ? ClicksoneColors.background : const Color(0xFFE0DCE8),
+          color: dark ? ClicksoneColors.background : context.colors.border,
         ),
         minimumSize: const Size(0, 31),
         padding: EdgeInsets.zero,

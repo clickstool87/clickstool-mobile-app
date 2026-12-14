@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/dark_mode_toggle.dart';
+import '../../../core/theme/theme_scope.dart';
+
 import '../../../app/theme.dart';
 import '../data/profile_repository.dart';
 import '../models/profile.dart';
@@ -35,6 +39,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   void _showSettingsPending(BuildContext context) {
+    // With the app's theme set up, the gear opens the Dark Mode switch.
+    if (ThemeScope.maybeOf(context) != null) {
+      showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (_) => const _SettingsSheet(),
+      );
+      return;
+    }
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -49,7 +62,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final profile = _profile;
     final services = profile?.services ?? demoProfileServices;
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F7FC),
+      backgroundColor: context.colors.background,
       body: SafeArea(
         bottom: false,
         child: CustomScrollView(
@@ -66,11 +79,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 delegate: SliverChildListDelegate([
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           'Active Services',
                           style: TextStyle(
-                            color: ClicksoneColors.text,
+                            color: context.colors.text,
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
                           ),
@@ -82,7 +95,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: ClicksoneColors.purpleSoft,
+                          color: context.colors.primarySoft,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -118,7 +131,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           : 'Services loaded from the local Clicksone API.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: ClicksoneColors.mutedText,
+                        color: context.colors.mutedText,
                         fontSize: 9,
                       ),
                     ),
@@ -268,7 +281,7 @@ class ProfileServiceRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.colors.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -284,7 +297,7 @@ class ProfileServiceRow extends StatelessWidget {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: ClicksoneColors.purpleSoft,
+              color: context.colors.primarySoft,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Center(
@@ -305,8 +318,8 @@ class ProfileServiceRow extends StatelessWidget {
               children: [
                 Text(
                   service.name,
-                  style: const TextStyle(
-                    color: ClicksoneColors.text,
+                  style: TextStyle(
+                    color: context.colors.text,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -314,8 +327,8 @@ class ProfileServiceRow extends StatelessWidget {
                 const SizedBox(height: 6),
                 Text(
                   service.price,
-                  style: const TextStyle(
-                    color: ClicksoneColors.mutedText,
+                  style: TextStyle(
+                    color: context.colors.mutedText,
                     fontSize: 10,
                   ),
                 ),
@@ -338,6 +351,46 @@ class ProfileServiceRow extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SettingsSheet extends StatelessWidget {
+  const _SettingsSheet();
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Settings',
+              style: TextStyle(
+                color: context.colors.text,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 14),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                border: Border.all(color: context.colors.border),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const DarkModeTile(),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'Other settings are pending the profile integration.',
+              style: TextStyle(color: context.colors.mutedText, fontSize: 11),
+            ),
+          ],
+        ),
       ),
     );
   }

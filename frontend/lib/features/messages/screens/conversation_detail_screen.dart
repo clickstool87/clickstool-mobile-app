@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
+
 import '../../../app/theme.dart';
 import '../data/messages_repository.dart';
 import '../models/conversation.dart';
@@ -80,7 +82,7 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
                       margin: const EdgeInsets.only(bottom: 10),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: ClicksoneColors.purpleSoft,
+                        color: context.colors.primarySoft,
                         borderRadius: BorderRadius.circular(14),
                       ),
                       child: Text(_detail!.messages[index].body),

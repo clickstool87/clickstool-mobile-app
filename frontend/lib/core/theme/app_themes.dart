@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../../app/theme.dart';
 import 'app_colors.dart';
 
 /// Light and dark [ThemeData] for `MaterialApp(theme:, darkTheme:)`.
 ///
-/// Built from [AppColors], so Material widgets (text fields, switches,
-/// snack bars, dialogs) also change with the mode.
+/// Light is exactly Zubaria's [ClicksoneTheme.light] plus [AppColors.light],
+/// so nothing in the light design changes. Dark is built from
+/// [AppColors.dark], so Material widgets (text fields, switches, snack bars,
+/// dialogs) change with the mode too.
 abstract final class AppThemes {
-  static ThemeData get light => _build(AppColors.light);
+  static ThemeData get light =>
+      ClicksoneTheme.light.copyWith(extensions: const [AppColors.light]);
   static ThemeData get dark => _build(AppColors.dark);
 
   static ThemeData _build(AppColors c) {
@@ -24,7 +28,7 @@ abstract final class AppThemes {
         );
 
     OutlineInputBorder border(Color color) => OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(10),
       borderSide: BorderSide(color: color),
     );
 

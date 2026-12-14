@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
+
 import '../../../app/theme.dart';
 import '../data/messages_repository.dart';
 import '../models/conversation.dart';
@@ -97,7 +99,7 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
   Widget build(BuildContext context) {
     final conversations = _filteredConversations;
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F7FC),
+      backgroundColor: context.colors.background,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -224,16 +226,16 @@ class _MessagesHeader extends StatelessWidget {
             controller: controller,
             onChanged: onChanged,
             textInputAction: TextInputAction.search,
-            style: const TextStyle(color: ClicksoneColors.text, fontSize: 12),
+            style: TextStyle(color: context.colors.text, fontSize: 12),
             decoration: InputDecoration(
               hintText: 'Search messages',
-              hintStyle: const TextStyle(
-                color: ClicksoneColors.mutedText,
+              hintStyle: TextStyle(
+                color: context.colors.mutedText,
                 fontSize: 12,
               ),
-              prefixIcon: const Icon(
+              prefixIcon: Icon(
                 Icons.search_rounded,
-                color: ClicksoneColors.mutedText,
+                color: context.colors.mutedText,
                 size: 19,
               ),
               suffixIcon: controller.text.isEmpty
@@ -247,7 +249,7 @@ class _MessagesHeader extends StatelessWidget {
                       icon: const Icon(Icons.close, size: 17),
                     ),
               filled: true,
-              fillColor: Colors.white.withValues(alpha: 0.96),
+              fillColor: context.colors.surface.withValues(alpha: 0.96),
               contentPadding: const EdgeInsets.symmetric(vertical: 13),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
@@ -259,7 +261,7 @@ class _MessagesHeader extends StatelessWidget {
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: Colors.white),
+                borderSide: BorderSide(color: context.colors.surface),
               ),
             ),
           ),
@@ -278,7 +280,7 @@ class _ConversationRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: context.colors.surface,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
@@ -298,8 +300,8 @@ class _ConversationRow extends StatelessWidget {
                         Expanded(
                           child: Text(
                             conversation.name,
-                            style: const TextStyle(
-                              color: ClicksoneColors.text,
+                            style: TextStyle(
+                              color: context.colors.text,
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
                             ),
@@ -307,8 +309,8 @@ class _ConversationRow extends StatelessWidget {
                         ),
                         Text(
                           conversation.timestamp,
-                          style: const TextStyle(
-                            color: ClicksoneColors.mutedText,
+                          style: TextStyle(
+                            color: context.colors.mutedText,
                             fontSize: 10,
                           ),
                         ),
@@ -322,8 +324,8 @@ class _ConversationRow extends StatelessWidget {
                             conversation.preview,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: ClicksoneColors.mutedText,
+                            style: TextStyle(
+                              color: context.colors.mutedText,
                               fontSize: 11,
                             ),
                           ),
@@ -422,8 +424,8 @@ class _EmptyMessagesState extends StatelessWidget {
           children: [
             Container(
               padding: const EdgeInsets.all(16),
-              decoration: const BoxDecoration(
-                color: ClicksoneColors.purpleSoft,
+              decoration: BoxDecoration(
+                color: context.colors.primarySoft,
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -433,19 +435,19 @@ class _EmptyMessagesState extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 14),
-            const Text(
+            Text(
               'No conversations found',
               style: TextStyle(
-                color: ClicksoneColors.text,
+                color: context.colors.text,
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Try searching for a different name or keyword.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: ClicksoneColors.mutedText, fontSize: 11),
+              style: TextStyle(color: context.colors.mutedText, fontSize: 11),
             ),
           ],
         ),

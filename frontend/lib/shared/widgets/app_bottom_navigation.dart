@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_colors.dart';
+
 import '../../app/theme.dart';
 
 class AppBottomNavigation extends StatelessWidget {
@@ -41,9 +43,9 @@ class AppBottomNavigation extends StatelessWidget {
       top: false,
       child: Container(
         height: 78,
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          boxShadow: [
+        decoration: BoxDecoration(
+          color: context.colors.surface,
+          boxShadow: const [
             BoxShadow(
               color: Color(0x140F0B1D),
               blurRadius: 16,
@@ -95,7 +97,7 @@ class _NavigationButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? ClicksoneColors.purple : const Color(0xFF777181);
+    final color = selected ? ClicksoneColors.purple : context.colors.mutedText;
     return Semantics(
       button: true,
       selected: selected,

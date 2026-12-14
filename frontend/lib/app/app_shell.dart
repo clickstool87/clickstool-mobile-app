@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/api/api_client.dart';
+import '../core/theme/app_colors.dart';
 import '../features/messages/data/messages_repository.dart';
 import '../features/messages/screens/messages_inbox_screen.dart';
 import '../features/profile/data/profile_repository.dart';
@@ -43,10 +44,10 @@ class _MainShellState extends State<MainShell> {
         ? ProfileRepository(widget.api!, widget.accessToken!)
         : null;
     return Scaffold(
-      // Dark status bar icons by default (light tabs); a tab such as
-      // Services can still ask for light icons with its own region.
+      // Status bar icons follow light/dark mode; a tab such as Services can
+      // still ask for light icons with its own region.
       body: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.dark,
+        value: context.colors.statusBar,
         child: IndexedStack(
           index: _currentIndex,
           children: [

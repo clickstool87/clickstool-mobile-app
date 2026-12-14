@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:clicksone_app/app/app_shell.dart';
 import 'package:clicksone_app/core/theme/dark_mode.dart';
+import 'package:clicksone_app/features/messages/screens/messages_inbox_screen.dart';
+import 'package:clicksone_app/features/profile/screens/profile_screen.dart';
 import 'package:clicksone_app/features/services/data/services_data.dart';
 import 'package:clicksone_app/features/services/screens/service_detail_screen.dart';
 
@@ -102,5 +105,42 @@ void main() {
       ),
     );
     expect(colors, same(AppColors.light));
+  });
+
+  testWidgets("Profile's Settings gear switches Zubaria's screens to dark", (
+    tester,
+  ) async {
+    final controller = ThemeController(initialMode: ThemeMode.light);
+    await tester.pumpWidget(
+      themedApp(controller, const MainShell(initialIndex: 3)),
+    );
+    await tester.pumpAndSettle();
+
+    Color profileBackground() => tester
+        .widget<Scaffold>(
+          find.descendant(
+            of: find.byType(ProfileScreen),
+            matching: find.byType(Scaffold),
+          ),
+        )
+        .backgroundColor!;
+    expect(profileBackground(), AppColors.light.background);
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DarkModeTile));
+    await tester.pumpAndSettle();
+
+    expect(controller.mode, ThemeMode.dark);
+    expect(profileBackground(), AppColors.dark.background);
+
+    // Messages, another of her tabs, follows too.
+    final messages = tester.widget<Scaffold>(
+      find.descendant(
+        of: find.byType(MessagesInboxScreen, skipOffstage: false),
+        matching: find.byType(Scaffold, skipOffstage: false),
+      ),
+    );
+    expect(messages.backgroundColor, AppColors.dark.background);
   });
 }

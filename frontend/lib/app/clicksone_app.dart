@@ -2,23 +2,38 @@ import 'package:flutter/material.dart';
 
 import '../core/api/api_client.dart';
 import '../core/session/session_store.dart';
+import '../core/theme/dark_mode.dart';
 import '../features/auth/screens/launch_screen.dart';
 import 'auth_required_screen.dart';
 import 'app_shell.dart';
 import 'session_gate.dart';
-import 'theme.dart';
+
+/// The app's light/dark/system choice. Profile's Dark Mode switch changes it.
+final appThemeController = ThemeController();
 
 class ClicksoneApp extends StatelessWidget {
-  const ClicksoneApp({this.testMode = false, super.key});
+  const ClicksoneApp({this.testMode = false, this.themeController, super.key});
 
   final bool testMode;
 
+  /// Tests can pass their own; the app uses [appThemeController].
+  final ThemeController? themeController;
+
   @override
   Widget build(BuildContext context) {
+    return ThemedApp(
+      controller: themeController ?? appThemeController,
+      builder: (theme, darkTheme, mode) => _app(theme, darkTheme, mode),
+    );
+  }
+
+  Widget _app(ThemeData theme, ThemeData darkTheme, ThemeMode mode) {
     return MaterialApp(
       title: 'Clicksone',
       debugShowCheckedModeBanner: false,
-      theme: ClicksoneTheme.light,
+      theme: theme,
+      darkTheme: darkTheme,
+      themeMode: mode,
       home: testMode
           ? const LaunchScreen()
           : SessionGate(api: ApiClient(), sessionStore: SessionStore()),

@@ -1,6 +1,6 @@
 # Dark mode
 
-Everything is in `lib/core/theme/`. Import it all with:
+Everything is in `frontend/lib/core/theme/`. Import it all with:
 
 ```dart
 import 'package:clicksone_app/core/theme/dark_mode.dart';
@@ -14,12 +14,12 @@ import 'package:clicksone_app/core/theme/dark_mode.dart';
 | `theme_scope.dart` | `ThemeScope.of(context)` to reach the controller; `ThemedApp` wrapper |
 | `dark_mode_toggle.dart` | Ready widgets: `DarkModeSwitch`, `DarkModeTile`, `ThemeModePicker` |
 
-Icons for every screen are in `lib/core/icons/app_icons.dart` (Material
+Icons for every screen are in `frontend/lib/core/icons/app_icons.dart` (Material
 Symbols Rounded only, no emojis).
 
 ## Connecting it (3 steps, after Zubaria's code is merged)
 
-### 1. Wrap the app (`lib/app/clicksone_app.dart`)
+### 1. Wrap the app (`frontend/lib/app/clicksone_app.dart`)
 
 ```dart
 final themeController = ThemeController(); // starts on "System"
@@ -90,3 +90,17 @@ It can also be saved to Firebase with the user's profile on Friday.
 - Service details screen, package cards and tag chips (Services part).
 - Screens that are not converted yet still work: `context.colors` falls back
   to the light colours.
+
+## Status (14 Dec, after merging Zubaria's backend branch)
+
+All three steps are done for her current screens:
+
+- `frontend/lib/app/clicksone_app.dart` is wrapped in `ThemedApp` (`appThemeController`).
+- Sign In, Forgot Password, Messages, Conversation, Profile, the nav bar, the
+  text fields and the pending tabs use `context.colors`. Launch and the
+  purple headers stay as designed in both modes.
+- Profile's Settings gear opens a sheet with `DarkModeTile`.
+- `test/dark_mode_test.dart` checks the switch turns her screens dark.
+
+Not done yet: the choice resets when the app restarts (see "Remembering the
+choice" above).

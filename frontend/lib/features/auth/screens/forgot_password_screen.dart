@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/theme/app_colors.dart';
+
 import '../../../app/theme.dart';
 import '../../../shared/widgets/auth_field.dart';
 import '../../../shared/widgets/brand_mark.dart';
@@ -174,8 +176,8 @@ class _ForgotPasswordCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(22, 26, 22, 30),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: context.colors.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Form(
@@ -183,18 +185,18 @@ class _ForgotPasswordCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               'Reset your password',
               style: TextStyle(
-                color: ClicksoneColors.text,
+                color: context.colors.text,
                 fontSize: 17,
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 7),
-            const Text(
+            Text(
               'We will send a reset link to the email connected to your account.',
-              style: TextStyle(color: ClicksoneColors.mutedText, fontSize: 11),
+              style: TextStyle(color: context.colors.mutedText, fontSize: 11),
             ),
             const SizedBox(height: 20),
             AuthField(
@@ -217,11 +219,11 @@ class _ForgotPasswordCard extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            const Center(
+            Center(
               child: Text(
                 'Email delivery is pending backend integration.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: ClicksoneColors.mutedText, fontSize: 9),
+                style: TextStyle(color: context.colors.mutedText, fontSize: 9),
               ),
             ),
           ],

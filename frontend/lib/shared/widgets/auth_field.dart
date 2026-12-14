@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/theme/app_colors.dart';
+
 class AuthField extends StatelessWidget {
   const AuthField({
     required this.controller,
@@ -30,13 +32,13 @@ class AuthField extends StatelessWidget {
       textInputAction: obscureText
           ? TextInputAction.done
           : TextInputAction.next,
-      style: const TextStyle(fontSize: 12, color: Colors.black87),
+      style: TextStyle(fontSize: 12, color: context.colors.text),
       decoration: InputDecoration(
         hintText: hintText,
-        hintStyle: const TextStyle(color: Color(0xFF9D98A8), fontSize: 11),
+        hintStyle: TextStyle(color: context.colors.mutedText, fontSize: 11),
         prefixIcon: prefixIcon == null
             ? null
-            : Icon(prefixIcon, size: 14, color: const Color(0xFF8D879D)),
+            : Icon(prefixIcon, size: 14, color: context.colors.mutedText),
         suffixIcon: onToggleVisibility == null
             ? null
             : IconButton(
@@ -47,7 +49,7 @@ class AuthField extends StatelessWidget {
                       ? Icons.visibility_off_outlined
                       : Icons.visibility_outlined,
                   size: 17,
-                  color: const Color(0xFF8D879D),
+                  color: context.colors.mutedText,
                 ),
               ),
       ),
