@@ -9,6 +9,7 @@ import '../../../shared/widgets/auth_field.dart';
 import '../../../shared/widgets/brand_mark.dart';
 import '../../../shared/widgets/gradient_button.dart';
 import '../data/auth_repository.dart';
+import '../data/firebase_auth_repository.dart' show GoogleSignInCanceled;
 import '../models/auth_session.dart';
 import 'forgot_password_screen.dart';
 import 'sign_up_screen.dart';
@@ -107,6 +108,32 @@ class _SignInScreenState extends State<SignInScreen> {
     }
   }
 
+  Future<void> _signInWithGoogle() async {
+    if (widget.authRepository == null) {
+      _showPendingMessage('Sign in is ready for backend integration.');
+      return;
+    }
+    setState(() => _isSubmitting = true);
+    try {
+      final session = await widget.authRepository!.signInWithGoogle();
+      await widget.sessionStore?.saveToken(session.accessToken);
+      if (mounted) {
+        Navigator.of(context).pop();
+        widget.onAuthenticated?.call(session);
+      }
+    } on GoogleSignInCanceled {
+      // The person closed Google's sheet: stay here, say nothing.
+    } on ApiException catch (error) {
+      if (mounted) _showPendingMessage(error.toString());
+    } on Exception {
+      if (mounted) {
+        _showPendingMessage('Google sign-in did not work. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
+  }
+
   void _openVerifyEmail(String email) {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
@@ -182,6 +209,7 @@ class _SignInScreenState extends State<SignInScreen> {
                       isSubmitting: _isSubmitting,
                       onSignUp: _openSignUp,
                       onPending: _showPendingMessage,
+                      onGoogle: _signInWithGoogle,
                       onForgotPassword: _openForgotPassword,
                     ),
                   ],
@@ -260,6 +288,7 @@ class _FormCard extends StatelessWidget {
     required this.isSubmitting,
     required this.onSignUp,
     required this.onPending,
+    required this.onGoogle,
     required this.onForgotPassword,
   });
 
@@ -274,6 +303,7 @@ class _FormCard extends StatelessWidget {
   final bool isSubmitting;
   final VoidCallback onSignUp;
   final ValueChanged<String> onPending;
+  final VoidCallback onGoogle;
   final VoidCallback onForgotPassword;
 
   @override
@@ -366,9 +396,7 @@ class _FormCard extends StatelessWidget {
                 Expanded(
                   child: _ProviderButton(
                     label: 'G  Google',
-                    onPressed: () => onPending(
-                      'Google sign-in needs the approved OAuth client configuration.',
-                    ),
+                    onPressed: onGoogle,
                   ),
                 ),
                 const SizedBox(width: 14),

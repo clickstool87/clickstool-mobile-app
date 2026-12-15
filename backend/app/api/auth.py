@@ -195,6 +195,31 @@ def firebase_session(payload: FirebaseSessionRequest, db: Session = Depends(get_
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired sign-in")
     # Only an account linked at signup maps; never link by email alone.
     user = db.scalar(select(User).where(User.firebase_uid == identity.uid))
+    if user is None and identity.sign_in_provider == "google.com" and identity.email_verified:
+        # First Google sign-in: Google has verified the email, so create the
+        # Clicksone account. An existing account with this email is not taken
+        # over; that person signs in with their password instead.
+        if db.scalar(select(User).where(User.email == identity.email)) is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="An account with this email already exists. Sign in with your email and password.",
+            )
+        user = User(
+            email=identity.email,
+            # The password lives with Google; keep an unusable local hash.
+            password_hash=hash_password(secrets.token_urlsafe(32)),
+            name=identity.name or identity.email.split("@")[0],
+            location="",
+            email_verification_pending=False,
+            firebase_uid=identity.uid,
+        )
+        db.add(user)
+        try:
+            db.commit()
+        except IntegrityError:
+            db.rollback()
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="An account with this email already exists.")
+        db.refresh(user)
     if user is None or user.email != identity.email:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="This sign-in is not linked to a Clicksone account.")
     if user.email_verification_pending or not identity.email_verified:

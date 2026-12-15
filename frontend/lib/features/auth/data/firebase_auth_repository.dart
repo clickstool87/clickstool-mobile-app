@@ -1,4 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+
+import '../../../firebase_options.dart';
 
 import '../../../core/api/api_client.dart';
 import '../models/auth_session.dart';
@@ -12,6 +16,11 @@ abstract interface class FirebaseIdentityClient {
 
   /// Signs in and returns a fresh ID token.
   Future<String> signIn(String email, String password);
+
+  /// Opens Google's sign-in, signs in to Firebase with that Google account
+  /// and returns the Firebase ID token. Throws [GoogleSignInCanceled] when
+  /// the person closes Google's sheet.
+  Future<String> signInWithGoogle();
 
   /// Removes the account that was just created (when the backend refused it).
   Future<void> deleteCurrentAccount();
@@ -44,11 +53,59 @@ class FirebaseAuthIdentityClient implements FirebaseIdentityClient {
     return (await result.user!.getIdToken(true))!;
   }
 
+  static Future<void>? _googleReady;
+
+  /// Google sign-in settings from the Firebase project "clicksone":
+  /// iOS uses its own client; Android asks for an ID token for the web
+  /// client (client_type 3 in android/app/google-services.json).
+  static Future<void> _initGoogle() =>
+      _googleReady ??= GoogleSignIn.instance.initialize(
+        clientId: defaultTargetPlatform == TargetPlatform.iOS
+            ? DefaultFirebaseOptions.ios.iosClientId
+            : null,
+        serverClientId: defaultTargetPlatform == TargetPlatform.android
+            ? googleWebClientId
+            : null,
+      );
+
+  @override
+  Future<String> signInWithGoogle() async {
+    await _initGoogle();
+    final GoogleSignInAccount account;
+    try {
+      account = await GoogleSignIn.instance.authenticate();
+    } on GoogleSignInException catch (error) {
+      if (error.code == GoogleSignInExceptionCode.canceled) {
+        throw const GoogleSignInCanceled();
+      }
+      rethrow;
+    }
+    final googleIdToken = account.authentication.idToken;
+    final result = await _auth.signInWithCredential(
+      GoogleAuthProvider.credential(idToken: googleIdToken),
+    );
+    return (await result.user!.getIdToken(true))!;
+  }
+
   @override
   Future<void> deleteCurrentAccount() async => _auth.currentUser?.delete();
 
   @override
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() async {
+    await _auth.signOut();
+    // Also forget the Google account, so the next tap lets the person pick.
+    if (_googleReady != null) await GoogleSignIn.instance.signOut();
+  }
+}
+
+/// The web OAuth client of the Firebase project "clicksone" (not a secret;
+/// it is in google-services.json). Android needs it to get an ID token.
+const googleWebClientId =
+    '24875863985-gujuqd109epk5u6gm449qjtkiujj6qdc.apps.googleusercontent.com';
+
+/// The person closed Google's sign-in sheet; nothing to report.
+class GoogleSignInCanceled implements Exception {
+  const GoogleSignInCanceled();
 }
 
 /// Firebase proves the person's identity; FastAPI still owns the account,
@@ -110,6 +167,17 @@ class FirebaseAuthRepository implements AuthRepository {
       }
       throw ApiException(_signInMessage(error));
     }
+    try {
+      return await api.firebaseSession(idToken);
+    } finally {
+      // The app uses the Clicksone session from here on.
+      await identity.signOut();
+    }
+  }
+
+  @override
+  Future<AuthSession> signInWithGoogle() async {
+    final idToken = await identity.signInWithGoogle();
     try {
       return await api.firebaseSession(idToken);
     } finally {

@@ -43,6 +43,9 @@ class FakeAuthRepository implements AuthRepository {
       throw UnimplementedError();
 
   @override
+  Future<AuthSession> signInWithGoogle() => throw UnimplementedError();
+
+  @override
   Future<void> requestPasswordReset(String email) async {}
 
   @override

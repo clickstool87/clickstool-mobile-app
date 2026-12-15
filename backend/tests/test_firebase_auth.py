@@ -16,10 +16,12 @@ EMAIL = "firebase.customer@example.com"
 PASSWORD = "Firebase!234"
 
 
-def id_token(uid="uid-1", email=EMAIL, verified=False, project=PROJECT, expires_in=3600):
+def id_token(uid="uid-1", email=EMAIL, verified=False, project=PROJECT, expires_in=3600, provider="password", name=None):
     now = int(time.time())
     return jwt.encode(
         {
+            "firebase": {"sign_in_provider": provider},
+            **({"name": name} if name else {}),
             "iss": f"https://securetoken.google.com/{project}",
             "aud": project,
             "sub": uid,
@@ -163,3 +165,24 @@ def test_emulator_is_refused_outside_development(client, fb, monkeypatch):
 
 def test_firebase_off_rejects_firebase_signup(client):
     assert signup(client, id_token()).status_code == 401
+
+
+def test_first_google_sign_in_creates_a_verified_account(client, db, fb):
+    token = id_token(uid="g-1", email="new.google@example.com", verified=True, provider="google.com", name="New Person")
+    response = session(client, token)
+    assert response.status_code == 200
+    assert response.json()["user"]["name"] == "New Person"
+    user = db.scalar(select(User).where(User.email == "new.google@example.com"))
+    assert user.firebase_uid == "g-1" and not user.email_verification_pending
+    # The next Google sign-in maps to the same account.
+    assert session(client, token).json()["user"]["id"] == user.id
+
+
+def test_google_sign_in_does_not_take_over_an_existing_email(client, fb):
+    token = id_token(uid="g-2", email="demo@clicksone.dev", verified=True, provider="google.com")
+    assert session(client, token).status_code == 409
+
+
+def test_unverified_google_email_is_not_accepted(client, fb):
+    token = id_token(uid="g-3", email="x@example.com", verified=False, provider="google.com")
+    assert session(client, token).status_code == 403

@@ -3,6 +3,10 @@ import '../models/auth_session.dart';
 
 abstract interface class AuthRepository {
   Future<AuthSession> signIn(String email, String password);
+
+  /// Signs in with a Google account (needs Firebase). The first Google
+  /// sign-in creates the Clicksone account.
+  Future<AuthSession> signInWithGoogle();
   Future<SignUpResult> signUp(String name, String email, String password);
   Future<void> requestPasswordReset(String email);
   Future<void> confirmPasswordReset(String token, String password);
@@ -18,6 +22,11 @@ class ApiAuthRepository implements AuthRepository {
   @override
   Future<AuthSession> signIn(String email, String password) =>
       api.login(email, password);
+
+  @override
+  Future<AuthSession> signInWithGoogle() async => throw const ApiException(
+    'Google sign-in is not available right now. Please use email and password.',
+  );
 
   @override
   Future<SignUpResult> signUp(String name, String email, String password) =>
