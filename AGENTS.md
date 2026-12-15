@@ -8,6 +8,9 @@
   - `frontend/lib/features/`: auth, messages, and profile models, repositories, and screens.
   - `frontend/lib/shared/widgets/`: reusable branding, fields, buttons, and bottom navigation.
   - `frontend/test/`: Flutter widget tests.
+  - `frontend/assets/apex_home/`: offline Apex scene and locally vendored Three.js r128 files.
+  - `frontend/lib/features/home/widgets/apex_scene*.dart`: loopback scene server and platform fallback.
+  - `frontend/lib/features/home/services/assistant_service.dart`: offline specialist matching interface.
 - `backend/`: local FastAPI service.
   - `backend/app/main.py`: FastAPI entry point.
   - `backend/app/api/`: versioned auth, profile, and messages routes.
@@ -20,6 +23,8 @@
 Flutter code is shared by Android and iOS. Keep platform-specific setup in `frontend/android/` or `frontend/ios/`; keep screens and behavior in shared Dart. Use the supplied Figma references for layout, gradients, typography, and responsive behavior. Demo data must be labeled; authenticated production routes must use the API.
 
 Do not commit `backend/.env`, local SQLite databases, virtual environments, Flutter build output, or secrets. Copy `backend/.env.example` to `backend/.env` for local overrides. Release API configuration must use HTTPS. Android emulator API access uses `http://10.0.2.2:8000`; Windows uses `http://127.0.0.1:8000`.
+
+The Apex offline demo is run with `--dart-define=CLICKSONE_OFFLINE=true`; it opens the shared Home shell without authentication and serves the bundled scene from loopback only. The raw `frontend/handover/` folder is ignored and must not be committed.
 
 ## Windows verification commands
 

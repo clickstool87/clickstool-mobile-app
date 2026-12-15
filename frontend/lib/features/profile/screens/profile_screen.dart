@@ -9,6 +9,7 @@ import '../data/profile_repository.dart';
 import '../models/profile.dart';
 import '../models/profile_service.dart';
 import 'settings_screen.dart';
+import 'about_credits_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
@@ -144,6 +145,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         fontSize: 9,
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    key: const ValueKey('profile-about-credits'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AboutCreditsScreen(),
+                      ),
+                    ),
+                    icon: const Icon(Icons.info_outline),
+                    label: const Text('About / Credits'),
                   ),
                 ]),
               ),

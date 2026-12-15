@@ -15,9 +15,15 @@ import 'session_gate.dart';
 final appThemeController = ThemeController(storage: DeviceThemeModeStorage());
 
 class ClicksoneApp extends StatelessWidget {
-  const ClicksoneApp({this.testMode = false, this.themeController, super.key});
+  const ClicksoneApp({
+    this.testMode = false,
+    this.offlineMode = false,
+    this.themeController,
+    super.key,
+  });
 
   final bool testMode;
+  final bool offlineMode;
 
   /// Tests can pass their own; the app uses [appThemeController].
   final ThemeController? themeController;
@@ -39,6 +45,8 @@ class ClicksoneApp extends StatelessWidget {
       themeMode: mode,
       home: testMode
           ? const LaunchScreen()
+          : offlineMode
+          ? const MainShell()
           : SessionGate(api: ApiClient(), sessionStore: SessionStore()),
       routes: {
         '/messages': (_) => testMode
