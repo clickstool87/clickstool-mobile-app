@@ -228,9 +228,12 @@ class _ForgotForm extends StatelessWidget {
           Center(
             child: TextButton(
               onPressed: onBack,
-              child: const Text(
+              child: Text(
                 '← Back to Sign In',
-                style: TextStyle(color: ClicksoneColors.purple, fontSize: 10),
+                style: TextStyle(
+                  color: context.colors.accentText,
+                  fontSize: 10,
+                ),
               ),
             ),
           ),

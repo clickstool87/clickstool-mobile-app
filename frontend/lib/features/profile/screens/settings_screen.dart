@@ -312,7 +312,7 @@ class _SettingsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final enabled = onTap != null;
-    final accent = destructive ? colors.danger : colors.primary;
+    final accent = destructive ? colors.danger : colors.accentText;
     return Opacity(
       opacity: enabled ? 1 : 0.5,
       child: Material(

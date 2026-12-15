@@ -317,9 +317,12 @@ class _FormCard extends StatelessWidget {
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: const Text(
+                child: Text(
                   'Forgot Password?',
-                  style: TextStyle(color: ClicksoneColors.purple, fontSize: 9),
+                  style: TextStyle(
+                    color: context.colors.accentText,
+                    fontSize: 9,
+                  ),
                 ),
               ),
             ),

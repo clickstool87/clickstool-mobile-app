@@ -98,7 +98,9 @@ class _NavigationButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? ClicksoneColors.purple : context.colors.mutedText;
+    final color = selected
+        ? context.colors.accentText
+        : context.colors.mutedText;
     return Semantics(
       button: true,
       selected: selected,

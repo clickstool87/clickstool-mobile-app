@@ -344,9 +344,12 @@ class _SignUpCard extends StatelessWidget {
           Center(
             child: TextButton(
               onPressed: onSignIn,
-              child: const Text(
+              child: Text(
                 'Already have an account? Sign In',
-                style: TextStyle(color: ClicksoneColors.purple, fontSize: 10),
+                style: TextStyle(
+                  color: context.colors.accentText,
+                  fontSize: 10,
+                ),
               ),
             ),
           ),

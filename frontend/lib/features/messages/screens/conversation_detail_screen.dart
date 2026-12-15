@@ -324,7 +324,7 @@ class _Bubble extends StatelessWidget {
               child: Text(
                 message.label!,
                 style: TextStyle(
-                  color: colors.primary,
+                  color: colors.accentText,
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
                 ),
@@ -381,7 +381,7 @@ class _Bubble extends StatelessWidget {
               ),
               if (mine) ...[
                 const SizedBox(width: 3),
-                Icon(AppIcons.read, size: 13, color: colors.primary),
+                Icon(AppIcons.read, size: 13, color: colors.accentText),
               ],
             ],
           ),
@@ -430,7 +430,7 @@ class _Composer extends StatelessWidget {
                 style: IconButton.styleFrom(
                   backgroundColor: colors.primarySoft,
                 ),
-                icon: Icon(AppIcons.attach, color: colors.primary, size: 20),
+                icon: Icon(AppIcons.attach, color: colors.accentText, size: 20),
               ),
               const SizedBox(width: 8),
               Expanded(

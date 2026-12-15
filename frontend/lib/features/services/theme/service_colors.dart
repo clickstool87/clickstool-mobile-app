@@ -10,3 +10,14 @@ abstract final class ServiceColors {
   static const popularPrice = Color(0xFFFFCE3D);
   static const rating = Color(0xFFFFC233);
 }
+
+/// Dark text used on light buttons (mint, gold, cyan...).
+const _darkOnLight = Color(0xFF151126);
+
+/// The text colour for a button filled with [background]: white, like the
+/// design, unless the colour is so light that white cannot be read (mint,
+/// gold, cyan, green, light orange); those get dark text.
+Color readableOn(Color background) {
+  final whiteContrast = 1.05 / (background.computeLuminance() + 0.05);
+  return whiteContrast >= 2.7 ? Colors.white : _darkOnLight;
+}

@@ -6,6 +6,7 @@ import 'package:clicksone_app/core/theme/dark_mode.dart';
 import 'package:clicksone_app/features/auth/data/auth_repository.dart';
 import 'package:clicksone_app/features/auth/screens/sign_up_screen.dart';
 import 'package:clicksone_app/features/auth/screens/verify_email_screen.dart';
+import 'package:clicksone_app/features/services/theme/service_colors.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:clicksone_app/features/messages/screens/messages_inbox_screen.dart';
 import 'package:clicksone_app/features/profile/screens/profile_screen.dart';
@@ -200,6 +201,19 @@ void main() {
     await tester.pump();
     expect(cardColour('Verify your email'), AppColors.dark.surface);
     await tester.pumpWidget(const SizedBox());
+  });
+
+  test('Purple text is lighter in dark mode and unchanged in light', () {
+    expect(AppColors.light.accentText, AppColors.light.primary);
+    expect(AppColors.dark.accentText, isNot(AppColors.dark.primary));
+  });
+
+  test('Buttons use dark text on light colours and white on dark ones', () {
+    expect(readableOn(const Color(0xFF5FD3A8)), isNot(Colors.white)); // mint
+    expect(readableOn(const Color(0xFFFFC21A)), isNot(Colors.white)); // gold
+    expect(readableOn(const Color(0xFF6732FF)), Colors.white); // purple
+    expect(readableOn(const Color(0xFFC8334F)), Colors.white); // red
+    expect(readableOn(const Color(0xFFF0714F)), Colors.white); // orange
   });
 }
 

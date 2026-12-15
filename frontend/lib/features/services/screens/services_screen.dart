@@ -8,6 +8,7 @@ import '../../../app/theme.dart';
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../data/services_data.dart';
+import '../theme/service_colors.dart';
 import '../models/service_model.dart';
 import '../widgets/character_card.dart';
 import 'service_detail_screen.dart';
@@ -218,7 +219,7 @@ class _Header extends StatelessWidget {
           Text(
             '14 SPECIALISTS, ONE TEAM',
             style: TextStyle(
-              color: ClicksoneColors.purple.withValues(alpha: 0.95),
+              color: context.colors.accentText.withValues(alpha: 0.95),
               fontSize: 11,
               fontWeight: FontWeight.w700,
               letterSpacing: 2,
@@ -248,15 +249,16 @@ class _ViewPackagesButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final end = Color.lerp(color, ClicksoneColors.purple, 0.45)!;
+    // The text sits in the middle of the gradient.
+    final textColor = readableOn(Color.lerp(color, end, 0.5)!);
     return AnimatedContainer(
       duration: const Duration(milliseconds: 700),
       width: double.infinity,
       height: 50,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(25),
-        gradient: LinearGradient(
-          colors: [color, Color.lerp(color, ClicksoneColors.purple, 0.45)!],
-        ),
+        gradient: LinearGradient(colors: [color, end]),
         boxShadow: [
           BoxShadow(
             color: color.withValues(alpha: 0.4),
@@ -270,19 +272,19 @@ class _ViewPackagesButton extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(25),
           onTap: onPressed,
-          child: const Row(
+          child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Text(
                 'View Packages',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: textColor,
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
                 ),
               ),
               SizedBox(width: 6),
-              Icon(AppIcons.forward, color: Colors.white, size: 18),
+              Icon(AppIcons.forward, color: textColor, size: 18),
             ],
           ),
         ),

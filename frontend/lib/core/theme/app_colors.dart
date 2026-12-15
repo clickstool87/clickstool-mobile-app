@@ -66,6 +66,10 @@ class AppColors extends ThemeExtension<AppColors> {
 
   bool get isDark => brightness == Brightness.dark;
 
+  /// Purple for text, links and small icons. In dark mode it is lighter so
+  /// it can be read on dark cards; in light mode it is the brand purple.
+  Color get accentText => isDark ? const Color(0xFFB9A6FF) : primary;
+
   /// Status bar icons that stay readable on [background].
   SystemUiOverlayStyle get statusBar =>
       isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
