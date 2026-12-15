@@ -9,5 +9,6 @@ Future<void> main() async {
   await FirebaseSetup.initialize();
   // Open in the light/dark mode the user chose last time.
   await appThemeController.load();
-  runApp(const ClicksoneApp());
+  const offlineMode = bool.fromEnvironment('CLICKSONE_OFFLINE');
+  runApp(const ClicksoneApp(offlineMode: offlineMode));
 }

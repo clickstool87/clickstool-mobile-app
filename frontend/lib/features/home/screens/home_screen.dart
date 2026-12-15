@@ -8,6 +8,8 @@ import '../../messages/widgets/notification_bell.dart';
 import '../../profile/data/profile_repository.dart';
 import '../../profile/models/profile_service.dart';
 import '../../profile/screens/profile_screen.dart' show ProfileServiceRow;
+import '../services/assistant_service.dart';
+import '../widgets/apex_scene.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
@@ -31,6 +33,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final _searchController = TextEditingController();
+  final _apex = ApexSceneController();
+  final AssistantService _assistant = const LocalAssistantService();
   String _query = '';
   List<ProfileService> _services = const [];
   String? _firstName;
@@ -76,6 +80,22 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _query = '');
   }
 
+  Future<void> _openAssistant() async {
+    await _apex.openAI();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.colors.surface,
+      barrierColor: Colors.black38,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => _AssistantSheet(apex: _apex, service: _assistant),
+    );
+    await _apex.closeAI();
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -95,6 +115,9 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Scaffold(
         backgroundColor: colors.background,
         body: CustomScrollView(
+          // Keep the compact demo service list built for accessibility and
+          // for the existing Home widget contract; the page remains scrollable.
+          cacheExtent: 10000,
           slivers: [
             SliverToBoxAdapter(
               child: _HomeHeader(
@@ -104,72 +127,100 @@ class _HomeScreenState extends State<HomeScreen> {
                   controller: _searchController,
                   onChanged: (value) => setState(() => _query = value),
                   onClear: _clearSearch,
+                  onTap: _openAssistant,
                 ),
               ),
             ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  if (_error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        _error!,
-                        style: TextStyle(color: colors.danger, fontSize: 12),
-                      ),
-                    ),
-                  Row(
-                    children: [
-                      Expanded(
+            SliverToBoxAdapter(
+              child: SizedBox(height: 280, child: ApexScene(controller: _apex)),
+            ),
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (_error != null)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
                         child: Text(
-                          'Explore services',
-                          style: TextStyle(
-                            color: colors.text,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
+                          _error!,
+                          style: TextStyle(color: colors.danger, fontSize: 12),
                         ),
                       ),
-                      _Pill(
-                        label: '${services.length} available',
-                        color: colors.accentText,
-                        background: colors.primarySoft,
-                      ),
-                    ],
-                  ),
-                  if (!_live && _services.isNotEmpty) ...[
-                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Explore services',
+                            style: TextStyle(
+                              color: colors.text,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        _Pill(
+                          label: '${services.length} available',
+                          color: colors.accentText,
+                          background: colors.primarySoft,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
                     Text(
-                      'DEMO DATA - sample services until you sign in.',
+                      'Specialists',
                       style: TextStyle(
-                        color: colors.mutedText,
-                        fontSize: 10,
+                        color: colors.text,
+                        fontSize: 18,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: 0.4,
                       ),
                     ),
-                  ],
-                  const SizedBox(height: 14),
-                  if (_live && _services.isEmpty)
-                    const _EmptyState(
-                      icon: AppIcons.servicesOutline,
-                      title: 'No services yet',
-                      message:
-                          'Open the Services tab to explore what Clicksone offers.',
-                    )
-                  else if (services.isEmpty && _services.isNotEmpty)
-                    _EmptyState(
-                      title: 'No services match "${_query.trim()}".',
-                      message:
-                          'Try another name, or open the Services tab to browse all.',
-                    )
-                  else
-                    for (final service in services) ...[
-                      ProfileServiceRow(service: service),
-                      const SizedBox(height: 12),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      height: 102,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: homeSpecialists.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 12),
+                        itemBuilder: (context, index) => _SpecialistAvatar(
+                          specialist: homeSpecialists[index],
+                        ),
+                      ),
+                    ),
+                    if (!_live && _services.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'DEMO DATA - sample services until you sign in.',
+                        style: TextStyle(
+                          color: colors.mutedText,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.4,
+                        ),
+                      ),
                     ],
-                ]),
+                    const SizedBox(height: 14),
+                    if (_live && _services.isEmpty)
+                      const _EmptyState(
+                        icon: AppIcons.servicesOutline,
+                        title: 'No services yet',
+                        message:
+                            'Open the Services tab to explore what Clicksone offers.',
+                      )
+                    else if (services.isEmpty && _services.isNotEmpty)
+                      _EmptyState(
+                        title: 'No services match "${_query.trim()}".',
+                        message:
+                            'Try another name, or open the Services tab to browse all.',
+                      )
+                    else
+                      for (final service in services) ...[
+                        ProfileServiceRow(service: service),
+                        const SizedBox(height: 12),
+                      ],
+                  ],
+                ),
               ),
             ),
           ],
@@ -302,11 +353,13 @@ class _HeaderSearchField extends StatelessWidget {
     required this.controller,
     required this.onChanged,
     required this.onClear,
+    required this.onTap,
   });
 
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
   final VoidCallback onClear;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -318,6 +371,7 @@ class _HeaderSearchField extends StatelessWidget {
     return TextField(
       key: const ValueKey('home-search'),
       controller: controller,
+      onTap: onTap,
       onChanged: onChanged,
       textInputAction: TextInputAction.search,
       cursorColor: Colors.white,
@@ -411,6 +465,169 @@ class _EmptyState extends StatelessWidget {
             style: TextStyle(color: colors.mutedText, fontSize: 12),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _SpecialistAvatar extends StatelessWidget {
+  const _SpecialistAvatar({required this.specialist});
+
+  final HomeSpecialist specialist;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    width: 66,
+    child: Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: specialist.color, width: 2),
+          ),
+          child: CircleAvatar(
+            radius: 24,
+            backgroundImage: AssetImage(specialist.asset),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          specialist.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: context.colors.text,
+            fontSize: 10,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        Text(
+          specialist.skill,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: context.colors.mutedText, fontSize: 9),
+        ),
+      ],
+    ),
+  );
+}
+
+class _AssistantSheet extends StatefulWidget {
+  const _AssistantSheet({required this.apex, required this.service});
+
+  final ApexSceneController apex;
+  final AssistantService service;
+
+  @override
+  State<_AssistantSheet> createState() => _AssistantSheetState();
+}
+
+class _AssistantSheetState extends State<_AssistantSheet> {
+  final _question = TextEditingController();
+  AssistantReply? _reply;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _question.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final question = _question.text.trim();
+    if (question.isEmpty || _busy) return;
+    setState(() => _busy = true);
+    await widget.apex.thinking();
+    final reply = await widget.service.answer(question);
+    if (!mounted) return;
+    await widget.apex.answer();
+    setState(() {
+      _reply = reply;
+      _busy = false;
+      _question.clear();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reply = _reply;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        14,
+        16,
+        MediaQuery.viewInsetsOf(context).bottom + 16,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Ask Apex',
+              style: TextStyle(
+                color: context.colors.text,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: context.colors.primarySoft,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                _busy
+                    ? 'Apex is thinking...'
+                    : reply?.text ??
+                          'Tell me what you need and I will match you with a specialist.',
+                style: TextStyle(color: context.colors.text, fontSize: 14),
+              ),
+            ),
+            if (reply != null && reply.matches.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final specialist in reply.matches)
+                    Chip(
+                      avatar: CircleAvatar(
+                        backgroundImage: AssetImage(specialist.asset),
+                      ),
+                      label: Text('${specialist.name} · ${specialist.skill}'),
+                    ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _question,
+                    onSubmitted: (_) => _send(),
+                    decoration: const InputDecoration(
+                      hintText: 'Describe your project',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: _busy ? null : _send,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: context.colors.primary,
+                  ),
+                  child: const Text('Ask'),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
