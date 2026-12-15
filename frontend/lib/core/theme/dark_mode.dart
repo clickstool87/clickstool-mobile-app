@@ -7,5 +7,6 @@ library;
 export 'app_colors.dart';
 export 'app_themes.dart';
 export 'dark_mode_toggle.dart';
+export 'device_theme_mode_storage.dart';
 export 'theme_controller.dart';
 export 'theme_scope.dart';

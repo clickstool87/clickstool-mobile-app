@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/icons/app_icons.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/session/session_store.dart';
 import '../../../shared/widgets/auth_field.dart';
 import '../../../shared/widgets/brand_mark.dart';
@@ -171,9 +173,9 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                       minHeight: constraints.maxHeight - 190,
                     ),
                     padding: const EdgeInsets.fromLTRB(22, 22, 22, 28),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.vertical(
+                    decoration: BoxDecoration(
+                      color: context.colors.surface,
+                      borderRadius: const BorderRadius.vertical(
                         top: Radius.circular(24),
                       ),
                     ),
@@ -182,19 +184,19 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
+                          Text(
                             'Verify your email',
                             style: TextStyle(
-                              color: ClicksoneColors.text,
+                              color: context.colors.text,
                               fontSize: 17,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 6),
-                          const Text(
+                          Text(
                             'Enter the 6-digit code we sent to',
                             style: TextStyle(
-                              color: ClicksoneColors.mutedText,
+                              color: context.colors.mutedText,
                               fontSize: 10,
                             ),
                           ),
@@ -212,7 +214,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                           AuthField(
                             controller: _codeController,
                             hintText: '6-digit code',
-                            prefixIcon: Icons.pin_outlined,
+                            prefixIcon: AppIcons.code,
                             keyboardType: TextInputType.number,
                             validator: _validateCode,
                           ),
@@ -222,8 +224,12 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                               _feedback!,
                               style: TextStyle(
                                 color: _feedbackIsError
-                                    ? const Color(0xFFB42318)
-                                    : const Color(0xFF247A58),
+                                    ? (context.colors.isDark
+                                          ? context.colors.danger
+                                          : const Color(0xFFB42318))
+                                    : (context.colors.isDark
+                                          ? context.colors.success
+                                          : const Color(0xFF247A58)),
                                 fontSize: 10,
                               ),
                             ),
@@ -243,7 +249,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                                 resendLabel,
                                 style: TextStyle(
                                   color: _resending || _resendIn > 0
-                                      ? ClicksoneColors.mutedText
+                                      ? context.colors.mutedText
                                       : ClicksoneColors.purple,
                                   fontSize: 10,
                                 ),
@@ -294,7 +300,7 @@ class _VerifyHeader extends StatelessWidget {
             child: IconButton(
               onPressed: onBack,
               tooltip: 'Back to Sign In',
-              icon: const Icon(Icons.arrow_back, color: Colors.white),
+              icon: const Icon(AppIcons.back, color: Colors.white),
             ),
           ),
           const Align(

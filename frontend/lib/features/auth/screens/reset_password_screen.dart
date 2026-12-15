@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/icons/app_icons.dart';
 import '../../../shared/widgets/auth_field.dart';
 import '../../../shared/widgets/gradient_button.dart';
 import '../data/auth_repository.dart';
@@ -88,7 +89,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             AuthField(
               controller: _token,
               hintText: 'Reset token',
-              prefixIcon: Icons.key_outlined,
+              prefixIcon: AppIcons.key,
               validator: (value) => value == null || value.trim().isEmpty
                   ? 'Reset token is required'
                   : null,
@@ -97,7 +98,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             AuthField(
               controller: _password,
               hintText: 'New password',
-              prefixIcon: Icons.lock_outline,
+              prefixIcon: AppIcons.lockOutline,
               obscureText: !_passwordVisible,
               onToggleVisibility: () =>
                   setState(() => _passwordVisible = !_passwordVisible),
@@ -109,7 +110,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             AuthField(
               controller: _confirm,
               hintText: 'Confirm password',
-              prefixIcon: Icons.lock_outline,
+              prefixIcon: AppIcons.lockOutline,
               obscureText: !_confirmVisible,
               onToggleVisibility: () =>
                   setState(() => _confirmVisible = !_confirmVisible),

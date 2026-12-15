@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/icons/app_icons.dart';
 import '../../../shared/widgets/auth_field.dart';
 import '../../../shared/widgets/gradient_button.dart';
 import '../data/auth_repository.dart';
@@ -65,7 +67,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F7FF),
+      backgroundColor: context.colors.isDark
+          ? context.colors.background
+          : const Color(0xFFF8F7FF),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) => SingleChildScrollView(
@@ -115,7 +119,7 @@ class _ForgotHeader extends StatelessWidget {
             backgroundColor: Colors.white.withValues(alpha: 0.12),
             foregroundColor: Colors.white,
           ),
-          icon: const Icon(Icons.arrow_back, size: 18),
+          icon: const Icon(AppIcons.back, size: 18),
         ),
         const Spacer(),
         const Text(
@@ -167,50 +171,57 @@ class _ForgotForm extends StatelessWidget {
             child: Container(
               width: 100,
               height: 100,
-              decoration: const BoxDecoration(
-                color: Color(0xFFE2D5FF),
+              decoration: BoxDecoration(
+                color: context.colors.isDark
+                    ? context.colors.primarySoft
+                    : const Color(0xFFE2D5FF),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
-                Icons.key_rounded,
+                AppIcons.key,
                 color: Color(0xFFFFC400),
                 size: 52,
               ),
             ),
           ),
           const SizedBox(height: 18),
-          const Text(
+          Text(
             'Enter your email address',
             style: TextStyle(
-              color: ClicksoneColors.text,
+              color: context.colors.text,
               fontSize: 12,
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             "We'll send a secure link to reset your password.",
-            style: TextStyle(color: ClicksoneColors.mutedText, fontSize: 10),
+            style: TextStyle(color: context.colors.mutedText, fontSize: 10),
           ),
           const SizedBox(height: 20),
           AuthField(
             controller: emailController,
             hintText: 'Enter email address',
-            prefixIcon: Icons.email_outlined,
+            prefixIcon: AppIcons.emailOutline,
             keyboardType: TextInputType.emailAddress,
             validator: emailValidator,
           ),
           if (requestSent) ...[
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'If an account matches, a reset link has been sent.',
-              style: TextStyle(color: Color(0xFF247A58), fontSize: 10),
+              style: TextStyle(
+                color: context.colors.isDark
+                    ? context.colors.success
+                    : const Color(0xFF247A58),
+                fontSize: 10,
+              ),
             ),
           ],
           const SizedBox(height: 14),
           GradientButton(
             label: isSubmitting ? 'Sending...' : 'Send Reset Link',
-            icon: Icons.arrow_forward,
+            icon: AppIcons.forward,
             onPressed: isSubmitting ? null : onSubmit,
           ),
           const SizedBox(height: 8),

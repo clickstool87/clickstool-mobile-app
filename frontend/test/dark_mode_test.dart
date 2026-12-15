@@ -3,6 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:clicksone_app/app/app_shell.dart';
 import 'package:clicksone_app/core/theme/dark_mode.dart';
+import 'package:clicksone_app/features/auth/data/auth_repository.dart';
+import 'package:clicksone_app/features/auth/screens/sign_up_screen.dart';
+import 'package:clicksone_app/features/auth/screens/verify_email_screen.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:clicksone_app/features/messages/screens/messages_inbox_screen.dart';
 import 'package:clicksone_app/features/profile/screens/profile_screen.dart';
 import 'package:clicksone_app/features/services/data/services_data.dart';
@@ -144,4 +148,62 @@ void main() {
     );
     expect(messages.backgroundColor, AppColors.dark.background);
   });
+
+  test('The dark mode choice is saved and loaded on the next launch', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final first = ThemeController(storage: DeviceThemeModeStorage());
+    await first.setMode(ThemeMode.dark);
+
+    // A new controller, like the app starting again.
+    final next = ThemeController(storage: DeviceThemeModeStorage());
+    expect(next.mode, ThemeMode.system);
+    await next.load();
+    expect(next.mode, ThemeMode.dark);
+  });
+
+  testWidgets('Sign Up and Verify Email cards turn dark in dark mode', (
+    tester,
+  ) async {
+    Color cardColour(String text) {
+      final card = tester.widget<Container>(
+        find
+            .ancestor(
+              of: find.text(text),
+              matching: find.byWidgetPredicate(
+                (w) =>
+                    w is Container &&
+                    w.decoration is BoxDecoration &&
+                    (w.decoration! as BoxDecoration).borderRadius ==
+                        const BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+            )
+            .first,
+      );
+      return (card.decoration! as BoxDecoration).color!;
+    }
+
+    final dark = ThemeController(initialMode: ThemeMode.dark);
+    await tester.pumpWidget(themedApp(dark, const SignUpScreen()));
+    await tester.pump();
+    expect(cardColour('Full name'), AppColors.dark.surface);
+
+    await tester.pumpWidget(
+      themedApp(
+        dark,
+        VerifyEmailScreen(
+          email: 'test@example.com',
+          authRepository: _FakeAuth(),
+          codeJustSent: false,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(cardColour('Verify your email'), AppColors.dark.surface);
+    await tester.pumpWidget(const SizedBox());
+  });
+}
+
+class _FakeAuth implements AuthRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
