@@ -2,7 +2,14 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
-/// Firebase Authentication, switched on by build settings:
+import '../../firebase_options.dart';
+
+/// Firebase Authentication.
+///
+/// On iOS and Android it starts with the project's own settings from
+/// `lib/firebase_options.dart` (Firebase project "clicksone", made with
+/// `flutterfire configure`). Build settings still work and take priority,
+/// for example to point at another project or the Auth Emulator:
 ///
 /// ```
 /// --dart-define=FIREBASE_API_KEY=...
@@ -14,9 +21,8 @@ import 'package:flutter/foundation.dart';
 ///                                               10.0.2.2:9099 on the Android emulator)
 /// ```
 ///
-/// Without them the app signs in through FastAPI only, as before. The same
-/// shared Dart code runs on Android, iOS and web; options are passed
-/// explicitly, so no generated firebase_options.dart is needed.
+/// On platforms without settings in either place (web, desktop) the app
+/// signs in through FastAPI only, as before.
 abstract final class FirebaseSetup {
   static const _apiKey = String.fromEnvironment('FIREBASE_API_KEY');
   static const _appId = String.fromEnvironment('FIREBASE_APP_ID');
@@ -32,8 +38,27 @@ abstract final class FirebaseSetup {
   /// True once Firebase started; sign-up and sign-in then go through it.
   static bool get ready => _ready;
 
-  static bool get configured =>
+  /// Whether build settings were given for Firebase.
+  static bool get _fromBuildSettings =>
       _apiKey.isNotEmpty && _appId.isNotEmpty && _projectId.isNotEmpty;
+
+  /// Whether this platform has settings in `firebase_options.dart`.
+  static bool get _fromOptionsFile =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.android);
+
+  static bool get configured => _fromBuildSettings || _fromOptionsFile;
+
+  static FirebaseOptions get _options => _fromBuildSettings
+      ? FirebaseOptions(
+          apiKey: _apiKey,
+          appId: _appId,
+          projectId: _projectId,
+          messagingSenderId: _senderId.isEmpty ? '0' : _senderId,
+          authDomain: _authDomain.isEmpty ? null : _authDomain,
+        )
+      : DefaultFirebaseOptions.currentPlatform;
 
   /// Ends any Firebase sign-in on this device (used by Logout).
   static Future<void> signOut() async {
@@ -51,15 +76,7 @@ abstract final class FirebaseSetup {
       throw StateError('Release builds cannot use the Firebase Auth Emulator.');
     }
     try {
-      await Firebase.initializeApp(
-        options: FirebaseOptions(
-          apiKey: _apiKey,
-          appId: _appId,
-          projectId: _projectId,
-          messagingSenderId: _senderId.isEmpty ? '0' : _senderId,
-          authDomain: _authDomain.isEmpty ? null : _authDomain,
-        ),
-      );
+      await Firebase.initializeApp(options: _options);
       if (_emulator.isNotEmpty) {
         final split = _emulator.lastIndexOf(':');
         await FirebaseAuth.instance.useAuthEmulator(
