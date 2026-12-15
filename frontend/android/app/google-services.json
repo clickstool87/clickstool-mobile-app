@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "24875863985-88jkk195h2g6f6f7i4ttfu8env3v5ulh.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.clicksone.app",
+            "certificate_hash": "ddaa3dcaf1d8f0baab319121573d2d5918beebf1"
+          }
+        },
+        {
           "client_id": "24875863985-gujuqd109epk5u6gm449qjtkiujj6qdc.apps.googleusercontent.com",
           "client_type": 3
         }
