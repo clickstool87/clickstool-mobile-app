@@ -5,6 +5,7 @@ import '../../../core/icons/app_icons.dart';
 import 'package:flutter/services.dart';
 
 import '../models/service_model.dart';
+import '../theme/service_colors.dart';
 import '../widgets/package_card.dart';
 import '../widgets/portfolio_preview.dart';
 import '../widgets/service_header.dart';
@@ -149,7 +150,7 @@ class _DeliveryInfo extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(AppIcons.clock, size: 16, color: colors.primary),
+          Icon(AppIcons.clock, size: 16, color: colors.accentText),
           const SizedBox(width: 8),
           Text(
             'Delivery: $deliveryTime',
@@ -208,7 +209,7 @@ class _OrderButton extends StatelessWidget {
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: color,
-          foregroundColor: Colors.white,
+          foregroundColor: readableOn(color),
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
@@ -248,7 +249,7 @@ class _PackagesComingSoon extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Icon(AppIcons.pending, color: colors.primary),
+          Icon(AppIcons.pending, color: colors.accentText),
           const SizedBox(height: 8),
           Text(
             'Packages coming soon',

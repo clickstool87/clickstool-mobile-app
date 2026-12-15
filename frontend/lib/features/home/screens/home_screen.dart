@@ -133,7 +133,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       _Pill(
                         label: '${services.length} available',
-                        color: colors.primary,
+                        color: colors.accentText,
                         background: colors.primarySoft,
                       ),
                     ],

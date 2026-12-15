@@ -204,8 +204,8 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                           Text(
                             widget.email,
                             key: const ValueKey('verify-email-address'),
-                            style: const TextStyle(
-                              color: ClicksoneColors.purple,
+                            style: TextStyle(
+                              color: context.colors.accentText,
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                             ),
@@ -250,7 +250,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                                 style: TextStyle(
                                   color: _resending || _resendIn > 0
                                       ? context.colors.mutedText
-                                      : ClicksoneColors.purple,
+                                      : context.colors.accentText,
                                   fontSize: 10,
                                 ),
                               ),
@@ -259,10 +259,10 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                           Center(
                             child: TextButton(
                               onPressed: _returnToSignIn,
-                              child: const Text(
+                              child: Text(
                                 '← Back to Sign In',
                                 style: TextStyle(
-                                  color: ClicksoneColors.purple,
+                                  color: context.colors.accentText,
                                   fontSize: 10,
                                 ),
                               ),

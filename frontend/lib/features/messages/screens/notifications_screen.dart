@@ -315,7 +315,7 @@ class _EmptyNotifications extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(AppIcons.notificationsOff, color: colors.primary, size: 32),
+          Icon(AppIcons.notificationsOff, color: colors.accentText, size: 32),
           const SizedBox(height: 12),
           Text(
             'No notifications yet',

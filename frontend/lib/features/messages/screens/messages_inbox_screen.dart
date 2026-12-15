@@ -420,9 +420,9 @@ class _EmptyMessagesState extends StatelessWidget {
                 color: context.colors.primarySoft,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 AppIcons.chat,
-                color: ClicksoneColors.purple,
+                color: context.colors.accentText,
                 size: 28,
               ),
             ),

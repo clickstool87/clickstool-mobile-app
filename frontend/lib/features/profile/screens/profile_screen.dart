@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 
-import '../../../app/theme.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../messages/data/messages_repository.dart';
 import '../data/profile_repository.dart';
@@ -111,7 +110,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         child: Text(
                           profile == null ? 'DEMO DATA' : 'LIVE DATA',
                           style: TextStyle(
-                            color: ClicksoneColors.purple,
+                            color: context.colors.accentText,
                             fontSize: 8,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.5,
@@ -308,7 +307,7 @@ class ProfileServiceRow extends StatelessWidget {
             ),
             child: Icon(
               profileServiceIcon(service.name),
-              color: ClicksoneColors.purple,
+              color: context.colors.accentText,
               size: 22,
             ),
           ),

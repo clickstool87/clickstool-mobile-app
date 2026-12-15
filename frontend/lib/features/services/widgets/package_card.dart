@@ -26,7 +26,9 @@ class PackageCard extends StatelessWidget {
     final detailsColor = isSelected
         ? Colors.white.withValues(alpha: 0.75)
         : colors.mutedText;
-    final priceColor = isSelected ? ServiceColors.popularPrice : colors.primary;
+    final priceColor = isSelected
+        ? ServiceColors.popularPrice
+        : colors.accentText;
 
     return GestureDetector(
       onTap: onTap,
