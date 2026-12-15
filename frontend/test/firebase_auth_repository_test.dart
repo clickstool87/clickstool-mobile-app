@@ -28,6 +28,12 @@ class FakeIdentity implements FirebaseIdentityClient {
   }
 
   @override
+  Future<String> signInWithGoogle() async {
+    calls.add('google');
+    return 'firebase-id-token-google';
+  }
+
+  @override
   Future<void> deleteCurrentAccount() async => calls.add('delete');
 
   @override
@@ -78,6 +84,29 @@ void main() {
       throwsA(isA<ApiException>()),
     );
     expect(t.identity.calls, ['create', 'delete', 'signOut']);
+  });
+
+  test('Google sign-in is swapped for a Clicksone session', () async {
+    final t = build(
+      (_) => http.Response(
+        jsonEncode({'access_token': 'clicksone-google', 'user': _user}),
+        200,
+      ),
+    );
+    final session = await t.repo.signInWithGoogle();
+    expect(session.accessToken, 'clicksone-google');
+    expect(t.sent.single.url.path, '/api/v1/auth/firebase/session');
+    final body = jsonDecode(t.sent.single.body) as Map<String, dynamic>;
+    expect(body['id_token'], 'firebase-id-token-google');
+    expect(t.identity.calls, ['google', 'signOut']);
+  });
+
+  test('A refused Google sign-in still signs out of Firebase', () async {
+    final t = build(
+      (_) => http.Response(jsonEncode({'detail': 'exists'}), 409),
+    );
+    await expectLater(t.repo.signInWithGoogle(), throwsA(isA<ApiException>()));
+    expect(t.identity.calls, ['google', 'signOut']);
   });
 
   test('Firebase Sign In is swapped for a Clicksone session', () async {

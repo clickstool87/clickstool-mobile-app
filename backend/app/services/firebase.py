@@ -38,6 +38,9 @@ class FirebaseIdentity:
     uid: str
     email: str
     email_verified: bool
+    # How the person signed in to Firebase, e.g. "password" or "google.com".
+    sign_in_provider: str = ""
+    name: str = ""
 
 
 def _emulator_host() -> str | None:
@@ -85,7 +88,14 @@ def verify_id_token(id_token: str) -> FirebaseIdentity:
     uid, email = claims.get("sub") or "", (claims.get("email") or "").lower()
     if not uid or not email:
         raise FirebaseError("Firebase token has no user or email")
-    return FirebaseIdentity(uid=uid, email=email, email_verified=bool(claims.get("email_verified")))
+    provider = (claims.get("firebase") or {}).get("sign_in_provider") or ""
+    return FirebaseIdentity(
+        uid=uid,
+        email=email,
+        email_verified=bool(claims.get("email_verified")),
+        sign_in_provider=provider,
+        name=(claims.get("name") or "").strip(),
+    )
 
 
 def _admin_headers() -> dict[str, str]:
