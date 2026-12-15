@@ -1,0 +1,54 @@
+{
+  "project_info": {
+    "project_number": "24875863985",
+    "project_id": "clicksone",
+    "storage_bucket": "clicksone.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:24875863985:android:5aabcd705a5433a4d7f790",
+        "android_client_info": {
+          "package_name": "com.clicksone.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "24875863985-7tpg11ave6mcnno1ll72hi40i3oura6h.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.clicksone.app",
+            "certificate_hash": "983633a51e62fe0bddfd6772ee9f76541f897f40"
+          }
+        },
+        {
+          "client_id": "24875863985-gujuqd109epk5u6gm449qjtkiujj6qdc.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBgzGYHeRGQVtbQfaUeLwr8qyO8tJwyIHY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "24875863985-gujuqd109epk5u6gm449qjtkiujj6qdc.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "24875863985-cgmcnl3t1fvd2cih7ifonb2dpmcomkpa.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.clicksone.app"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

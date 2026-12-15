@@ -1,0 +1,13 @@
+import 'package:flutter/material.dart';
+
+import 'app/clicksone_app.dart';
+import 'core/firebase/firebase_setup.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Only starts when the FIREBASE_* build settings are given.
+  await FirebaseSetup.initialize();
+  // Open in the light/dark mode the user chose last time.
+  await appThemeController.load();
+  runApp(const ClicksoneApp());
+}
