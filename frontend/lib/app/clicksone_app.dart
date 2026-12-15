@@ -10,8 +10,9 @@ import 'auth_required_screen.dart';
 import 'app_shell.dart';
 import 'session_gate.dart';
 
-/// The app's light/dark/system choice. Profile's Dark Mode switch changes it.
-final appThemeController = ThemeController();
+/// The app's light/dark/system choice, saved on the device. The Dark Mode
+/// switch in Settings changes it.
+final appThemeController = ThemeController(storage: DeviceThemeModeStorage());
 
 class ClicksoneApp extends StatelessWidget {
   const ClicksoneApp({this.testMode = false, this.themeController, super.key});

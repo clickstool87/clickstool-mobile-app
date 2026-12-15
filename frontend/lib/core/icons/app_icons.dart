@@ -42,6 +42,7 @@ abstract final class AppIcons {
   static const location = Icons.location_on_rounded;
   static const verified = Icons.check_circle_rounded;
   static const key = Icons.key_rounded;
+  static const code = Icons.pin_rounded;
 
   // Status and details.
   static const star = Icons.star_rounded;

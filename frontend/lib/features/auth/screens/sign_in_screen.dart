@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/icons/app_icons.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/session/session_store.dart';
 import '../../../shared/widgets/auth_field.dart';
@@ -240,7 +242,7 @@ class _Header extends StatelessWidget {
               child: IconButton(
                 onPressed: onBack,
                 tooltip: 'Back to Launch',
-                icon: const Icon(Icons.arrow_back, color: Colors.white),
+                icon: const Icon(AppIcons.back, color: Colors.white),
               ),
             ),
             const Align(
@@ -309,9 +311,9 @@ class _FormCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(22, 18, 22, 30),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      decoration: BoxDecoration(
+        color: context.colors.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Form(
         key: formKey,
@@ -359,18 +361,30 @@ class _FormCard extends StatelessWidget {
             const SizedBox(height: 14),
             Row(
               children: [
-                const Expanded(child: Divider(color: Color(0xFFE8E4ED))),
+                Expanded(
+                  child: Divider(
+                    color: context.colors.isDark
+                        ? context.colors.border
+                        : const Color(0xFFE8E4ED),
+                  ),
+                ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Text(
                     'or continue with',
                     style: TextStyle(
-                      color: ClicksoneColors.mutedText.withValues(alpha: 0.8),
+                      color: context.colors.mutedText.withValues(alpha: 0.8),
                       fontSize: 9,
                     ),
                   ),
                 ),
-                const Expanded(child: Divider(color: Color(0xFFE8E4ED))),
+                Expanded(
+                  child: Divider(
+                    color: context.colors.isDark
+                        ? context.colors.border
+                        : const Color(0xFFE8E4ED),
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 10),
@@ -409,7 +423,9 @@ class _AuthTabs extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: const Color(0xFFF4F1FA),
+        color: context.colors.isDark
+            ? context.colors.surfaceMuted
+            : const Color(0xFFF4F1FA),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -443,7 +459,7 @@ class _TabButton extends StatelessWidget {
       onPressed: onPressed,
       style: TextButton.styleFrom(
         backgroundColor: active ? ClicksoneColors.purple : Colors.transparent,
-        foregroundColor: active ? Colors.white : ClicksoneColors.mutedText,
+        foregroundColor: active ? Colors.white : context.colors.mutedText,
         minimumSize: const Size(0, 30),
         padding: EdgeInsets.zero,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -470,11 +486,25 @@ class _ProviderButton extends StatelessWidget {
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         backgroundColor: dark
-            ? ClicksoneColors.background
-            : const Color(0xFFF7F5FB),
-        foregroundColor: dark ? Colors.white : ClicksoneColors.text,
+            ? (context.colors.isDark
+                  ? Colors.white
+                  : ClicksoneColors.background)
+            : (context.colors.isDark
+                  ? context.colors.surfaceMuted
+                  : const Color(0xFFF7F5FB)),
+        foregroundColor: dark
+            ? (context.colors.isDark
+                  ? ClicksoneColors.background
+                  : Colors.white)
+            : context.colors.text,
         side: BorderSide(
-          color: dark ? ClicksoneColors.background : const Color(0xFFE0DCE8),
+          color: dark
+              ? (context.colors.isDark
+                    ? Colors.white
+                    : ClicksoneColors.background)
+              : (context.colors.isDark
+                    ? context.colors.border
+                    : const Color(0xFFE0DCE8)),
         ),
         minimumSize: const Size(0, 31),
         padding: EdgeInsets.zero,

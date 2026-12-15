@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/icons/app_icons.dart';
+import '../../../core/theme/app_colors.dart';
 import '../../../core/session/session_store.dart';
 import '../../../shared/widgets/auth_field.dart';
 import '../../../shared/widgets/brand_mark.dart';
@@ -196,7 +198,7 @@ class _SignUpHeader extends StatelessWidget {
             child: IconButton(
               onPressed: onBack,
               tooltip: 'Back to Sign In',
-              icon: const Icon(Icons.arrow_back, color: Colors.white),
+              icon: const Icon(AppIcons.back, color: Colors.white),
             ),
           ),
           const Align(
@@ -271,19 +273,19 @@ class _SignUpCard extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: double.infinity,
     padding: const EdgeInsets.fromLTRB(22, 22, 22, 28),
-    decoration: const BoxDecoration(
-      color: Colors.white,
-      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    decoration: BoxDecoration(
+      color: context.colors.surface,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
     ),
     child: Form(
       key: formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             'Sign up',
             style: TextStyle(
-              color: ClicksoneColors.text,
+              color: context.colors.text,
               fontSize: 17,
               fontWeight: FontWeight.w700,
             ),
@@ -292,14 +294,14 @@ class _SignUpCard extends StatelessWidget {
           AuthField(
             controller: nameController,
             hintText: 'Full name',
-            prefixIcon: Icons.person_outline,
+            prefixIcon: AppIcons.profileOutline,
             validator: nameValidator,
           ),
           const SizedBox(height: 10),
           AuthField(
             controller: emailController,
             hintText: 'Email address',
-            prefixIcon: Icons.email_outlined,
+            prefixIcon: AppIcons.emailOutline,
             keyboardType: TextInputType.emailAddress,
             validator: emailValidator,
           ),
@@ -307,7 +309,7 @@ class _SignUpCard extends StatelessWidget {
           AuthField(
             controller: passwordController,
             hintText: 'Password',
-            prefixIcon: Icons.lock_outline,
+            prefixIcon: AppIcons.lockOutline,
             obscureText: !passwordVisible,
             onToggleVisibility: onTogglePassword,
             validator: passwordValidator,
@@ -316,7 +318,7 @@ class _SignUpCard extends StatelessWidget {
           AuthField(
             controller: confirmController,
             hintText: 'Confirm password',
-            prefixIcon: Icons.lock_outline,
+            prefixIcon: AppIcons.lockOutline,
             obscureText: !confirmVisible,
             onToggleVisibility: onToggleConfirm,
             validator: confirmationValidator,
@@ -325,7 +327,12 @@ class _SignUpCard extends StatelessWidget {
             const SizedBox(height: 10),
             Text(
               feedback!,
-              style: const TextStyle(color: Color(0xFFB42318), fontSize: 10),
+              style: TextStyle(
+                color: (context.colors.isDark
+                    ? context.colors.danger
+                    : const Color(0xFFB42318)),
+                fontSize: 10,
+              ),
             ),
           ],
           const SizedBox(height: 16),
