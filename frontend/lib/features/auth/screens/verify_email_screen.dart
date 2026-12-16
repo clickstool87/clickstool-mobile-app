@@ -311,7 +311,7 @@ class _VerifyHeader extends StatelessWidget {
                 BrandMark(compact: true),
                 SizedBox(height: 14),
                 Text(
-                  'Check your inbox',
+                  'Check your email',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 18,

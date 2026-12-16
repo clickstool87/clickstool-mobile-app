@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../data/messages_repository.dart';
+import '../../orders/data/orders_repository.dart';
+import '../../orders/screens/order_detail_screen.dart';
 import '../models/app_notification.dart';
 import '../models/conversation.dart';
 import '../widgets/messages_header.dart';
@@ -25,6 +27,20 @@ class NotificationsScreen extends StatelessWidget {
 
   Future<void> _open(BuildContext context, AppNotification notification) async {
     controller.markRead(notification.id);
+    final orderId = notification.orderId;
+    if (orderId != null) {
+      final orders = OrdersRepository.current();
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => OrderDetailScreen(
+            orderId: orderId,
+            repository: orders,
+            messagesRepository: messagesRepository,
+          ),
+        ),
+      );
+      return;
+    }
     if (notification.kind != NotificationKind.message) return;
     final repository = messagesRepository;
     var conversation = demoConversations.first;
@@ -128,18 +144,21 @@ class NotificationsScreen extends StatelessWidget {
                       : ListView(
                           padding: const EdgeInsets.fromLTRB(20, 18, 20, 24),
                           children: [
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 12),
-                              child: Text(
-                                'Sample notifications. Live alerts are not '
-                                'connected to the API yet.',
-                                key: const ValueKey('notifications-demo-label'),
-                                style: TextStyle(
-                                  color: colors.mutedText,
-                                  fontSize: 10,
+                            if (!controller.isLive)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Text(
+                                  'Sample notifications. Live alerts start '
+                                  'when Firebase sign-in is turned on.',
+                                  key: const ValueKey(
+                                    'notifications-demo-label',
+                                  ),
+                                  style: TextStyle(
+                                    color: colors.mutedText,
+                                    fontSize: 10,
+                                  ),
                                 ),
                               ),
-                            ),
                             if (today.isNotEmpty) ...[
                               const _SectionLabel('TODAY'),
                               for (final n in today)

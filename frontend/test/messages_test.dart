@@ -114,7 +114,7 @@ void main() {
   test('User id is read from the sign-in token', () {
     // Header and signature are not checked; payload is {"sub":"7"}.
     const token = 'x.eyJzdWIiOiI3In0.y';
-    expect(userIdFromToken(token), 7);
+    expect(userIdFromToken(token), '7');
     expect(userIdFromToken('not-a-token'), isNull);
   });
 

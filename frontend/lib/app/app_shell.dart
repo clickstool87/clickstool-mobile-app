@@ -5,7 +5,9 @@ import '../core/api/api_client.dart';
 import '../core/theme/app_colors.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/home/screens/home_screen.dart';
+import '../features/messages/data/firestore_notifications.dart';
 import '../features/messages/data/messages_repository.dart';
+import '../features/messages/models/app_notification.dart';
 import '../features/messages/screens/messages_inbox_screen.dart';
 import '../features/profile/data/profile_repository.dart';
 import '../features/profile/screens/profile_screen.dart';
@@ -37,6 +39,14 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   late int _currentIndex = widget.initialIndex;
 
+  @override
+  void initState() {
+    super.initState();
+    // The bell shows the user's Firestore notifications when signed in to
+    // Firebase; otherwise the labelled sample ones stay.
+    FirestoreNotifications.start(appNotifications);
+  }
+
   void _selectTab(int index) {
     if (index == _currentIndex) return;
     setState(() => _currentIndex = index);
@@ -45,7 +55,7 @@ class _MainShellState extends State<MainShell> {
   @override
   Widget build(BuildContext context) {
     final messages = widget.api != null && widget.accessToken != null
-        ? MessagesRepository(widget.api!, widget.accessToken!)
+        ? MessagesRepository.forSession(widget.api!, widget.accessToken!)
         : null;
     final profile = widget.api != null && widget.accessToken != null
         ? ProfileRepository(widget.api!, widget.accessToken!)

@@ -16,7 +16,9 @@ class Conversation {
   bool get isTeam => kind == 'team';
 
   final String name;
-  final int? id;
+
+  /// Backend id: the FastAPI number as text, or the Firestore document id.
+  final String? id;
   final String preview;
   final String timestamp;
   final int unreadCount;
@@ -24,7 +26,7 @@ class Conversation {
   final bool isDemo;
 
   factory Conversation.fromJson(Map<String, dynamic> json) => Conversation(
-    id: json['id'] as int?,
+    id: json['id'] == null ? null : '${json['id']}',
     name: json['name'] as String,
     preview: json['preview'] as String,
     timestamp: _displayTime(json['updated_at'] as String?),
@@ -47,9 +49,9 @@ class Message {
     this.source = 'user',
   });
 
-  final int id;
+  final String id;
   final String body;
-  final int senderId;
+  final String senderId;
   final DateTime createdAt;
   final String senderName;
 
@@ -59,9 +61,9 @@ class Message {
   bool get isAssistant => source == 'assistant';
 
   factory Message.fromJson(Map<String, dynamic> json) => Message(
-    id: json['id'] as int,
+    id: '${json['id']}',
     body: json['body'] as String,
-    senderId: json['sender_id'] as int,
+    senderId: '${json['sender_id']}',
     createdAt: DateTime.parse(json['created_at'] as String),
     senderName: json['sender_name'] as String? ?? '',
     source: json['source'] as String? ?? 'user',
@@ -75,13 +77,13 @@ class ConversationDetail {
     required this.messages,
   });
 
-  final int id;
+  final String id;
   final String name;
   final List<Message> messages;
 
   factory ConversationDetail.fromJson(Map<String, dynamic> json) =>
       ConversationDetail(
-        id: json['id'] as int,
+        id: '${json['id']}',
         name: json['name'] as String,
         messages: (json['messages'] as List<dynamic>)
             .map((item) => Message.fromJson(item as Map<String, dynamic>))
@@ -93,6 +95,11 @@ String _displayTime(String? value) {
   if (value == null) return '';
   final date = DateTime.tryParse(value)?.toLocal();
   if (date == null) return value;
+  return displayTime(date);
+}
+
+/// "3:05 PM" for a message or conversation time.
+String displayTime(DateTime date) {
   final hour = date.hour == 0
       ? 12
       : (date.hour > 12 ? date.hour - 12 : date.hour);

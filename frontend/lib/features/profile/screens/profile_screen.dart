@@ -5,10 +5,13 @@ import '../../../core/theme/app_colors.dart';
 
 import '../../auth/data/auth_repository.dart';
 import '../../messages/data/messages_repository.dart';
+import '../../orders/data/orders_repository.dart';
+import '../../orders/screens/my_orders_screen.dart';
 import '../data/profile_repository.dart';
 import '../models/profile.dart';
 import '../models/profile_service.dart';
 import 'settings_screen.dart';
+import 'about_credits_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
@@ -144,6 +147,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         fontSize: 9,
                       ),
                     ),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    key: const ValueKey('profile-my-orders'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => MyOrdersScreen(
+                          repository: OrdersRepository.current(),
+                          messagesRepository: widget.messagesRepository,
+                        ),
+                      ),
+                    ),
+                    icon: const Icon(AppIcons.orders),
+                    label: const Text('My Orders'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    key: const ValueKey('profile-about-credits'),
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const AboutCreditsScreen(),
+                      ),
+                    ),
+                    icon: const Icon(Icons.info_outline),
+                    label: const Text('About / Credits'),
                   ),
                 ]),
               ),

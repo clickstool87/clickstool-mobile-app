@@ -53,6 +53,9 @@ abstract final class AppIcons {
   static const sent = Icons.done_rounded;
   static const notificationsActive = Icons.notifications_active_rounded;
   static const notificationsOff = Icons.notifications_off_rounded;
+  static const orders = Icons.receipt_long_rounded;
+  static const cancel = Icons.cancel_rounded;
+  static const delivery = Icons.local_shipping_rounded;
 
   // Dark mode.
   static const darkMode = Icons.dark_mode_rounded;

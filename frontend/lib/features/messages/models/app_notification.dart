@@ -25,6 +25,8 @@ class AppNotification {
     required this.time,
     required this.isToday,
     this.read = false,
+    this.orderId,
+    this.conversationId,
   });
 
   final String id;
@@ -35,6 +37,10 @@ class AppNotification {
   final bool isToday;
   final bool read;
 
+  /// Opens this order when tapped.
+  final String? orderId;
+  final String? conversationId;
+
   AppNotification markedRead() => AppNotification(
     id: id,
     kind: kind,
@@ -43,25 +49,52 @@ class AppNotification {
     time: time,
     isToday: isToday,
     read: true,
+    orderId: orderId,
+    conversationId: conversationId,
   );
 }
 
 /// Holds the notifications list; the bell's badge and the Notifications
 /// screen both listen to it, so reading one updates the other.
 ///
-/// Sample data until the backend has a notifications endpoint.
+/// Sample data until Firestore notifications are connected; then
+/// [connect] replaces them with the user's own.
 class NotificationsController extends ValueNotifier<List<AppNotification>> {
   NotificationsController([List<AppNotification>? items])
     : super(items ?? demoNotifications);
 
+  /// Saves "read" to the backend (Firestore); null for sample data.
+  ValueChanged<String>? _onRead;
+
+  /// True once the list comes from the backend instead of sample data.
+  bool get isLive => _onRead != null;
+
   int get unreadCount => value.where((n) => !n.read).length;
 
+  /// Shows the backend's notifications from now on.
+  void connect(ValueChanged<String> onRead) => _onRead = onRead;
+
+  void replaceAll(List<AppNotification> items) => value = items;
+
+  /// Adds one at the top (used for orders kept on this phone).
+  void add(AppNotification notification) =>
+      value = [notification, ...value.where((n) => n.id != notification.id)];
+
   void markRead(String id) {
+    final wasUnread = value.any((n) => n.id == id && !n.read);
     value = [for (final n in value) n.id == id ? n.markedRead() : n];
+    if (wasUnread) _onRead?.call(id);
   }
 
   void markAllRead() {
+    final unread = [
+      for (final n in value)
+        if (!n.read) n.id,
+    ];
     value = [for (final n in value) n.markedRead()];
+    for (final id in unread) {
+      _onRead?.call(id);
+    }
   }
 }
 

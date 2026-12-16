@@ -1,5 +1,7 @@
 # Repository-level caches and local tools
 .dart_tool/
+.cache/
+ClicksOne_Apex_Handover.zip
 build/
 .idea/
 *.iml
@@ -8,6 +10,7 @@ build/
 backend/.venv/
 backend/.env
 backend/*.db
+backend/*.bak
 backend/*.sqlite3
 backend/.pytest_cache/
 backend/__pycache__/
@@ -24,5 +27,6 @@ backend/.local_mail/
 # Flutter project lives under frontend/
 frontend/.dart_tool/
 frontend/build/
+frontend/handover/
 frontend/.flutter-plugins
 frontend/.flutter-plugins-dependencies

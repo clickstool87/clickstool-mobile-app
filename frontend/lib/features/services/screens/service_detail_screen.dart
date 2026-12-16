@@ -4,6 +4,9 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/icons/app_icons.dart';
 import 'package:flutter/services.dart';
 
+import '../../orders/data/orders_repository.dart';
+import '../../orders/screens/order_confirm_sheet.dart';
+import '../../orders/screens/order_detail_screen.dart';
 import '../models/service_model.dart';
 import '../theme/service_colors.dart';
 import '../widgets/package_card.dart';
@@ -14,9 +17,16 @@ import '../widgets/tag_chip.dart';
 /// Reusable Service screen. Pass any [ServiceModel] and the same layout
 /// shows that service's colours, tags, packages and prices.
 class ServiceDetailScreen extends StatefulWidget {
-  const ServiceDetailScreen({super.key, required this.service});
+  const ServiceDetailScreen({
+    super.key,
+    required this.service,
+    this.ordersRepository,
+  });
 
   final ServiceModel service;
+
+  /// Where Order Now saves the order; the signed-in user's by default.
+  final OrdersRepository? ordersRepository;
 
   @override
   State<ServiceDetailScreen> createState() => _ServiceDetailScreenState();
@@ -34,19 +44,26 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
     super.dispose();
   }
 
-  void _onOrder() {
-    // Ordering stays visibly pending until the backend integration.
-    final package = service.packages[_selectedPackage];
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            '${package.name} package (${package.formattedPrice}) selected. '
-            'Ordering is pending the backend integration.',
-          ),
+  Future<void> _onOrder() async {
+    final repository = widget.ordersRepository ?? OrdersRepository.current();
+    final order = await OrderConfirmSheet.show(
+      context,
+      service: service,
+      package: service.packages[_selectedPackage],
+      repository: repository,
+    );
+    if (order == null || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OrderDetailScreen(
+          orderId: order.id,
+          initial: order,
+          repository: repository,
         ),
-      );
+      ),
+    );
+    // Back on the dark header.
+    SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle.light);
   }
 
   @override
