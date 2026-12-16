@@ -3,7 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:clicksone_app/features/messages/data/firestore_messages_repository.dart';
 import 'package:clicksone_app/features/messages/data/firestore_notifications.dart';
+import 'package:clicksone_app/features/messages/data/messages_repository.dart';
 import 'package:clicksone_app/features/messages/models/app_notification.dart';
+import 'package:clicksone_app/features/messages/models/conversation.dart';
 import 'package:clicksone_app/features/orders/data/orders_repository.dart';
 import 'package:clicksone_app/features/orders/models/service_order.dart';
 import 'package:clicksone_app/features/services/data/services_data.dart';
@@ -224,4 +226,52 @@ void main() {
     expect(notices.value.single.orderId, order.id);
     expect((await orders.watchMine().first).single.id, order.id);
   });
+
+  test('a demo order sends its brief to the Clicks Team chat', () async {
+    final chat = _FakeChat();
+    final orders = DemoOrdersRepository(
+      notifications: NotificationsController(const []),
+      messages: () => chat,
+    );
+
+    await orders.place(_request);
+
+    expect(chat.sent.single.$1, '7');
+    expect(chat.sent.single.$2, contains('Logo for a coffee shop'));
+    expect(chat.sent.single.$2, contains('Business'));
+  });
+}
+
+class _FakeChat implements MessagesRepository {
+  final sent = <(String, String)>[];
+
+  @override
+  String? get userId => '1';
+
+  @override
+  Future<List<Conversation>> list({String search = ''}) async => const [
+    Conversation(
+      id: '7',
+      name: 'Clicks Team',
+      preview: '',
+      timestamp: '',
+      unreadCount: 0,
+      avatarLabel: 'C',
+      isDemo: false,
+    ),
+  ];
+
+  @override
+  Future<ConversationDetail> detail(String id) => throw UnimplementedError();
+
+  @override
+  Future<Message> send(String id, String body) async {
+    sent.add((id, body));
+    return Message(
+      id: 'm1',
+      body: body,
+      senderId: '1',
+      createdAt: DateTime.now(),
+    );
+  }
 }

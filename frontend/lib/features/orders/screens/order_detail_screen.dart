@@ -274,6 +274,7 @@ Future<void> openOrderChat(
   ServiceOrder order, {
   MessagesRepository? messagesRepository,
 }) async {
+  messagesRepository ??= MessagesRepository.current;
   Conversation conversation;
   MessagesRepository? repository;
   final conversationId = order.conversationId;

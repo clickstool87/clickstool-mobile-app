@@ -124,4 +124,17 @@ void main() {
     expect(profileServiceIcon('Social Media Design'), AppIcons.socialMedia);
     expect(profileServiceIcon('Video Editing'), AppIcons.video);
   });
+
+  test('API times without a zone are read as UTC', () {
+    final local = parseApiTime('2026-12-16 11:09:32');
+    expect(local.toUtc(), DateTime.utc(2026, 12, 16, 11, 9, 32));
+    expect(
+      parseApiTime('2026-12-16T11:09:32Z').toUtc(),
+      DateTime.utc(2026, 12, 16, 11, 9, 32),
+    );
+    expect(
+      parseApiTime('2026-12-16T16:09:32+05:00').toUtc(),
+      DateTime.utc(2026, 12, 16, 11, 9, 32),
+    );
+  });
 }

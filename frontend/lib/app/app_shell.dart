@@ -57,6 +57,7 @@ class _MainShellState extends State<MainShell> {
     final messages = widget.api != null && widget.accessToken != null
         ? MessagesRepository.forSession(widget.api!, widget.accessToken!)
         : null;
+    MessagesRepository.current = messages;
     final profile = widget.api != null && widget.accessToken != null
         ? ProfileRepository(widget.api!, widget.accessToken!)
         : null;

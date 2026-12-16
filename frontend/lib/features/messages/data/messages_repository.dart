@@ -19,6 +19,10 @@ abstract interface class MessagesRepository {
     return ApiMessagesRepository(api, token);
   }
 
+  /// The signed-in user's chat, set by the app shell; null when signed out
+  /// or in the offline demo. Order screens use it to open the live chat.
+  static MessagesRepository? current;
+
   Future<List<Conversation>> list({String search = ''});
   Future<ConversationDetail> detail(String id);
   Future<Message> send(String id, String body);

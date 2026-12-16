@@ -64,7 +64,7 @@ class Message {
     id: '${json['id']}',
     body: json['body'] as String,
     senderId: '${json['sender_id']}',
-    createdAt: DateTime.parse(json['created_at'] as String),
+    createdAt: parseApiTime(json['created_at'] as String),
     senderName: json['sender_name'] as String? ?? '',
     source: json['source'] as String? ?? 'user',
   );
@@ -93,9 +93,8 @@ class ConversationDetail {
 
 String _displayTime(String? value) {
   if (value == null) return '';
-  final date = DateTime.tryParse(value)?.toLocal();
-  if (date == null) return value;
-  return displayTime(date);
+  if (DateTime.tryParse(value) == null) return value;
+  return displayTime(parseApiTime(value));
 }
 
 /// "3:05 PM" for a message or conversation time.
@@ -117,3 +116,10 @@ const demoConversations = [
     kind: 'team',
   ),
 ];
+
+/// API times are UTC. The API may leave out the "Z" (SQLite drops it), so a
+/// time without a zone is read as UTC, then shown in the phone's time.
+DateTime parseApiTime(String value) {
+  final hasZone = RegExp(r'(Z|[+-]\d\d:?\d\d)$').hasMatch(value.trim());
+  return DateTime.parse(hasZone ? value : '${value.trim()}Z').toLocal();
+}

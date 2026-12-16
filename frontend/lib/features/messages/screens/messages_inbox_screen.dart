@@ -78,8 +78,8 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
   NotificationsController get _notifications =>
       widget.notifications ?? appNotifications;
 
-  void _openConversation(Conversation conversation) {
-    Navigator.of(context).push(
+  Future<void> _openConversation(Conversation conversation) async {
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ConversationDetailScreen(
           conversation: conversation,
@@ -87,6 +87,7 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
         ),
       ),
     );
+    if (mounted && widget.repository != null) _loadConversations();
   }
 
   void _openNotifications() {
