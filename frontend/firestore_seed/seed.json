@@ -1,0 +1,642 @@
+{
+  "services": {
+    "branding-identity": {
+      "title": "Branding & Brand Identity",
+      "specialistName": "Icon",
+      "description": "Build a powerful, memorable brand that resonates with your audience and stands out.",
+      "tags": [
+        "Logo",
+        "Colors",
+        "Typography",
+        "Guidelines"
+      ],
+      "deliveryTime": "5-7 days",
+      "rating": 5.0,
+      "reviewCount": 87,
+      "accentColor": "#F0714F",
+      "characterColor": "#FF5A36",
+      "sortOrder": 1,
+      "active": true,
+      "packages": {
+        "starter": {
+          "name": "Starter",
+          "details": "Logo + 2 colors + Font",
+          "price": 80,
+          "popular": false
+        },
+        "business": {
+          "name": "Business",
+          "details": "Full brand kit + Guidelines",
+          "price": 180,
+          "popular": true
+        },
+        "enterprise": {
+          "name": "Enterprise",
+          "details": "Complete brand system",
+          "price": 350,
+          "popular": false
+        }
+      },
+      "packageOrder": [
+        "starter",
+        "business",
+        "enterprise"
+      ]
+    },
+    "ui-ux-design": {
+      "title": "UI/UX Design",
+      "specialistName": "Nexa",
+      "description": "Craft intuitive digital experiences that users love. From wireframes to polished UI.",
+      "tags": [
+        "Wireframes",
+        "Prototypes",
+        "Mobile",
+        "Web"
+      ],
+      "deliveryTime": "7-10 days",
+      "rating": 4.8,
+      "reviewCount": 56,
+      "accentColor": "#5B3FE0",
+      "characterColor": "#8B5CFF",
+      "sortOrder": 2,
+      "active": true,
+      "packages": {
+        "basic": {
+          "name": "Basic",
+          "details": "3 screens · Mobile",
+          "price": 120,
+          "popular": false
+        },
+        "standard": {
+          "name": "Standard",
+          "details": "10 screens · Mobile + Web",
+          "price": 280,
+          "popular": true
+        },
+        "premium": {
+          "name": "Premium",
+          "details": "Full product design",
+          "price": 600,
+          "popular": false
+        }
+      },
+      "packageOrder": [
+        "basic",
+        "standard",
+        "premium"
+      ]
+    },
+    "website-design": {
+      "title": "Website & Web Design",
+      "specialistName": "Aksel",
+      "description": "Beautiful, responsive websites that convert visitors into customers.",
+      "tags": [
+        "Figma",
+        "WordPress",
+        "Responsive",
+        "E-commerce"
+      ],
+      "deliveryTime": "7-14 days",
+      "rating": 4.8,
+      "reviewCount": 78,
+      "accentColor": "#5FD3A8",
+      "characterColor": "#2EE6D0",
+      "sortOrder": 3,
+      "active": true,
+      "packages": {
+        "landing": {
+          "name": "Landing",
+          "details": "1 page · Responsive",
+          "price": 150,
+          "popular": false
+        },
+        "business": {
+          "name": "Business",
+          "details": "5 pages · CMS ready",
+          "price": 400,
+          "popular": true
+        },
+        "full": {
+          "name": "Full",
+          "details": "10+ pages + E-commerce",
+          "price": 800,
+          "popular": false
+        }
+      },
+      "packageOrder": [
+        "landing",
+        "business",
+        "full"
+      ]
+    },
+    "presentation-design": {
+      "title": "Presentation Design",
+      "specialistName": "Lyra",
+      "description": "Transform your ideas into stunning presentations that engage and persuade any audience.",
+      "tags": [
+        "Pitch Deck",
+        "Business",
+        "Investor",
+        "PowerPoint"
+      ],
+      "deliveryTime": "2-3 days",
+      "rating": 4.9,
+      "reviewCount": 203,
+      "accentColor": "#E05A7E",
+      "characterColor": "#FF4FB8",
+      "sortOrder": 4,
+      "active": true,
+      "packages": {
+        "basic": {
+          "name": "Basic",
+          "details": "10 slides · 1 theme",
+          "price": 30,
+          "popular": false
+        },
+        "standard": {
+          "name": "Standard",
+          "details": "20 slides · Custom theme",
+          "price": 70,
+          "popular": true
+        },
+        "premium": {
+          "name": "Premium",
+          "details": "40 slides + Animation",
+          "price": 150,
+          "popular": false
+        }
+      },
+      "packageOrder": [
+        "basic",
+        "standard",
+        "premium"
+      ]
+    },
+    "print-publication": {
+      "title": "Print & Publication",
+      "specialistName": "Victor",
+      "description": "From magazines to catalogues, professional print design that makes an impression.",
+      "tags": [
+        "Brochures",
+        "Catalogs",
+        "Books",
+        "Magazines"
+      ],
+      "deliveryTime": "5-8 days",
+      "rating": 4.7,
+      "reviewCount": 39,
+      "accentColor": "#6A4FD8",
+      "characterColor": "#A66BFF",
+      "sortOrder": 5,
+      "active": true,
+      "packages": {
+        "brochure": {
+          "name": "Brochure",
+          "details": "4 pages · Print ready",
+          "price": 45,
+          "popular": false
+        },
+        "catalog": {
+          "name": "Catalog",
+          "details": "16 pages · Full design",
+          "price": 120,
+          "popular": true
+        },
+        "magazine": {
+          "name": "Magazine",
+          "details": "32 pages + Cover",
+          "price": 280,
+          "popular": false
+        }
+      },
+      "packageOrder": [
+        "brochure",
+        "catalog",
+        "magazine"
+      ]
+    },
+    "motion-graphics": {
+      "title": "Motion Graphics",
+      "specialistName": "Ziva",
+      "description": "Bring your brand to life with captivating animations and motion graphics.",
+      "tags": [
+        "After Effects",
+        "Animation",
+        "Logo",
+        "Promo"
+      ],
+      "deliveryTime": "5-7 days",
+      "rating": 4.7,
+      "reviewCount": 45,
+      "accentColor": "#9B2FE6",
+      "characterColor": "#B45CFF",
+      "sortOrder": 6,
+      "active": true,
+      "packages": {
+        "basic": {
+          "name": "Basic",
+          "details": "15 sec · Logo animation",
+          "price": 60,
+          "popular": false
+        },
+        "standard": {
+          "name": "Standard",
+          "details": "30 sec · Promo video",
+          "price": 150,
+          "popular": true
+        },
+        "premium": {
+          "name": "Premium",
+          "details": "60 sec · Full animation",
+          "price": 300,
+          "popular": false
+        }
+      },
+      "packageOrder": [
+        "basic",
+        "standard",
+        "premium"
+      ]
+    },
+    "video-multimedia": {
+      "title": "Video & Multimedia",
+      "specialistName": "Jinpark",
+      "description": "Professional video editing and multimedia production for all your content needs.",
+      "tags": [
+        "Premiere Pro",
+        "Color Grading",
+        "Transitions",
+        "YouTube"
+      ],
+      "deliveryTime": "3-5 days",
+      "rating": 4.8,
+      "reviewCount": 91,
+      "accentColor": "#C8334F",
+      "characterColor": "#FF3D7F",
+      "sortOrder": 7,
+      "active": true,
+      "packages": {
+        "basic": {
+          "name": "Basic",
+          "details": "3 min · Basic editing",
+          "price": 40,
+          "popular": false
+        },
+        "standard": {
+          "name": "Standard",
+          "details": "10 min · Color grading",
+          "price": 100,
+          "popular": true
+        },
+        "premium": {
+          "name": "Premium",
+          "details": "30 min · Full production",
+          "price": 220,
+          "popular": false
+        }
+      },
+      "packageOrder": [
+        "basic",
+        "standard",
+        "premium"
+      ]
+    },
+    "graphic-design": {
+      "title": "Graphic Design",
+      "specialistName": "Nero",
+      "description": "From eye-catching posters to stunning print materials, we bring your vision to life.",
+      "tags": [
+        "Posters",
+        "Flyers",
+        "Banners",
+        "Print"
+      ],
+      "deliveryTime": "2-3 days",
+      "rating": 4.9,
+      "reviewCount": 124,
+      "accentColor": "#6A3DF5",
+      "characterColor": "#9D7BFF",
+      "sortOrder": 8,
+      "active": true,
+      "packages": {
+        "basic": {
+          "name": "Basic",
+          "details": "2 concepts · 2 revisions · PNG",
+          "price": 25,
+          "popular": false
+        },
+        "standard": {
+          "name": "Standard",
+          "details": "4 concepts · 5 revisions · All formats",
+          "price": 55,
+          "popular": true
+        },
+        "premium": {
+          "name": "Premium",
+          "details": "Unlimited concepts · Source files",
+          "price": 120,
+          "popular": false
+        }
+      },
+      "packageOrder": [
+        "basic",
+        "standard",
+        "premium"
+      ]
+    },
+    "illustration-art": {
+      "title": "Illustration & Art",
+      "specialistName": "Blaze",
+      "description": "Custom illustrations and digital art that tell your unique story.",
+      "tags": [
+        "Custom",
+        "Characters",
+        "Icons",
+        "Digital Art"
+      ],
+      "deliveryTime": "4-6 days",
+      "rating": 4.9,
+      "reviewCount": 67,
+      "accentColor": "#4A9AE8",
+      "characterColor": "#4DA3FF",
+      "sortOrder": 9,
+      "active": true,
+      "packages": {
+        "sketch": {
+          "name": "Sketch",
+          "details": "1 illustration · PNG",
+          "price": 35,
+          "popular": false
+        },
+        "detail": {
+          "name": "Detail",
+          "details": "3 illustrations + Source",
+          "price": 90,
+          "popular": true
+        },
+        "series": {
+          "name": "Series",
+          "details": "8 illustrations + License",
+          "price": 200,
+          "popular": false
+        }
+      },
+      "packageOrder": [
+        "sketch",
+        "detail",
+        "series"
+      ]
+    },
+    "social-media-design": {
+      "title": "Social Media Design",
+      "specialistName": "Knox",
+      "description": "Make your social media pop with consistent, on-brand visuals that drive engagement.",
+      "tags": [
+        "Instagram",
+        "Facebook",
+        "LinkedIn",
+        "Twitter"
+      ],
+      "deliveryTime": "1-2 days",
+      "rating": 4.9,
+      "reviewCount": 312,
+      "accentColor": "#F0883A",
+      "characterColor": "#FF8A2B",
+      "sortOrder": 10,
+      "active": true,
+      "packages": {
+        "starter": {
+          "name": "Starter",
+          "details": "5 posts · 1 platform",
+          "price": 20,
+          "popular": false
+        },
+        "growth": {
+          "name": "Growth",
+          "details": "15 posts · 3 platforms",
+          "price": 60,
+          "popular": true
+        },
+        "pro": {
+          "name": "Pro",
+          "details": "30 posts + Stories + Reels covers",
+          "price": 120,
+          "popular": false
+        }
+      },
+      "packageOrder": [
+        "starter",
+        "growth",
+        "pro"
+      ]
+    },
+    "advertising-marketing": {
+      "title": "Advertising & Marketing",
+      "specialistName": "Nova",
+      "description": "High-converting ad creatives and marketing materials that drive results.",
+      "tags": [
+        "Google Ads",
+        "Facebook Ads",
+        "Banners",
+        "Display"
+      ],
+      "deliveryTime": "2-3 days",
+      "rating": 4.8,
+      "reviewCount": 138,
+      "accentColor": "#F07030",
+      "characterColor": "#FF6A2B",
+      "sortOrder": 11,
+      "active": true,
+      "packages": {
+        "basic": {
+          "name": "Basic",
+          "details": "3 ad creatives",
+          "price": 30,
+          "popular": false
+        },
+        "campaign": {
+          "name": "Campaign",
+          "details": "10 creatives · Multiple sizes",
+          "price": 80,
+          "popular": true
+        },
+        "full": {
+          "name": "Full",
+          "details": "Complete ad campaign",
+          "price": 180,
+          "popular": false
+        }
+      },
+      "packageOrder": [
+        "basic",
+        "campaign",
+        "full"
+      ]
+    },
+    "ecommerce-design": {
+      "title": "Ecommerce Design",
+      "specialistName": "Zora",
+      "description": "Product pages and store designs that maximize conversions and sales.",
+      "tags": [
+        "Shopify",
+        "WooCommerce",
+        "Amazon",
+        "Product"
+      ],
+      "deliveryTime": "4-7 days",
+      "rating": 4.9,
+      "reviewCount": 52,
+      "accentColor": "#4CAF50",
+      "characterColor": "#35E07A",
+      "sortOrder": 12,
+      "active": true,
+      "packages": {
+        "product": {
+          "name": "Product",
+          "details": "5 product images",
+          "price": 50,
+          "popular": false
+        },
+        "store": {
+          "name": "Store",
+          "details": "Full store design",
+          "price": 150,
+          "popular": true
+        },
+        "brand": {
+          "name": "Brand",
+          "details": "Store + Brand kit",
+          "price": 300,
+          "popular": false
+        }
+      },
+      "packageOrder": [
+        "product",
+        "store",
+        "brand"
+      ]
+    },
+    "email-newsletter": {
+      "title": "Email & Newsletter",
+      "specialistName": "Jacks",
+      "description": "Engaging email templates that get opened, read, and clicked.",
+      "tags": [
+        "Mailchimp",
+        "HTML",
+        "Newsletter",
+        "Campaign"
+      ],
+      "deliveryTime": "1-2 days",
+      "rating": 4.9,
+      "reviewCount": 183,
+      "accentColor": "#3B82F6",
+      "characterColor": "#3D8BFF",
+      "sortOrder": 13,
+      "active": true,
+      "packages": {
+        "single": {
+          "name": "Single",
+          "details": "1 template · HTML",
+          "price": 25,
+          "popular": false
+        },
+        "series": {
+          "name": "Series",
+          "details": "4 templates · Mobile",
+          "price": 70,
+          "popular": true
+        },
+        "campaign": {
+          "name": "Campaign",
+          "details": "8 templates + Strategy",
+          "price": 150,
+          "popular": false
+        }
+      },
+      "packageOrder": [
+        "single",
+        "series",
+        "campaign"
+      ]
+    },
+    "fashion-apparel": {
+      "title": "Fashion & Apparel",
+      "specialistName": "Goldie",
+      "description": "Fashion and apparel design, from clothing graphics to full collections.",
+      "tags": [
+        "Apparel",
+        "Clothing",
+        "Prints",
+        "Lookbooks"
+      ],
+      "deliveryTime": "To be confirmed",
+      "rating": 0.0,
+      "reviewCount": 0,
+      "accentColor": "#E0A526",
+      "characterColor": "#FFC21A",
+      "sortOrder": 14,
+      "active": false,
+      "packages": {},
+      "packageOrder": []
+    }
+  },
+  "plans": {
+    "launch": {
+      "name": "Launch",
+      "priceMonthly": 1500,
+      "description": "For businesses beginning to build a consistent creative pipeline.",
+      "activeRequests": 1,
+      "popular": false,
+      "includesLead": "",
+      "includes": [
+        "Unlimited Request Queue",
+        "Presentation Design",
+        "Graphic Design",
+        "Social Creatives",
+        "Marketing Collateral",
+        "Shared Creative Support",
+        "Creative Workspace"
+      ],
+      "sortOrder": 1
+    },
+    "growth": {
+      "name": "Growth",
+      "priceMonthly": 2750,
+      "description": "For teams with consistent weekly creative demand.",
+      "activeRequests": 2,
+      "popular": true,
+      "includesLead": "Everything in Launch, plus:",
+      "includes": [
+        "Dedicated Creative Support",
+        "Website & Digital Design",
+        "UI/UX Support",
+        "Limited Motion",
+        "Slack / Teams",
+        "Monthly Creative Review",
+        "Priority Support"
+      ],
+      "sortOrder": 2
+    },
+    "partner": {
+      "name": "Partner",
+      "priceMonthly": 4500,
+      "description": "For businesses that need an extension of their internal creative department.",
+      "activeRequests": 3,
+      "popular": false,
+      "includesLead": "",
+      "includes": [
+        "Dedicated Creative Team",
+        "Dedicated Creative Lead",
+        "Presentation Design",
+        "Branding Support",
+        "Graphic Design",
+        "Web & UI/UX",
+        "Video & Motion",
+        "Slack / Teams",
+        "Biweekly Creative Review",
+        "Priority Production"
+      ],
+      "sortOrder": 3
+    }
+  }
+}

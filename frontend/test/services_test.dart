@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:clicksone_app/features/messages/models/app_notification.dart';
+import 'package:clicksone_app/features/orders/data/orders_repository.dart';
+
 import 'package:clicksone_app/app/app_shell.dart';
 import 'package:clicksone_app/features/services/data/services_data.dart';
 import 'package:clicksone_app/features/services/screens/service_detail_screen.dart';
@@ -74,9 +77,17 @@ void main() {
     expect(find.text('\$280'), findsOneWidget);
   });
 
-  testWidgets('Order Now shows that ordering is pending', (tester) async {
+  testWidgets('Order Now places a demo order and opens it', (tester) async {
+    final orders = DemoOrdersRepository(
+      notifications: NotificationsController(const []),
+    );
     await tester.pumpWidget(
-      MaterialApp(home: ServiceDetailScreen(service: servicesData.first)),
+      MaterialApp(
+        home: ServiceDetailScreen(
+          service: servicesData.first,
+          ordersRepository: orders,
+        ),
+      ),
     );
 
     await tester.ensureVisible(find.text('Starter'));
@@ -84,13 +95,25 @@ void main() {
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Order Now'));
     await tester.tap(find.text('Order Now'));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    expect(
-      find.textContaining('Starter package (\$80) selected'),
-      findsOneWidget,
+    expect(find.text('Confirm your order'), findsOneWidget);
+    expect(find.byKey(const ValueKey('order-demo-note')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('order-requirements')),
+      'Logo for a coffee shop',
     );
-    expect(find.textContaining('pending the backend'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('place-order')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('place-order')));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Order #'), findsOneWidget);
+    expect(find.text('\$80'), findsOneWidget);
+    expect(find.text('Pending'), findsWidgets);
+    final saved = await orders.watchMine().first;
+    expect(saved.single.packageId, 'starter');
+    expect(saved.single.requirements, 'Logo for a coffee shop');
   });
 
   testWidgets('Fashion & Apparel shows packages coming soon', (tester) async {

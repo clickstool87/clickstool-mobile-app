@@ -1,25 +1,57 @@
 import 'dart:convert';
 
-import '../../../core/api/api_client.dart';
-import '../models/conversation.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
-class MessagesRepository {
-  const MessagesRepository(this.api, this.token);
+import '../../../core/api/api_client.dart';
+import '../../../core/firebase/cloud_user.dart';
+import '../models/conversation.dart';
+import 'firestore_messages_repository.dart';
+
+/// The customer's chats. Firestore when the user is signed in to Firebase
+/// (see docs/FIREBASE_BACKEND.md), otherwise the FastAPI backend.
+abstract interface class MessagesRepository {
+  /// Picks the backend for this session.
+  static MessagesRepository forSession(ApiClient api, String token) {
+    final uid = cloudUserId();
+    if (uid != null) {
+      return FirestoreMessagesRepository(FirebaseFirestore.instance, uid);
+    }
+    return ApiMessagesRepository(api, token);
+  }
+
+  Future<List<Conversation>> list({String search = ''});
+  Future<ConversationDetail> detail(String id);
+  Future<Message> send(String id, String body);
+
+  /// The signed-in user's id, so the chat can put your own messages on the
+  /// right. Null if it is not known.
+  String? get userId;
+}
+
+class ApiMessagesRepository implements MessagesRepository {
+  const ApiMessagesRepository(this.api, this.token);
 
   final ApiClient api;
   final String token;
 
+  @override
   Future<List<Conversation>> list({String search = ''}) =>
       api.fetchConversations(token, search: search);
-  Future<ConversationDetail> detail(int id) => api.fetchConversation(token, id);
-  Future<Message> send(int id, String body) => api.sendMessage(token, id, body);
 
-  /// The signed-in user's id, read from the token's `sub`, so the chat can
-  /// put your own messages on the right. Null if the token can't be read.
-  int? get userId => userIdFromToken(token);
+  @override
+  Future<ConversationDetail> detail(String id) =>
+      api.fetchConversation(token, int.parse(id));
+
+  @override
+  Future<Message> send(String id, String body) =>
+      api.sendMessage(token, int.parse(id), body);
+
+  @override
+  String? get userId => userIdFromToken(token);
 }
 
-int? userIdFromToken(String token) {
+/// The token's `sub` (the FastAPI user id), or null if it can't be read.
+String? userIdFromToken(String token) {
   final parts = token.split('.');
   if (parts.length != 3) return null;
   try {
@@ -27,7 +59,7 @@ int? userIdFromToken(String token) {
       base64Url.decode(base64Url.normalize(parts[1])),
     );
     final sub = (jsonDecode(payload) as Map<String, dynamic>)['sub'];
-    return int.tryParse('$sub');
+    return sub == null ? null : '$sub';
   } on FormatException {
     return null;
   }

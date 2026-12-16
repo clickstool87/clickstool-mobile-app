@@ -7,7 +7,13 @@ class ServicePackage {
     required this.details,
     required this.price,
     this.isPopular = false,
-  });
+    String? id,
+  }) : _id = id;
+
+  final String? _id;
+
+  /// Firestore key of the package, e.g. "starter" (from the name if not set).
+  String get id => _id ?? packageIdFor(name);
 
   final String name;
   final String details;
@@ -15,7 +21,22 @@ class ServicePackage {
   final bool isPopular;
 
   String get formattedPrice => '\$$price';
+
+  ServicePackage copyWith({String? details, int? price, bool? isPopular}) =>
+      ServicePackage(
+        id: id,
+        name: name,
+        details: details ?? this.details,
+        price: price ?? this.price,
+        isPopular: isPopular ?? this.isPopular,
+      );
 }
+
+/// "Business Pro" -> "business-pro".
+String packageIdFor(String name) => name
+    .toLowerCase()
+    .replaceAll(RegExp(r'[^a-z0-9]+'), '-')
+    .replaceAll(RegExp(r'^-+|-+$'), '');
 
 /// All the data one Service screen needs. Every service uses the same
 /// layout, so only this model changes between screens.
@@ -72,4 +93,30 @@ class ServiceModel {
     final index = packages.indexWhere((p) => p.isPopular);
     return index == -1 ? 0 : index;
   }
+
+  /// The same service with texts and prices from the backend.
+  ServiceModel copyWith({
+    String? title,
+    String? characterName,
+    double? rating,
+    int? reviewCount,
+    String? description,
+    List<String>? tags,
+    String? deliveryTime,
+    List<ServicePackage>? packages,
+  }) => ServiceModel(
+    id: id,
+    title: title ?? this.title,
+    icon: icon,
+    accentColor: accentColor,
+    rating: rating ?? this.rating,
+    reviewCount: reviewCount ?? this.reviewCount,
+    description: description ?? this.description,
+    tags: tags ?? this.tags,
+    deliveryTime: deliveryTime ?? this.deliveryTime,
+    packages: packages ?? this.packages,
+    characterName: characterName ?? this.characterName,
+    characterColor: characterColor,
+    characterImage: characterImage,
+  );
 }

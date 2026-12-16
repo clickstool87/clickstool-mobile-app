@@ -229,7 +229,7 @@ void main() {
         200,
       );
     });
-    final repository = MessagesRepository(
+    final repository = ApiMessagesRepository(
       ApiClient(baseUrl: 'http://test', client: client),
       token,
     );
@@ -237,7 +237,7 @@ void main() {
       _host(
         ConversationDetailScreen(
           conversation: const Conversation(
-            id: 7,
+            id: '7',
             name: 'Clicks Team',
             preview: '',
             timestamp: '',

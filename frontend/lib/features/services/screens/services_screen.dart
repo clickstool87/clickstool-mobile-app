@@ -8,6 +8,7 @@ import '../../../app/theme.dart';
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../data/services_data.dart';
+import '../data/services_repository.dart';
 import '../theme/service_colors.dart';
 import '../models/service_model.dart';
 import '../widgets/character_card.dart';
@@ -52,16 +53,29 @@ class _ServicesScreenState extends State<ServicesScreen>
   Timer? _autoMove;
   int _page = _startPage;
 
-  ServiceModel get _selected => servicesData[_page % _count];
+  /// The catalog: the app's data, then Firestore's texts and prices.
+  final _catalog = ServicesRepository.shared.catalog;
+
+  List<ServiceModel> get _services =>
+      _catalog.value.length == _count ? _catalog.value : servicesData;
+
+  ServiceModel get _selected => _services[_page % _count];
+
+  void _catalogChanged() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void initState() {
     super.initState();
+    _catalog.addListener(_catalogChanged);
+    unawaited(ServicesRepository.shared.load());
     _startAutoMove();
   }
 
   @override
   void dispose() {
+    _catalog.removeListener(_catalogChanged);
     _autoMove?.cancel();
     _pageController.dispose();
     _float.dispose();
@@ -170,7 +184,7 @@ class _ServicesScreenState extends State<ServicesScreen>
       controller: _pageController,
       onPageChanged: (page) => setState(() => _page = page),
       itemBuilder: (context, page) {
-        final service = servicesData[page % _count];
+        final service = _services[page % _count];
         return AnimatedBuilder(
           animation: Listenable.merge([_pageController, _float]),
           builder: (context, child) {
