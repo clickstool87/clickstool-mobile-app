@@ -3,7 +3,11 @@
 Firebase proves who a person is; FastAPI still decides what they may see. This module:
 
 * verifies Firebase ID tokens (signature, audience, issuer, expiry);
-* marks an account's email as verified in Firebase once FastAPI has checked the OTP;
+* creates the Firebase account only after the email code (OTP) was checked, so an
+  unverified email is never saved in Firebase;
+* checks whether an account still exists, so an email whose Firebase account was
+  deleted can sign up again;
+* marks an account's email as verified in Firebase (accounts linked before this flow);
 * asks Firebase to send its password-reset email for Firebase-managed accounts.
 
 Production uses Google's public keys and a service account. With
@@ -170,3 +174,45 @@ def send_password_reset_email(email: str) -> None:
         status = getattr(getattr(error, "response", None), "status_code", None)
         logger.warning("Firebase sendOobCode failed: %s %s", type(error).__name__, status or "")
         raise FirebaseError("Could not send the Firebase reset email") from None
+
+
+def _admin_post(path: str, body: dict, action: str) -> dict:
+    """POST an admin call for this project; returns the JSON body."""
+    project = get_settings().firebase_project_id
+    try:
+        response = httpx.post(
+            f"{_api_base()}/v1/projects/{project}/{path}",
+            headers=_admin_headers(),
+            json=body,
+            timeout=10,
+        )
+        response.raise_for_status()
+        return response.json() if response.content else {}
+    except (httpx.HTTPError, ValueError) as error:
+        status = getattr(getattr(error, "response", None), "status_code", None)
+        logger.warning("Firebase %s failed: %s %s", action, type(error).__name__, status or "")
+        raise FirebaseError(f"Could not {action} the Firebase account") from None
+
+
+def account_exists(uid: str) -> bool:
+    """True if the Firebase account is still there (it may have been deleted in the console)."""
+    return bool(_admin_post("accounts:lookup", {"localId": [uid]}, "look up").get("users"))
+
+
+def uid_for_email(email: str) -> str | None:
+    """The Firebase account that uses this email, if any."""
+    users = _admin_post("accounts:lookup", {"email": [email]}, "look up").get("users") or []
+    return users[0].get("localId") if users else None
+
+
+def create_verified_account(email: str, password: str, name: str) -> str:
+    """Create a Firebase account whose email is already verified (the OTP was checked). Returns its uid."""
+    body = {"email": email, "password": password, "emailVerified": True, "displayName": name}
+    uid = _admin_post("accounts", body, "create").get("localId")
+    if not uid:
+        raise FirebaseError("Firebase did not return the new account")
+    return uid
+
+
+def delete_account(uid: str) -> None:
+    _admin_post("accounts:delete", {"localId": uid}, "delete")

@@ -37,8 +37,6 @@ class SignupRequest(BaseModel):
     name: str = Field(min_length=2, max_length=120)
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
-    # Present when the app created the account in Firebase first; links the two.
-    firebase_id_token: str | None = Field(default=None, max_length=8192)
 
     @field_validator('password')
     @classmethod
@@ -72,6 +70,8 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
     expires_in: int
     user: UserSummary
+    # True when the account's password is in Firebase: the app then signs in to Firebase too.
+    firebase: bool = False
 
 
 class PasswordResetRequest(BaseModel):
