@@ -18,7 +18,7 @@ import '../../firebase_options.dart';
 /// --dart-define=FIREBASE_MESSAGING_SENDER_ID=...
 /// --dart-define=FIREBASE_AUTH_DOMAIN=...       (web)
 /// --dart-define=FIREBASE_AUTH_EMULATOR=127.0.0.1:9099   (local testing only;
-///                                               10.0.2.2:9099 on the Android emulator)
+///                             on Android use adb reverse tcp:9099 tcp:9099)
 /// ```
 ///
 /// On platforms without settings in either place (web, desktop) the app
@@ -82,6 +82,8 @@ abstract final class FirebaseSetup {
         await FirebaseAuth.instance.useAuthEmulator(
           _emulator.substring(0, split),
           int.parse(_emulator.substring(split + 1)),
+          // Android allows HTTP to loopback, which adb reverse forwards.
+          automaticHostMapping: false,
         );
       }
       _ready = true;
