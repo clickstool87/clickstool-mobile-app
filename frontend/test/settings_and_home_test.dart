@@ -65,7 +65,7 @@ void main() {
       themed(SessionGate(api: fakeApi(), sessionStore: store)),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Clicks Studio'), findsOneWidget);
+    expect(find.byKey(const ValueKey('home-wordmark')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('nav-profile')));
     await tester.pumpAndSettle();
@@ -127,40 +127,101 @@ void main() {
     expect(controller.mode, ThemeMode.dark);
   });
 
-  for (final mode in [ThemeMode.light, ThemeMode.dark]) {
-    testWidgets('Home search filters services (${mode.name} mode)', (
-      tester,
-    ) async {
-      tester.view.physicalSize = const Size(360 * 3, 740 * 3);
-      tester.view.devicePixelRatio = 3;
-      addTearDown(tester.view.reset);
+  for (final (mode, size) in [
+    (ThemeMode.light, const Size(390, 844)),
+    (ThemeMode.dark, const Size(320, 640)),
+  ]) {
+    testWidgets(
+      'Home shows portraits and opens offline Ask Apex (${mode.name})',
+      (tester) async {
+        tester.view.physicalSize = size * 3;
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(
-        themed(
-          HomeScreen(now: () => DateTime(2026, 12, 14, 15)),
-          controller: ThemeController(initialMode: mode),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Good afternoon'), findsOneWidget);
-      expect(find.text('Clicks Studio'), findsOneWidget);
-      expect(find.byType(ProfileServiceRow), findsNWidgets(4));
-      expect(find.textContaining('DEMO DATA'), findsOneWidget);
+        await tester.pumpWidget(
+          themed(
+            HomeScreen(now: () => DateTime(2026, 12, 14, 15)),
+            controller: ThemeController(initialMode: mode),
+          ),
+        );
+        await tester.pumpAndSettle();
 
-      await tester.enterText(find.byKey(const ValueKey('home-search')), 'web');
-      await tester.pump();
-      expect(find.byType(ProfileServiceRow), findsOneWidget);
-      expect(find.text('Web Design & Dev'), findsOneWidget);
-      expect(find.text('1 available'), findsOneWidget);
+        final island = find.byKey(const ValueKey('home-island'));
+        final search = find.byKey(const ValueKey('home-search'));
+        expect(find.text('Good afternoon'), findsOneWidget);
+        expect(find.byKey(const ValueKey('home-wordmark')), findsOneWidget);
+        expect(
+          tester.getTopLeft(search).dy,
+          greaterThan(tester.getBottomLeft(island).dy),
+        );
+        expect(find.byType(ProfileServiceRow), findsNothing);
+        expect(find.textContaining('DEMO DATA'), findsNothing);
 
-      await tester.enterText(find.byKey(const ValueKey('home-search')), 'zzz');
-      await tester.pump();
-      expect(find.text('No services match "zzz".'), findsOneWidget);
+        const names = [
+          'Icon',
+          'Nexa',
+          'Aksel',
+          'Lyra',
+          'Victor',
+          'Ziva',
+          'Jinpark',
+          'Nero',
+          'Blaze',
+          'Knox',
+          'Nova',
+          'Zora',
+          'Jacks',
+          'Goldie',
+        ];
+        expect(
+          tester
+              .getBottomRight(find.byKey(const ValueKey('home-specialists')))
+              .dy,
+          lessThanOrEqualTo(size.height),
+        );
+        final centers = <Offset>[];
+        for (final name in names) {
+          final portrait = find.byKey(ValueKey('home-specialist-$name'));
+          expect(portrait, findsOneWidget);
+          expect(find.bySemanticsLabel(name), findsOneWidget);
+          expect(find.text(name), findsNothing);
+          centers.add(tester.getCenter(portrait));
+        }
+        expect(centers.take(7).map((point) => point.dy).toSet(), hasLength(1));
+        expect(centers.skip(7).map((point) => point.dy).toSet(), hasLength(1));
+        expect(centers[7].dy, greaterThan(centers[0].dy));
+        for (var column = 0; column < 7; column++) {
+          expect(centers[column + 7].dx, centers[column].dx);
+          if (column > 0) {
+            expect(centers[column].dx, greaterThan(centers[column - 1].dx));
+          }
+        }
 
-      await tester.tap(find.byTooltip('Clear search'));
-      await tester.pump();
-      expect(find.byType(ProfileServiceRow), findsNWidgets(4));
-      expect(tester.takeException(), isNull);
-    });
+        await tester.ensureVisible(search);
+        await tester.tap(search);
+        await tester.pumpAndSettle();
+        expect(find.text('Ask Apex'), findsOneWidget);
+        final preset = find.text('I need a logo');
+        await tester.ensureVisible(preset);
+        await tester.tap(preset);
+        await tester.pump();
+        expect(find.text('Apex is thinking…'), findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 1500));
+        await tester.pumpAndSettle();
+        expect(find.text('Icon · Branding'), findsOneWidget);
+
+        await tester.enterText(find.byType(TextField), 'Newsletter design');
+        await tester.tap(find.widgetWithText(FilledButton, 'Ask'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 1500));
+        await tester.pumpAndSettle();
+        expect(find.text('Jacks · Email'), findsOneWidget);
+
+        await tester.tap(find.text('Close'));
+        await tester.pumpAndSettle();
+        expect(find.text('Ask Apex'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 }

@@ -3,7 +3,6 @@
 <title>Apex's Base</title>
 <meta name="claude:search" content="A phone home screen for the ClicksOne creative agency app: a violet header with greeting and notifications, a 3D island where the lead character Apex lives out his day, a search bar over the island, a live feed of what he is doing, specialists and a tab bar. Tap Activities to watch any scene, switch time of day, zoom, or search to open an AI assistant. Feels like a cozy mobile strategy-game base.">
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
 /* VOICE: friendly game-app home. IDEA: the hero is Apex's living island, like a base in a mobile strategy game.
    PICTURE: the 3D island fills the hero, search floats over its lower edge. COLOUR: deep violet header, white app, lavender feed.
@@ -17,8 +16,11 @@ body{background:var(--page);color:var(--ink);font-family:var(--body);line-height
 .wrap{min-height:100dvh;display:grid;place-items:center;padding:16px;box-sizing:border-box}
 .phone{position:relative;width:min(390px,100%);height:min(844px,calc(100dvh - 32px));border-radius:40px;background:#fff;box-shadow:0 24px 60px rgba(40,20,90,.18),0 0 0 1px rgba(0,0,0,.05);overflow:hidden;box-sizing:border-box}
 @media (max-width:500px){.wrap{padding:0}.phone{width:100vw;height:100dvh;border-radius:0;box-shadow:none}}
-html.embed,html.embed body{margin:0;background:#8fc3e6;overflow:hidden}html.embed .wrap{padding:0;display:block}html.embed .phone{width:100vw;height:100vh;height:100dvh;border-radius:0;box-shadow:none}
-html.embed .top,html.embed .below,html.embed .nav,html.embed .sheet,html.embed .dim,html.embed .hud,html.embed .slot,html.embed .actbtn,html.embed .acts{display:none!important}
+html.embed,html.embed body{margin:0;padding:0;background:#120c20;overflow:hidden}
+html.embed .wrap{min-height:0;padding:0;display:block}
+html.embed .phone{position:fixed;inset:0;width:auto;height:auto;border-radius:0;box-shadow:none}
+html.embed .world{min-height:0}
+html.embed .top,html.embed .below,html.embed .nav,html.embed .sheet,html.embed .dim,html.embed .pills{display:none!important}
 .screen{position:absolute;inset:0;display:flex;flex-direction:column}
 </style>
 
@@ -39,8 +41,8 @@ html.embed .top,html.embed .below,html.embed .nav,html.embed .sheet,html.embed .
       </header>
 
 <style>
-.world{position:relative;flex:1 1 auto;min-height:280px;overflow:hidden;z-index:3;touch-action:none;cursor:grab;background:#8fc3e6}
-.world canvas{position:absolute;inset:0;width:100%;height:100%;display:block;filter:saturate(1.22) contrast(1.06) brightness(1.04)}
+.world{position:relative;flex:1 1 auto;min-height:280px;overflow:hidden;z-index:3;cursor:grab;background:#8fc3e6}
+.world canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;filter:saturate(1.22) contrast(1.06) brightness(1.04)}
 .scrim{position:absolute;left:0;right:0;bottom:0;height:42%;background:linear-gradient(rgba(12,8,26,0),rgba(12,8,26,.62));pointer-events:none;z-index:1}
 .hud{position:absolute;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none;z-index:2}
 .badge{display:flex;align-items:center;gap:8px;background:rgba(18,12,40,.72);backdrop-filter:blur(6px);border:1px solid rgba(196,181,253,.45);border-radius:12px;padding:5px 10px 5px 5px;color:#fff}
@@ -57,15 +59,15 @@ html.embed .top,html.embed .below,html.embed .nav,html.embed .sheet,html.embed .
 .actbtn{right:18px;letter-spacing:.04em;background:#7c3aed;color:#fff;border:0;padding:7px 14px;box-shadow:0 4px 14px rgba(124,58,237,.5)}
 .zoom{position:absolute;right:12px;top:46%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;z-index:2}
 .zoom button{width:34px;height:34px;border-radius:50%;border:0;background:rgba(18,12,40,.66);color:#fff;font:600 18px/1 var(--display);cursor:pointer;backdrop-filter:blur(6px)}
-.phone.ai .zoom{display:none}
+.phone.ai .zoom,.phone.ai .slot,.phone.ai .actbtn,.phone.ai .acts{display:none}
 .search{width:100%;display:flex;align-items:center;gap:10px;padding:13px 14px;margin:0 0 14px;border-radius:12px;background:#fff;border:1px solid #e2dcf3;box-shadow:0 2px 10px rgba(60,30,120,.06);color:#8a84a3;font:14px var(--body);cursor:pointer;text-align:left}
 .search:focus-visible,.slot:focus-visible,.actbtn:focus-visible{outline:2px solid #c4b5fd;outline-offset:2px}
-.acts{position:absolute;left:0;right:0;bottom:0;padding:12px 12px 54px;background:linear-gradient(rgba(10,6,22,0),rgba(10,6,22,.9) 26%);display:none;z-index:1}
-.acts.open{display:block}
+.acts{position:absolute;left:0;right:0;bottom:0;padding:12px 12px 54px;background:linear-gradient(rgba(10,6,22,0),rgba(10,6,22,.9) 26%);z-index:1}
 .acts h4{margin:0 0 6px;font:600 10px var(--display);letter-spacing:.12em;text-transform:uppercase;color:#d8d1f7}
-.acts .row{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+.acts .row{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none;touch-action:pan-x}
+#timerow{flex-wrap:wrap}
 .acts button{flex:0 0 auto;background:rgba(30,22,48,.95);color:#f1eefa;border:1px solid #4a3d6a;border-radius:999px;padding:7px 12px;font:500 12px var(--body);cursor:pointer}
-.acts button.on{background:#7c3aed;border-color:#a78bfa}
+.acts button[aria-pressed="true"]{background:#7c3aed;border-color:#a78bfa}
 .acts button small{color:#b9afd9;margin-left:4px;font-size:10px}
 .loading{position:absolute;inset:0;display:grid;place-items:center;color:#cfc7ea;font-size:13px;background:#120c20;z-index:4}
 .loading[hidden]{display:none}
@@ -77,9 +79,23 @@ html.embed .top,html.embed .below,html.embed .nav,html.embed .sheet,html.embed .
           <div class="pills"><span class="pill"><em>12</em> live projects</span><span class="pill"><em>4.9</em> rating</span></div>
         </div>
         <div class="bubble" id="bubble">Loading…</div>
-        <div class="acts" id="acts"><h4>Watch Apex do</h4><div class="row" id="actrow"></div></div>
-        <button class="slot" id="slotchip" type="button" title="Change time of day">…</button>
-        <button class="actbtn" id="actbtn" type="button" aria-expanded="false">Activities</button>
+        <div class="zoom" role="group" aria-label="Camera zoom">
+          <button id="zoom-in" type="button" aria-label="Zoom in">+</button>
+          <button id="zoom-out" type="button" aria-label="Zoom out">−</button>
+        </div>
+        <div class="acts" id="acts" hidden>
+          <h4 id="preview-title">Watch Apex do</h4>
+          <div class="row" id="actrow" role="group" aria-label="Activity previews"></div>
+          <div class="row" id="timerow" role="group" aria-label="Time previews" hidden>
+            <button type="button" aria-pressed="true">Live</button>
+            <button type="button" data-minute="420" aria-pressed="false">Morning</button>
+            <button type="button" data-minute="780" aria-pressed="false">Noon</button>
+            <button type="button" data-minute="1140" aria-pressed="false">Evening</button>
+            <button type="button" data-minute="1380" aria-pressed="false">Night</button>
+          </div>
+        </div>
+        <button class="slot" id="slotchip" type="button" title="Preview a time of day" aria-controls="acts" aria-expanded="false">Live</button>
+        <button class="actbtn" id="actbtn" type="button" aria-controls="acts" aria-expanded="false">Activities</button>
         <div class="loading" id="loading">Building Apex's base…</div>
       </div>
 
@@ -183,7 +199,14 @@ $('avatars').innerHTML = SPEC.map(([n,r,k,c]) => `<div class="av" style="--c:${c
 
 // ---------- renderer, camera ----------
 const canvas = $('cv'), worldEl = $('world');
-const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+} catch (error) {
+  $('loading').textContent = 'The base could not load in this browser.';
+  toApp({type: 'error'});
+  throw error;
+}
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -758,6 +781,9 @@ function renderRoute(){ if (!routine) return;
 function aiRun(step){ const seq = M.ai[aiMode][step]; aiQueue = seq.slice(1); if (seq.length) play(seq[0]); }
 function openAI(){
   if (aiState || !M) return;
+  showPreviewControls(null);
+  if (previewMin != null) selectPreview(null);
+  resumeAfter = null;
   const cur = current && current.name_;
   aiMode = slot === 'night' && station === 'home' ? (cur === 'sleep_loop' || cur === 'lie_down' ? 'night_asleep' : 'night_awake') : 'day';
   wasWalking = !!walking; if (walking){ walking = null; }
@@ -766,7 +792,8 @@ function openAI(){
   aiState = 'open'; $('phone').classList.add('ai'); aiRun('open');
   $('ctx').textContent = `Lead · ${slot} · was ${(M.labels[cur] || 'busy').toLowerCase()}`;
   $('answer').textContent = aiMode === 'night_asleep' ? 'Mm? I\'m up, I\'m up. What are we making?' : 'All yours. Tell me what you need and I\'ll match you with the right specialist.';
-  zoomWant = 2.6; setTimeout(() => $('q').focus({preventScroll:true}), 340);
+  zoomWant = 2.6;
+  if (!EMBED) setTimeout(() => { if (aiState) $('q').focus({preventScroll:true}); }, 340);
 }
 const MATCH = [[/logo|brand|identity/i,'Icon','Branding & Brand Identity'],[/app|ui|ux|screen/i,'Nexa','UI/UX Design'],[/insta|social|post|tiktok|reel/i,'Knox','Social Media Design'],
   [/web|site|landing/i,'Aksel','Website & Web Design'],[/motion|animat/i,'Ziva','Motion Graphics'],[/deck|present|slide|pitch/i,'Lyra','Presentation Design'],
@@ -783,7 +810,7 @@ function ask(text){
 }
 let leaderTarget = null, wasWalking = false;
 function closeAI(){
-  if (!aiState) return; $('phone').classList.remove('ai'); aiState = null; zoomWant = BASEZOOM;
+  if (!aiState) return; $('phone').classList.remove('ai'); aiState = null; aiQueue = []; zoomWant = BASEZOOM;
   if (aiMode === 'night_asleep'){ phase = 'loop'; idx = 0; rep = 0; aiQueue = []; play('lie_down'); resumeAfter = 'sleep_loop'; }
   else if (aiMode === 'day'){ play('return_to_task'); resumeAfter = '__routine'; }
   else goTo(wantClip());
@@ -805,30 +832,86 @@ window.Apex = {
   thinking: () => { if (aiState){ aiState = 'thinking'; aiRun('thinking'); } }, // app sent the question to your AI backend
   answer: () => { if (aiState){ aiState = 'answer'; aiRun('answer'); } },       // answer arrived: Apex presents it
   closeAI: () => closeAI(),                                                   // sheet closed: Apex goes back to his day
-  setSchedule: rows => { const s2 = toSched(rows); if (!s2.length) return false; SCH.length = 0; s2.forEach(x => SCH.push(x)); entryKey = null; if (M && !aiState) startSlot(); return true; },
-  preview: hhmm => { previewMin = hhmm == null ? null : (+hhmm.slice(0, 2))*60 + (+hhmm.slice(3, 5)); entryKey = null; if (M) startSlot(); },
-  status: () => ({activity: current && current.name_, station, time: fmt(nowMin())})
+  setSchedule: rows => { const s2 = toSched(rows); if (!s2.length) return false; SCH.length = 0; s2.forEach(x => SCH.push(x)); renderActivityChoices(); entryKey = null; if (M && !aiState) startSlot(); return true; },
+  preview: hhmm => selectPreview(hhmm == null ? null : (+hhmm.slice(0, 2))*60 + (+hhmm.slice(3, 5))),
+  status: () => ({activity: current && current.name_, station, time: fmt(nowMin()), live: previewMin == null, assistant: aiState})
 };
 [...document.querySelectorAll('#quick button')].forEach(b => b.onclick = () => ask(b.textContent));
 $('recenter').onclick = () => { orbitWant = 0; setZoom(0); };
-const SLOTS = ['morning','noon','evening','night'];
-const ACTS_OLD = [['Breakfast','morning','breakfast_loop'],['Hot coffee','morning','coffee_burn'],['Client call','morning','client_call_loop'],['Push-ups','morning','workout_pushups_loop'],['Jumping jacks','morning','workout_rope_loop'],
-  ['Reading','noon','read_loop'],['Sketching','noon','sketch_loop'],['Watering plants','noon','water_plants_loop'],['Fishing','noon','fish_loop'],['Caught a fish','noon','fish_catch'],
-  ['Washing bike','evening','wash_bike_loop'],['Fixing bike','evening','repair_bike_loop'],['Spinning wheel','evening','spin_wheel'],['Dancing','evening','dance_loop'],['Power check','evening','power_check'],
-  ['Nightcap on','night','cap_on'],['Reading in bed','night','bed_read_yawn_loop'],['Sleeping','night','sleep_loop']];
-const ACTS = SCH.filter(e => e.clip !== 'idle_stand').map(e => [e.label || M_LABEL(e.clip), e.t, e.m]);
-function M_LABEL(c){ return ({breakfast_loop:'Breakfast', coffee_burn:'Hot coffee', client_call_loop:'Client call', workout_pushups_loop:'Push-ups', workout_rope_loop:'Jumping jacks', read_loop:'Reading', sketch_loop:'Sketching',
-  water_plants_loop:'Watering plants', splash_react:'Got splashed', power_check:'Power check', fish_loop:'Fishing', fish_catch:'Caught a fish', wash_bike_loop:'Washing bike', repair_bike_loop:'Fixing bike',
-  spin_wheel:'Spinning wheel', dance_loop:'Dancing', cap_on:'Nightcap on', lie_down:'Lights out', sleep_loop:'Sleeping', wake_stretch:'Waking up'})[c] || c; }
-$('actrow').innerHTML = ACTS.map(([l, t], i) => `<button type="button" data-i="${i}">${l}<small>${t}</small></button>`).join('');
-$('actbtn').onclick = () => { const o = $('acts').classList.toggle('open'); $('actbtn').setAttribute('aria-expanded', o); $('actbtn').textContent = o ? 'Close' : 'Activities'; };
-function doAct(min){ if (!M) return; if (aiState) closeAI(); resumeAfter = null; aiQueue = []; walking = null; previewMin = min + 0.05; startSlot(); }
-[...document.querySelectorAll('#actrow button')].forEach(b => b.onclick = () => { const [, , m] = ACTS[+b.dataset.i]; document.querySelectorAll('#actrow button').forEach(x => x.classList.toggle('on', x === b)); doAct(m); });
-const PREVIEW = [null, 7*60 + 1, 12*60 + 1, 17*60 + 1, 22*60 + 31];
+$('zoom-in').onclick = () => setZoom(zLevel + 1);
+$('zoom-out').onclick = () => setZoom(zLevel - 1);
+
+const ACTIVITY_LABELS = {
+  breakfast_loop:'Breakfast', coffee_burn:'Hot coffee', client_call_loop:'Client call',
+  workout_pushups_loop:'Push-ups', workout_rope_loop:'Jumping jacks', read_loop:'Reading',
+  sketch_loop:'Sketching', water_plants_loop:'Watering plants', splash_react:'Got splashed',
+  power_check:'Power check', fish_loop:'Fishing', fish_catch:'Caught a fish',
+  wash_bike_loop:'Washing bike', repair_bike_loop:'Fixing bike', spin_wheel:'Spinning wheel',
+  dance_loop:'Dancing', cap_on:'Nightcap on', lie_down:'Lights out', sleep_loop:'Sleeping',
+  wake_stretch:'Waking up'
+};
+let previewPanel = null;
+
+function renderActivityChoices(){
+  const buttons = SCH.filter(entry => entry.clip !== 'idle_stand').map(entry => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('aria-pressed', 'false');
+    const time = document.createElement('small');
+    time.textContent = entry.t;
+    button.append(entry.label || ACTIVITY_LABELS[entry.clip] || M?.labels?.[entry.clip] || entry.clip, time);
+    button.onclick = () => selectPreview(entry.m + 0.05, button);
+    return button;
+  });
+  $('actrow').replaceChildren(...buttons);
+}
+
+function showPreviewControls(panel){
+  previewPanel = panel;
+  $('acts').hidden = panel == null;
+  $('preview-title').textContent = panel === 'time' ? 'Time of day' : 'Watch Apex do';
+  $('timerow').hidden = panel !== 'time';
+  $('actrow').hidden = panel !== 'activities';
+  $('slotchip').setAttribute('aria-expanded', panel === 'time');
+  $('actbtn').setAttribute('aria-expanded', panel != null);
+  $('actbtn').textContent = panel == null ? 'Activities' : 'Close';
+}
+
+function selectPreview(minute, choice = null){
+  if (!M) return;
+  if (aiState) closeAI();
+  resumeAfter = null;
+  aiQueue = [];
+  walking = null;
+  leaderTarget = null;
+  slotPref = 'auto';
+  previewMin = minute;
+  const liveChoice = $('timerow').querySelector('button:not([data-minute])');
+  document.querySelectorAll('#acts button').forEach(button => {
+    button.setAttribute('aria-pressed', button === (minute == null ? liveChoice : choice));
+  });
+  setSlotButtons();
+  startSlot();
+}
+
+function closePreview(){
+  showPreviewControls(null);
+  selectPreview(null);
+}
+
+renderActivityChoices();
+$('actbtn').onclick = () => previewPanel == null ? showPreviewControls('activities') : closePreview();
+$('slotchip').onclick = () => previewPanel === 'time' ? closePreview() : showPreviewControls('time');
+$('timerow').querySelectorAll('button').forEach(button => {
+  button.onclick = () => selectPreview(button.dataset.minute == null ? null : Number(button.dataset.minute), button);
+});
+
 function fmt(min){ const m = Math.floor(min) % 1440; return String(Math.floor(m/60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }
-function updateChip(){ const c = $('slotchip'); if (c) c.textContent = (previewMin == null ? 'LIVE ' : 'PREVIEW ') + fmt(nowMin()) + ' ↻'; }
-$('slotchip').onclick = () => { if (!M) return; const i = (PREVIEW.indexOf(previewMin == null ? null : PREVIEW.find(p => p != null && Math.abs(p - previewMin) < 1)) + 1) % PREVIEW.length;
-  previewMin = PREVIEW[i] == null ? null : PREVIEW[i]; if (aiState) closeAI(); resumeAfter = null; aiQueue = []; walking = null; startSlot(); };
+function updateChip(){
+  const button = $('slotchip');
+  const label = (previewMin == null ? 'LIVE ' : 'PREVIEW ') + fmt(nowMin()) + ' ↻';
+  if (button.textContent !== label) button.textContent = label;
+}
 
 // ---------- drag to orbit, wheel to zoom ----------
 let drag = null, wheelAt = 0; const touches = new Map(); let pinch0 = 0;
@@ -1254,8 +1337,8 @@ Promise.all([fetch('leader_manifest.json').then(r => r.json()), fetch('leader-gl
     if (!txt2.trim()) return finish();
     const bin2 = Uint8Array.from(atob(txt2.trim()), ch => ch.charCodeAt(0)).buffer;
     new THREE.GLTFLoader().parse(bin2, '', g2 => { try { setupApex(g2); } catch (e) { console.error('new Apex skipped', e); } finish(); }, e => { console.error('new Apex failed', e); finish(); });
-  }, err => { $('loading').textContent = 'The base could not load in this browser.'; console.error(err); });
-}).catch(e => { $('loading').textContent = 'Could not load. Reload to try again.'; console.error(e); });
+  }, err => { $('loading').textContent = 'The base could not load in this browser.'; toApp({type: 'error'}); console.error(err); });
+}).catch(e => { $('loading').textContent = 'Could not load. Reload to try again.'; toApp({type: 'error'}); console.error(e); });
 function setSlotButtons(){ [...document.querySelectorAll('#slots button')].forEach(b => b.setAttribute('aria-pressed', b.dataset.slot === slotPref ? 'true' : 'false')); }
 [...document.querySelectorAll('#slots button')].forEach(b => b.onclick = () => { if (!M) return; slotPref = b.dataset.slot; setSlotButtons(); if (aiState) closeAI(); resumeAfter = null; aiQueue = []; walking = null;
   startSlot(slotPref === 'auto' ? slotFor(new Date().getHours()) : slotPref); });

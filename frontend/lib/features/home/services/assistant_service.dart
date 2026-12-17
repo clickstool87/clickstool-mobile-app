@@ -119,6 +119,22 @@ const homeSpecialists = <HomeSpecialist>[
 class LocalAssistantService implements AssistantService {
   const LocalAssistantService();
 
+  static final _keywords = <String, RegExp>{
+    'Icon': RegExp(r'\b(?:logos?|brand|identity)\b'),
+    'Nexa': RegExp(r'\b(?:apps?|ux|ui|screens?)\b'),
+    'Aksel': RegExp(r'\b(?:websites?|landing pages?)\b'),
+    'Lyra': RegExp(r'\b(?:presentations?|slides?|pitches?)\b'),
+    'Victor': RegExp(r'\b(?:brochures?|editorial|magazines?)\b'),
+    'Ziva': RegExp(r'\banimat\w*\b'),
+    'Jinpark': RegExp(r'\b(?:films?|youtube)\b'),
+    'Blaze': RegExp(r'\b(?:illustrat\w*|drawings?)\b'),
+    'Knox': RegExp(r'\b(?:instagram|tiktok|posts?|reels?)\b'),
+    'Nova': RegExp(r'\b(?:ads?|campaigns?|marketing)\b'),
+    'Zora': RegExp(r'\b(?:shops?|stores?|e-commerce)\b'),
+    'Jacks': RegExp(r'\bnewsletters?\b'),
+    'Goldie': RegExp(r'\b(?:apparel|clothing)\b'),
+  };
+
   @override
   Future<AssistantReply> answer(String question) async {
     await Future<void>.delayed(const Duration(milliseconds: 1500));
@@ -127,7 +143,8 @@ class LocalAssistantService implements AssistantService {
         .where(
           (specialist) =>
               normalized.contains(specialist.name.toLowerCase()) ||
-              normalized.contains(specialist.skill.toLowerCase()),
+              normalized.contains(specialist.skill.toLowerCase()) ||
+              (_keywords[specialist.name]?.hasMatch(normalized) ?? false),
         )
         .toList();
     if (matches.isEmpty) {
