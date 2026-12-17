@@ -8,7 +8,7 @@ Firebase proves who a person is; FastAPI still decides what they may see. This m
 * checks whether an account still exists, so an email whose Firebase account was
   deleted can sign up again;
 * marks an account's email as verified in Firebase (accounts linked before this flow);
-* asks Firebase to send its password-reset email for Firebase-managed accounts.
+* makes password-reset links for Firebase-managed accounts (the API emails them).
 
 Production uses Google's public keys and a service account. With
 FIREBASE_AUTH_EMULATOR_HOST set (development only) it talks to the local
@@ -212,6 +212,20 @@ def create_verified_account(email: str, password: str, name: str) -> str:
     if not uid:
         raise FirebaseError("Firebase did not return the new account")
     return uid
+
+
+def password_reset_link(email: str) -> str:
+    """A Firebase password-reset link for this account, made with the service account.
+
+    Firebase sends no email for this: the API emails the link itself over SMTP,
+    because Firebase's own sender (noreply@<project>.firebaseapp.com) often
+    never reaches Yahoo or Outlook inboxes.
+    """
+    body = {"requestType": "PASSWORD_RESET", "email": email, "returnOobLink": True}
+    link = _admin_post("accounts:sendOobCode", body, "make a reset link for").get("oobLink")
+    if not link:
+        raise FirebaseError("Firebase did not return a reset link")
+    return link
 
 
 def delete_account(uid: str) -> None:

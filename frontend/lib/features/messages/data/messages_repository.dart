@@ -27,6 +27,13 @@ abstract interface class MessagesRepository {
   Future<ConversationDetail> detail(String id);
   Future<Message> send(String id, String body);
 
+  /// Fires when any of the user's chats changes (a new order chat, a new
+  /// last message), so the inbox can reload. Empty when not live.
+  Stream<void> get changes;
+
+  /// Fires when a message is added to chat [id], such as a team reply.
+  Stream<void> conversationChanges(String id);
+
   /// The signed-in user's id, so the chat can put your own messages on the
   /// right. Null if it is not known.
   String? get userId;
@@ -49,6 +56,12 @@ class ApiMessagesRepository implements MessagesRepository {
   @override
   Future<Message> send(String id, String body) =>
       api.sendMessage(token, int.parse(id), body);
+
+  @override
+  Stream<void> get changes => const Stream.empty();
+
+  @override
+  Stream<void> conversationChanges(String id) => const Stream.empty();
 
   @override
   String? get userId => userIdFromToken(token);

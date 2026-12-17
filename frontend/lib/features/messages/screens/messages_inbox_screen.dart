@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -39,8 +41,17 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.repository != null) _loadConversations();
+    if (widget.repository != null) {
+      _loadConversations();
+      // New order chats and team replies show up without reopening the app.
+      _changes = widget.repository!.changes.listen(
+        (_) => _loadConversations(),
+        onError: (Object _) {},
+      );
+    }
   }
+
+  StreamSubscription<void>? _changes;
 
   Future<void> _loadConversations() async {
     try {
@@ -71,6 +82,7 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
 
   @override
   void dispose() {
+    _changes?.cancel();
     _searchController.dispose();
     super.dispose();
   }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -137,4 +139,54 @@ void main() {
       DateTime.utc(2026, 12, 16, 11, 9, 32),
     );
   });
+
+  testWidgets('Inbox shows a new order chat without reopening the app', (
+    tester,
+  ) async {
+    final chats = _LiveChats();
+    await tester.pumpWidget(app(MessagesInboxScreen(repository: chats)));
+    await tester.pumpAndSettle();
+    expect(find.text('UI/UX Design: Standard'), findsNothing);
+
+    // Placing an order adds its chat in Firestore.
+    chats.items.add(
+      const Conversation(
+        id: 'order-chat',
+        name: 'UI/UX Design: Standard',
+        preview: 'New order: UI/UX Design',
+        timestamp: '10:57 AM',
+        unreadCount: 0,
+        avatarLabel: 'C',
+        isDemo: false,
+      ),
+    );
+    chats.changed.add(null);
+    await tester.pumpAndSettle();
+
+    expect(find.text('UI/UX Design: Standard'), findsOneWidget);
+    await chats.changed.close();
+  });
+}
+
+class _LiveChats implements MessagesRepository {
+  final items = <Conversation>[];
+  final changed = StreamController<void>.broadcast();
+
+  @override
+  String? get userId => 'u1';
+
+  @override
+  Future<List<Conversation>> list({String search = ''}) async => [...items];
+
+  @override
+  Future<ConversationDetail> detail(String id) => throw UnimplementedError();
+
+  @override
+  Future<Message> send(String id, String body) => throw UnimplementedError();
+
+  @override
+  Stream<void> get changes => changed.stream;
+
+  @override
+  Stream<void> conversationChanges(String id) => const Stream.empty();
 }

@@ -81,6 +81,14 @@ class FirestoreMessagesRepository implements MessagesRepository {
     );
   }
 
+  @override
+  Stream<void> get changes =>
+      _conversations.where('userId', isEqualTo: uid).snapshots().map((_) {});
+
+  @override
+  Stream<void> conversationChanges(String id) =>
+      _conversations.doc(id).collection('messages').snapshots().map((_) {});
+
   /// Starts the chat for a new order, with the customer's first message.
   /// Returns the conversation id.
   Future<String> startOrderChat({

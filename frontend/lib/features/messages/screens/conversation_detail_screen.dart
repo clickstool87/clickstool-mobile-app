@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -86,10 +88,17 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
     super.initState();
     if (_live) {
       _load();
+      // Team replies appear while the chat is open.
+      _changes = widget.repository!
+          .conversationChanges(widget.conversation.id!)
+          .skip(1)
+          .listen((_) => _load(), onError: (Object _) {});
     } else {
       _messages = [...demoChatMessages];
     }
   }
+
+  StreamSubscription<void>? _changes;
 
   Future<void> _load() async {
     try {
@@ -166,6 +175,7 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
 
   @override
   void dispose() {
+    _changes?.cancel();
     _controller.dispose();
     _scroll.dispose();
     super.dispose();

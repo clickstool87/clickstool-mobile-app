@@ -265,6 +265,12 @@ class _FakeChat implements MessagesRepository {
   Future<ConversationDetail> detail(String id) => throw UnimplementedError();
 
   @override
+  Stream<void> get changes => const Stream.empty();
+
+  @override
+  Stream<void> conversationChanges(String id) => const Stream.empty();
+
+  @override
   Future<Message> send(String id, String body) async {
     sent.add((id, body));
     return Message(

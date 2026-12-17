@@ -26,14 +26,6 @@ class FakeIdentity implements FirebaseIdentityClient {
   }
 
   @override
-  Future<void> sendPasswordReset(String email) async {
-    calls.add('reset');
-    if (resetError != null) throw resetError!;
-  }
-
-  FirebaseAuthException? resetError;
-
-  @override
   Future<void> signOut() async => calls.add('signOut');
 }
 
@@ -200,12 +192,10 @@ void main() {
     expect(t.sent, isEmpty);
   });
 
-  test('Reset asks FastAPI and Firebase; a Firebase miss reads the '
-      'same', () async {
+  test('Reset goes only to the API, which emails the link', () async {
     final t = build((_) => http.Response(jsonEncode({'message': 'ok'}), 200));
-    t.identity.resetError = FirebaseAuthException(code: 'user-not-found');
     await t.repo.requestPasswordReset('demo@clicksone.dev');
     expect(t.sent.single.url.path, '/api/v1/auth/password-reset/request');
-    expect(t.identity.calls, ['reset']);
+    expect(t.identity.calls, isEmpty);
   });
 }
