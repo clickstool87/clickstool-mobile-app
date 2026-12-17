@@ -147,7 +147,7 @@ class _ForgotForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(28, 28, 28, 30),
+    padding: const EdgeInsets.fromLTRB(24, 22, 24, 24),
     child: Form(
       key: formKey,
       child: Column(
@@ -155,8 +155,8 @@ class _ForgotForm extends StatelessWidget {
         children: [
           Center(
             child: Container(
-              width: 140,
-              height: 140,
+              width: 108,
+              height: 108,
               decoration: BoxDecoration(
                 color: context.colors.isDark
                     ? context.colors.primarySoft
@@ -166,29 +166,29 @@ class _ForgotForm extends StatelessWidget {
               child: const Icon(
                 AppIcons.key,
                 color: Color(0xFFFFC400),
-                size: 68,
+                size: 52,
               ),
             ),
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 20),
           Text(
             changePassword
                 ? 'Enter your account email'
                 : 'Enter your email address',
             style: TextStyle(
               color: context.colors.text,
-              fontSize: 19,
+              fontSize: 17,
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             changePassword
                 ? "We'll send a secure link to set a new password."
                 : "We'll send a secure link to reset your password.",
-            style: TextStyle(color: context.colors.mutedText, fontSize: 15),
+            style: TextStyle(color: context.colors.mutedText, fontSize: 14),
           ),
-          const SizedBox(height: 28),
+          const SizedBox(height: 20),
           AuthField(
             fillColor: context.colors.surface,
             controller: emailController,
@@ -205,18 +205,18 @@ class _ForgotForm extends StatelessWidget {
                 color: context.colors.isDark
                     ? context.colors.success
                     : const Color(0xFF247A58),
-                fontSize: 14,
+                fontSize: 13,
               ),
             ),
           ],
-          const SizedBox(height: 22),
+          const SizedBox(height: 16),
           GradientButton(
             label: isSubmitting ? 'Sending' : 'Send Reset Link',
             icon: AppIcons.forward,
             loading: isSubmitting,
             onPressed: isSubmitting ? null : onSubmit,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 8),
           Center(
             child: TextButton.icon(
               onPressed: onBack,
@@ -227,7 +227,7 @@ class _ForgotForm extends StatelessWidget {
               label: Text(
                 changePassword ? 'Back to Settings' : 'Back to Sign In',
                 style: const TextStyle(
-                  fontSize: 15,
+                  fontSize: 14,
                   fontWeight: FontWeight.w700,
                 ),
               ),

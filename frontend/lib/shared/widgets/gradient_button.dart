@@ -10,7 +10,7 @@ class GradientButton extends StatelessWidget {
     this.icon,
     this.expanded = true,
     this.loading = false,
-    this.radius = 16,
+    this.radius = 14,
     super.key,
   });
 
@@ -48,31 +48,39 @@ class GradientButton extends StatelessWidget {
           onTap: loading ? null : onPressed,
           borderRadius: BorderRadius.circular(radius),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 17, horizontal: 22),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
-              children: [
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
+            padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 22),
+            // On a very narrow phone the label shrinks a little instead of
+            // running past the button's edge.
+            child: Center(
+              widthFactor: expanded ? null : 1,
+              heightFactor: 1,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      label,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (loading) ...[
+                      const SizedBox(width: 8),
+                      LoadingDots(
+                        color: Colors.white,
+                        size: 6,
+                        semanticLabel: label,
+                      ),
+                    ] else if (icon != null) ...[
+                      const SizedBox(width: 6),
+                      Icon(icon, color: Colors.white, size: 18),
+                    ],
+                  ],
                 ),
-                if (loading) ...[
-                  const SizedBox(width: 8),
-                  LoadingDots(
-                    color: Colors.white,
-                    size: 6,
-                    semanticLabel: label,
-                  ),
-                ] else if (icon != null) ...[
-                  const SizedBox(width: 6),
-                  Icon(icon, color: Colors.white, size: 20),
-                ],
-              ],
+              ),
             ),
           ),
         ),

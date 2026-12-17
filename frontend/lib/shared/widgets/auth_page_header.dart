@@ -25,25 +25,25 @@ class AuthPageHeader extends StatelessWidget {
     final top = MediaQuery.paddingOf(context).top;
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(24, top + 10, 24, 24),
+      padding: EdgeInsets.fromLTRB(24, top + 8, 24, 22),
       decoration: ClicksoneColors.headerDecoration,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           AppBackButton(onPressed: onBack, tooltip: backTooltip),
-          const SizedBox(height: 26),
+          const SizedBox(height: 20),
           Text(
             title,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 28,
+              fontSize: 24,
               fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           Text(
             subtitle,
-            style: const TextStyle(color: Color(0xFFD9D3E6), fontSize: 16),
+            style: const TextStyle(color: Color(0xFFD9D3E6), fontSize: 14),
           ),
         ],
       ),

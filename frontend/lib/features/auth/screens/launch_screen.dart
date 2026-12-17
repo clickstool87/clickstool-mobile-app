@@ -75,12 +75,12 @@ class LaunchScreen extends StatelessWidget {
               ),
               SafeArea(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(44, 36, 44, 24),
+                  padding: const EdgeInsets.fromLTRB(36, 24, 36, 20),
                   child: Column(
                     children: [
                       const Spacer(flex: 4),
                       const BrandMark(),
-                      const SizedBox(height: 30),
+                      const SizedBox(height: 24),
                       const ClicksoneWordmark(),
                       const Spacer(flex: 5),
                       GradientButton(
@@ -89,14 +89,14 @@ class LaunchScreen extends StatelessWidget {
                         radius: 30,
                         onPressed: () => _openSignIn(context),
                       ),
-                      const SizedBox(height: 18),
+                      const SizedBox(height: 12),
                       TextButton(
                         onPressed: () => _openSignIn(context),
                         child: const Text(
                           'Already have an account? Sign in',
                           style: TextStyle(
                             color: Color(0xFFB3ADC4),
-                            fontSize: 15,
+                            fontSize: 14,
                           ),
                         ),
                       ),

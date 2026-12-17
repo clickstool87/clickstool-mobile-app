@@ -33,7 +33,7 @@ class AuthField extends StatelessWidget {
     final c = context.colors;
     OutlineInputBorder border(Color color, [double width = 1.2]) =>
         OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: color, width: width),
         );
     return TextFormField(
@@ -44,16 +44,16 @@ class AuthField extends StatelessWidget {
       textInputAction: obscureText
           ? TextInputAction.done
           : TextInputAction.next,
-      style: TextStyle(fontSize: 15, color: c.text),
+      style: TextStyle(fontSize: 14, color: c.text),
       decoration: InputDecoration(
         hintText: hintText,
-        hintStyle: TextStyle(color: c.mutedText, fontSize: 15),
+        hintStyle: TextStyle(color: c.mutedText, fontSize: 14),
         errorStyle: TextStyle(color: c.danger, fontSize: 12),
         filled: true,
         fillColor: fillColor ?? c.field,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 18,
+          horizontal: 14,
+          vertical: 15,
         ),
         border: border(c.border),
         enabledBorder: border(c.border),
@@ -62,7 +62,7 @@ class AuthField extends StatelessWidget {
         focusedErrorBorder: border(c.danger, 1.5),
         prefixIcon: prefixIcon == null
             ? null
-            : Icon(prefixIcon, size: 20, color: c.mutedText),
+            : Icon(prefixIcon, size: 19, color: c.mutedText),
         suffixIcon: onToggleVisibility == null
             ? null
             : IconButton(
@@ -70,7 +70,7 @@ class AuthField extends StatelessWidget {
                 onPressed: onToggleVisibility,
                 icon: Icon(
                   obscureText ? AppIcons.hide : AppIcons.show,
-                  size: 20,
+                  size: 19,
                   color: c.mutedText,
                 ),
               ),

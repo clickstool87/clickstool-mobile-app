@@ -92,9 +92,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             ),
             Padding(
               padding: EdgeInsets.fromLTRB(
-                28,
-                28,
-                28,
+                24,
+                22,
+                24,
                 30 + MediaQuery.paddingOf(context).bottom,
               ),
               child: Form(
@@ -106,19 +106,19 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       'Set a new password',
                       style: TextStyle(
                         color: context.colors.text,
-                        fontSize: 19,
+                        fontSize: 17,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     Text(
                       'For ${widget.email}',
                       style: TextStyle(
                         color: context.colors.mutedText,
-                        fontSize: 15,
+                        fontSize: 14,
                       ),
                     ),
-                    const SizedBox(height: 28),
+                    const SizedBox(height: 20),
                     AuthField(
                       fillColor: context.colors.surface,
                       controller: _token,
@@ -129,7 +129,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                           ? 'Reset token is required'
                           : null,
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                     AuthField(
                       fillColor: context.colors.surface,
                       controller: _password,
@@ -142,7 +142,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                           ? 'Password is required'
                           : validatePasswordPolicy(value),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
                     AuthField(
                       fillColor: context.colors.surface,
                       controller: _confirm,
@@ -155,7 +155,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                           ? 'Passwords do not match'
                           : null,
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 18),
                     GradientButton(
                       label: _busy ? 'Updating' : 'Update Password',
                       loading: _busy,

@@ -280,12 +280,13 @@ class _Header extends StatelessWidget {
       decoration: ClicksoneColors.headerDecoration,
       padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
       child: SizedBox(
-        height: 250,
+        // Shorter on small phones.
+        height: (MediaQuery.sizeOf(context).height * 0.26).clamp(180.0, 225.0),
         child: Stack(
           children: [
             Positioned(
               top: 8,
-              left: 20,
+              left: 16,
               child: AppBackButton(
                 onPressed: onBack,
                 tooltip: 'Back to Launch',
@@ -297,23 +298,23 @@ class _Header extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const BrandMark(compact: true),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 14),
                   Text(
                     signUp ? 'Create your account' : 'Welcome back',
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 28,
+                      fontSize: 24,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 5),
                   Text(
                     signUp
                         ? 'Join your creative universe'
                         : 'Sign in to your creative universe',
                     style: const TextStyle(
                       color: Color(0xFFD9D3E6),
-                      fontSize: 16,
+                      fontSize: 14,
                     ),
                   ),
                 ],
@@ -362,14 +363,14 @@ class _FormCard extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
-        28,
-        32,
-        28,
-        30 + MediaQuery.paddingOf(context).bottom,
+        24,
+        24,
+        24,
+        24 + MediaQuery.paddingOf(context).bottom,
       ),
       decoration: BoxDecoration(
         color: context.colors.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Form(
         key: formKey,
@@ -377,7 +378,7 @@ class _FormCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _AuthTabs(signUp: false, onChanged: onTabChanged),
-            const SizedBox(height: 28),
+            const SizedBox(height: 20),
             AuthField(
               controller: emailController,
               hintText: 'Email address',
@@ -385,7 +386,7 @@ class _FormCard extends StatelessWidget {
               keyboardType: TextInputType.emailAddress,
               validator: emailValidator,
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             AuthField(
               controller: passwordController,
               hintText: 'Password',
@@ -399,7 +400,7 @@ class _FormCard extends StatelessWidget {
               child: TextButton(
                 onPressed: onForgotPassword,
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.only(top: 14, bottom: 4),
+                  padding: const EdgeInsets.only(top: 10, bottom: 4),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
@@ -407,19 +408,19 @@ class _FormCard extends StatelessWidget {
                   'Forgot Password?',
                   style: TextStyle(
                     color: context.colors.accentText,
-                    fontSize: 14,
+                    fontSize: 13,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
             GradientButton(
               label: isSubmitting ? 'Signing in' : 'Sign In',
               loading: isSubmitting,
               onPressed: isSubmitting ? null : onSubmit,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 18),
             Row(
               children: [
                 Expanded(
@@ -435,7 +436,7 @@ class _FormCard extends StatelessWidget {
                     'or continue with',
                     style: TextStyle(
                       color: context.colors.mutedText.withValues(alpha: 0.8),
-                      fontSize: 14,
+                      fontSize: 13,
                     ),
                   ),
                 ),
@@ -448,7 +449,7 @@ class _FormCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(
@@ -485,12 +486,12 @@ class _AuthTabs extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(4),
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: context.colors.isDark
             ? context.colors.surfaceMuted
             : const Color(0xFFF4F1FA),
-        borderRadius: BorderRadius.circular(26),
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Row(
         children: [
@@ -532,15 +533,15 @@ class _TabButton extends StatelessWidget {
       style: TextButton.styleFrom(
         backgroundColor: active ? ClicksoneColors.purple : Colors.transparent,
         foregroundColor: active ? Colors.white : context.colors.mutedText,
-        minimumSize: const Size(0, 46),
+        minimumSize: const Size(0, 40),
         padding: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         elevation: active ? 2 : 0,
         shadowColor: ClicksoneColors.purple.withValues(alpha: 0.4),
       ),
       child: Text(
         label,
-        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -583,10 +584,10 @@ class _ProviderButton extends StatelessWidget {
                     ? context.colors.border
                     : const Color(0xFFE0DCE8)),
         ),
-        minimumSize: const Size(0, 54),
+        minimumSize: const Size(0, 46),
         padding: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
       ),
       child: Text(label),
     );

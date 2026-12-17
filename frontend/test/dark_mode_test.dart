@@ -175,7 +175,7 @@ void main() {
                     w is Container &&
                     w.decoration is BoxDecoration &&
                     (w.decoration! as BoxDecoration).borderRadius ==
-                        const BorderRadius.vertical(top: Radius.circular(32)),
+                        const BorderRadius.vertical(top: Radius.circular(28)),
               ),
             )
             .first,

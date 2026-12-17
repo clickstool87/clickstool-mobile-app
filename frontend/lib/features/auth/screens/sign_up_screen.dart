@@ -246,12 +246,13 @@ class _SignUpHeader extends StatelessWidget {
     decoration: ClicksoneColors.headerDecoration,
     padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
     child: SizedBox(
-      height: 250,
+      // Shorter on small phones.
+      height: (MediaQuery.sizeOf(context).height * 0.26).clamp(180.0, 225.0),
       child: Stack(
         children: [
           Positioned(
             top: 8,
-            left: 20,
+            left: 16,
             child: AppBackButton(onPressed: onBack, tooltip: 'Back to Sign In'),
           ),
           const Align(
@@ -260,19 +261,19 @@ class _SignUpHeader extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 BrandMark(compact: true),
-                SizedBox(height: 22),
+                SizedBox(height: 14),
                 Text(
                   'Create your account',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 28,
+                    fontSize: 24,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                SizedBox(height: 8),
+                SizedBox(height: 5),
                 Text(
                   'Join your creative universe',
-                  style: TextStyle(color: Color(0xFFD9D3E6), fontSize: 16),
+                  style: TextStyle(color: Color(0xFFD9D3E6), fontSize: 14),
                 ),
               ],
             ),
@@ -329,14 +330,14 @@ class _SignUpCard extends StatelessWidget {
     width: double.infinity,
     // Runs to the bottom of the screen, under the home bar.
     padding: EdgeInsets.fromLTRB(
-      28,
-      32,
-      28,
-      28 + MediaQuery.paddingOf(context).bottom,
+      24,
+      24,
+      24,
+      24 + MediaQuery.paddingOf(context).bottom,
     ),
     decoration: BoxDecoration(
       color: context.colors.surface,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
     ),
     child: Form(
       key: formKey,
@@ -348,18 +349,18 @@ class _SignUpCard extends StatelessWidget {
                 'Sign up',
                 style: TextStyle(
                   color: context.colors.text,
-                  fontSize: 22,
+                  fontSize: 20,
                   fontWeight: FontWeight.w800,
                 ),
               ),
-          SizedBox(height: top == null ? 20 : 28),
+          SizedBox(height: top == null ? 16 : 20),
           AuthField(
             controller: nameController,
             hintText: 'Full name',
             prefixIcon: AppIcons.profileOutline,
             validator: nameValidator,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           AuthField(
             controller: emailController,
             hintText: 'Email address',
@@ -367,7 +368,7 @@ class _SignUpCard extends StatelessWidget {
             keyboardType: TextInputType.emailAddress,
             validator: emailValidator,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           AuthField(
             controller: passwordController,
             hintText: 'Password',
@@ -376,7 +377,7 @@ class _SignUpCard extends StatelessWidget {
             onToggleVisibility: onTogglePassword,
             validator: passwordValidator,
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           AuthField(
             controller: confirmController,
             hintText: 'Confirm password',
@@ -389,7 +390,7 @@ class _SignUpCard extends StatelessWidget {
             const SizedBox(height: 12),
             AppAlertBanner(message: feedback!),
           ],
-          const SizedBox(height: 24),
+          const SizedBox(height: 18),
           GradientButton(
             label: isSubmitting ? 'Creating account' : 'Create Account',
             loading: isSubmitting,
@@ -403,7 +404,7 @@ class _SignUpCard extends StatelessWidget {
                 'Already have an account? Sign In',
                 style: TextStyle(
                   color: context.colors.accentText,
-                  fontSize: 14,
+                  fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
               ),

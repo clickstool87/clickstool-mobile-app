@@ -10,11 +10,11 @@ class BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = compact ? 58.0 : 112.0;
+    final size = compact ? 50.0 : 92.0;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: ClicksoneColors.purple,
-        borderRadius: BorderRadius.circular(compact ? 16 : 30),
+        borderRadius: BorderRadius.circular(compact ? 14 : 26),
         boxShadow: [
           BoxShadow(
             color: ClicksoneColors.purple.withValues(alpha: 0.4),
@@ -31,7 +31,7 @@ class BrandMark extends StatelessWidget {
             'C',
             style: TextStyle(
               color: Colors.white,
-              fontSize: compact ? 30 : 60,
+              fontSize: compact ? 26 : 48,
               fontWeight: FontWeight.w700,
               height: 1,
             ),
@@ -53,18 +53,18 @@ class ClicksoneWordmark extends StatelessWidget {
           'Clicksone',
           style: TextStyle(
             color: Colors.white,
-            fontSize: 38,
+            fontSize: 32,
             fontWeight: FontWeight.w800,
             letterSpacing: -0.5,
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Text(
           'Design. Create. Inspire.',
           style: TextStyle(
             color: Colors.white.withValues(alpha: 0.85),
-            fontSize: 16,
-            letterSpacing: 1.8,
+            fontSize: 14,
+            letterSpacing: 1.6,
           ),
         ),
       ],

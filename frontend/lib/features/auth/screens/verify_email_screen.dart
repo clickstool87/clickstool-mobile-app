@@ -188,15 +188,15 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                     child: Container(
                       width: double.infinity,
                       padding: EdgeInsets.fromLTRB(
-                        28,
-                        32,
-                        28,
+                        24,
+                        24,
+                        24,
                         28 + MediaQuery.paddingOf(context).bottom,
                       ),
                       decoration: BoxDecoration(
                         color: context.colors.surface,
                         borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(32),
+                          top: Radius.circular(28),
                         ),
                       ),
                       child: Form(
@@ -208,16 +208,16 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                               'Verify your email',
                               style: TextStyle(
                                 color: context.colors.text,
-                                fontSize: 22,
+                                fontSize: 20,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 6),
                             Text(
                               'Enter the 6-digit code we sent to',
                               style: TextStyle(
                                 color: context.colors.mutedText,
-                                fontSize: 15,
+                                fontSize: 14,
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -226,11 +226,11 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                               key: const ValueKey('verify-email-address'),
                               style: TextStyle(
                                 color: context.colors.accentText,
-                                fontSize: 16,
+                                fontSize: 15,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 18),
                             AuthField(
                               controller: _codeController,
                               hintText: '6-digit code',
@@ -247,13 +247,13 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                                     : AlertTone.success,
                               ),
                             ],
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 18),
                             GradientButton(
                               label: _verifying ? 'Verifying' : 'Verify',
                               loading: _verifying,
                               onPressed: _verifying ? null : _verify,
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 6),
                             Center(
                               child: TextButton(
                                 onPressed: _resending || _resendIn > 0
@@ -268,7 +268,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                                         color: _resending || _resendIn > 0
                                             ? context.colors.mutedText
                                             : context.colors.accentText,
-                                        fontSize: 14,
+                                        fontSize: 13,
                                         fontWeight: FontWeight.w600,
                                       ),
                                     ),
@@ -293,7 +293,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                                 label: const Text(
                                   'Back to Sign In',
                                   style: TextStyle(
-                                    fontSize: 15,
+                                    fontSize: 14,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
@@ -324,12 +324,13 @@ class _VerifyHeader extends StatelessWidget {
     decoration: ClicksoneColors.headerDecoration,
     padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
     child: SizedBox(
-      height: 250,
+      // Shorter on small phones.
+      height: (MediaQuery.sizeOf(context).height * 0.26).clamp(180.0, 225.0),
       child: Stack(
         children: [
           Positioned(
             top: 8,
-            left: 20,
+            left: 16,
             child: AppBackButton(onPressed: onBack, tooltip: 'Back to Sign In'),
           ),
           const Align(
@@ -338,19 +339,19 @@ class _VerifyHeader extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 BrandMark(compact: true),
-                SizedBox(height: 22),
+                SizedBox(height: 14),
                 Text(
                   'Check your email',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 28,
+                    fontSize: 24,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
-                SizedBox(height: 8),
+                SizedBox(height: 5),
                 Text(
                   'One quick step to secure your account',
-                  style: TextStyle(color: Color(0xFFD9D3E6), fontSize: 16),
+                  style: TextStyle(color: Color(0xFFD9D3E6), fontSize: 14),
                 ),
               ],
             ),
