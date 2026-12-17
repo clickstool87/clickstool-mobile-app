@@ -13,8 +13,8 @@ Push-Location frontend
 flutter pub get
 flutter build apk --debug --dart-define=CLICKSONE_OFFLINE=true
 adb install -r build\app\outputs\flutter-apk\app-debug.apk
-adb shell am force-stop com.clicksone.app
-adb shell monkey -p com.clicksone.app 1
+adb shell am force-stop clicksone.app
+adb shell monkey -p clicksone.app 1
 Pop-Location
 ```
 
@@ -36,9 +36,14 @@ matching, or four-tab navigation.
 
 ## Release signing
 
-Do not commit a keystore, passwords, or `key.properties`. Place the company
-upload keystore outside the repository and configure the Android release
-signing values through a local `key.properties` or CI secret store. Then run:
+Keep the company upload keystore outside the repository. For local builds,
+set `storeFile`, `storePassword`, `keyAlias`, and `keyPassword` in the ignored
+`frontend/android/key.properties`. An interactive build or CI job can pass
+the same values through `CLICKSONE_UPLOAD_STORE_FILE`,
+`CLICKSONE_UPLOAD_STORE_PASSWORD`, `CLICKSONE_UPLOAD_KEY_ALIAS`, and
+`CLICKSONE_UPLOAD_KEY_PASSWORD` in the build process environment.
+
+From a shell with the signing credentials configured, run:
 
 ```powershell
 Push-Location frontend
