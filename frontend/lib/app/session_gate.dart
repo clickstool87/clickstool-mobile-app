@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 
 import '../core/api/api_client.dart';
@@ -30,7 +32,14 @@ class _SessionGateState extends State<SessionGate> {
   }
 
   Future<void> _restore() async {
-    final token = await widget.sessionStore.readToken();
+    var token = await widget.sessionStore.readToken();
+    if (token != null && tokenExpired(token)) {
+      // An old sign-in: go back to Sign In instead of showing errors.
+      await widget.sessionStore.clear();
+      token = null;
+    }
+    // Signed out of the app: don't keep a Firebase sign-in either.
+    if (token == null) await FirebaseSetup.signOut();
     if (mounted) {
       setState(() {
         _token = token;
@@ -77,5 +86,23 @@ class _SessionGateState extends State<SessionGate> {
       sessionStore: widget.sessionStore,
       onAuthenticated: _authenticated,
     );
+  }
+}
+
+/// True when a Clicksone access token (a JWT) has passed its expiry time,
+/// Only the expiry is read here; a token that can't be read is left for the
+/// API to judge.
+bool tokenExpired(String token, {DateTime? now}) {
+  try {
+    final payload = token.split('.')[1];
+    final claims =
+        jsonDecode(utf8.decode(base64Url.decode(base64Url.normalize(payload))))
+            as Map<String, dynamic>;
+    final exp = claims['exp'];
+    if (exp is! num) return false;
+    final expiry = DateTime.fromMillisecondsSinceEpoch(exp.toInt() * 1000);
+    return !(now ?? DateTime.now()).isBefore(expiry);
+  } on Object {
+    return false;
   }
 }

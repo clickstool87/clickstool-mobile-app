@@ -89,35 +89,48 @@ def _issue_verification_code(db: Session, user: User) -> None:
     )
 
 
+def _retire(user: User) -> None:
+    """Free an email for a new signup. The old row is kept (with a placeholder email and no
+    password) instead of deleted, so its id is never reused and its chats stay with it."""
+    user.email = f"deleted-{user.id}@accounts.clicksone.invalid"
+    user.firebase_uid = None
+    user.password_hash = hash_password(secrets.token_urlsafe(32))
+    user.email_verification_pending = False
+
+
+def _is_stale(user: User) -> bool:
+    """True when an email can be taken by a new signup: it was never verified, or its
+    Firebase account was deleted (e.g. from the Firebase console)."""
+    if user.email_verification_pending:
+        return True
+    if not user.firebase_uid or not get_settings().firebase_enabled:
+        return False
+    try:
+        return not firebase.account_exists(user.firebase_uid)
+    except firebase.FirebaseError:
+        return False  # Can't tell: keep the account.
+
+
 @router.post('/signup', response_model=SignupResponse, status_code=status.HTTP_201_CREATED)
 def signup(payload: SignupRequest, db: Session = Depends(get_db)) -> SignupResponse:
+    """Save the signup and email a code. Nothing goes to Firebase until the code is checked
+    and the person signs in, so an unverified email is never saved in Firebase."""
     email = payload.email.lower()
-    if db.scalar(select(User).where(User.email == email)) is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail='An account with this email already exists.',
-        )
-    firebase_uid = None
-    password_hash = hash_password(payload.password)
-    if payload.firebase_id_token:
-        try:
-            identity = firebase.verify_id_token(payload.firebase_id_token)
-        except firebase.FirebaseError:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Firebase sign-up could not be verified.')
-        if identity.email != email:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Firebase account email does not match.')
-        if db.scalar(select(User).where(User.firebase_uid == identity.uid)) is not None:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='An account with this email already exists.')
-        firebase_uid = identity.uid
-        # The password lives in Firebase; keep an unusable local hash so FastAPI login can't bypass it.
-        password_hash = hash_password(secrets.token_urlsafe(32))
+    existing = db.scalar(select(User).where(User.email == email))
+    if existing is not None:
+        if not _is_stale(existing):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail='An account with this email already exists.',
+            )
+        _retire(existing)
+        db.flush()
     user = User(
         email=email,
-        password_hash=password_hash,
+        password_hash=hash_password(payload.password),
         name=payload.name.strip(),
         location='',
         email_verification_pending=True,
-        firebase_uid=firebase_uid,
     )
     db.add(user)
     try:
@@ -142,6 +155,29 @@ def signup(payload: SignupRequest, db: Session = Depends(get_db)) -> SignupRespo
         verification_required=True,
         code_sent=code_sent,
     )
+
+
+def _move_to_firebase(db: Session, user: User, password: str) -> None:
+    """First sign-in of a verified account: create its Firebase account with the password just
+    checked, so the app can use Firebase (and Firestore) from now on. A Firebase account with
+    this email that no Clicksone account uses (left over from an older signup) is replaced.
+    If Firebase can't be reached the sign-in still works and this runs again next time."""
+    settings = get_settings()
+    has_admin = bool(settings.firebase_credentials_file or settings.firebase_auth_emulator_host)
+    if not settings.firebase_enabled or not has_admin:
+        return
+    try:
+        leftover = firebase.uid_for_email(user.email)
+        if leftover:
+            if db.scalar(select(User).where(User.firebase_uid == leftover)) is not None:
+                return
+            firebase.delete_account(leftover)
+        user.firebase_uid = firebase.create_verified_account(user.email, password, user.name)
+    except firebase.FirebaseError:
+        return
+    # The password lives in Firebase now; FastAPI login can't bypass it.
+    user.password_hash = hash_password(secrets.token_urlsafe(32))
+    db.commit()
 
 
 @router.post('/verify-email', response_model=PasswordResetResponse)
@@ -198,12 +234,17 @@ def firebase_session(payload: FirebaseSessionRequest, db: Session = Depends(get_
     if user is None and identity.sign_in_provider == "google.com" and identity.email_verified:
         # First Google sign-in: Google has verified the email, so create the
         # Clicksone account. An existing account with this email is not taken
-        # over; that person signs in with their password instead.
-        if db.scalar(select(User).where(User.email == identity.email)) is not None:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="An account with this email already exists. Sign in with your email and password.",
-            )
+        # over (that person signs in with their password instead), unless it
+        # was never verified or its Firebase account was deleted.
+        existing = db.scalar(select(User).where(User.email == identity.email))
+        if existing is not None:
+            if not _is_stale(existing):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="An account with this email already exists. Sign in with your email and password.",
+                )
+            _retire(existing)
+            db.flush()
         user = User(
             email=identity.email,
             # The password lives with Google; keep an unusable local hash.
@@ -229,6 +270,7 @@ def firebase_session(payload: FirebaseSessionRequest, db: Session = Depends(get_
         access_token=token,
         expires_in=expires_in,
         user={"id": user.id, "email": user.email, "name": user.name},
+        firebase=True,
     )
 
 
@@ -269,11 +311,16 @@ def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
     if user.email_verification_pending:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=NOT_VERIFIED)
+    signed_up = db.scalar(select(EmailVerificationCode.id).where(EmailVerificationCode.user_id == user.id))
+    if user.firebase_uid is None and signed_up is not None:
+        # Accounts made through Sign Up (not seeded demo or team accounts) move to Firebase.
+        _move_to_firebase(db, user, payload.password)
     token, expires_in = create_access_token(str(user.id))
     return TokenResponse(
         access_token=token,
         expires_in=expires_in,
         user={"id": user.id, "email": user.email, "name": user.name},
+        firebase=user.firebase_uid is not None,
     )
 
 

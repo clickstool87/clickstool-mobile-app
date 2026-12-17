@@ -362,8 +362,10 @@ class _ConversationRow extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        _UnreadCount(count: conversation.unreadCount),
+                        if (conversation.unreadCount > 0) ...[
+                          const SizedBox(width: 8),
+                          _UnreadCount(count: conversation.unreadCount),
+                        ],
                       ],
                     ),
                   ],

@@ -38,18 +38,12 @@ class ApiClient {
   Future<SignUpResult> signUp(
     String name,
     String email,
-    String password, {
-    String? firebaseIdToken,
-  }) async {
+    String password,
+  ) async {
     final data = await _send(
       'POST',
       '/api/v1/auth/signup',
-      body: {
-        'name': name,
-        'email': email,
-        'password': password,
-        'firebase_id_token': ?firebaseIdToken,
-      },
+      body: {'name': name, 'email': email, 'password': password},
     );
     return SignUpResult.fromJson(data as Map<String, dynamic>);
   }

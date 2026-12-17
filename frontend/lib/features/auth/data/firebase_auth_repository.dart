@@ -11,9 +11,6 @@ import 'auth_repository.dart';
 /// The few Firebase Authentication calls the app needs. Behind an interface
 /// so tests can run without the Firebase plugins.
 abstract interface class FirebaseIdentityClient {
-  /// Creates the account and returns its ID token.
-  Future<String> createAccount(String email, String password);
-
   /// Signs in and returns a fresh ID token.
   Future<String> signIn(String email, String password);
 
@@ -22,8 +19,8 @@ abstract interface class FirebaseIdentityClient {
   /// the person closes Google's sheet.
   Future<String> signInWithGoogle();
 
-  /// Removes the account that was just created (when the backend refused it).
-  Future<void> deleteCurrentAccount();
+  /// Asks Firebase to email its password-reset link.
+  Future<void> sendPasswordReset(String email);
 
   Future<void> signOut();
 }
@@ -33,15 +30,6 @@ class FirebaseAuthIdentityClient implements FirebaseIdentityClient {
     : _auth = auth ?? FirebaseAuth.instance;
 
   final FirebaseAuth _auth;
-
-  @override
-  Future<String> createAccount(String email, String password) async {
-    final result = await _auth.createUserWithEmailAndPassword(
-      email: email,
-      password: password,
-    );
-    return (await result.user!.getIdToken())!;
-  }
 
   @override
   Future<String> signIn(String email, String password) async {
@@ -88,7 +76,8 @@ class FirebaseAuthIdentityClient implements FirebaseIdentityClient {
   }
 
   @override
-  Future<void> deleteCurrentAccount() async => _auth.currentUser?.delete();
+  Future<void> sendPasswordReset(String email) =>
+      _auth.sendPasswordResetEmail(email: email);
 
   @override
   Future<void> signOut() async {
@@ -111,11 +100,15 @@ class GoogleSignInCanceled implements Exception {
 /// Firebase proves the person's identity; FastAPI still owns the account,
 /// the OTP check, Profile and Messages.
 ///
-/// * Sign Up creates the Firebase account, then the Clicksone account with
-///   its ID token. FastAPI emails the six-digit code as before.
-/// * Sign In uses Firebase, then swaps the ID token for a Clicksone session.
-///   Accounts that only exist in FastAPI (existing and demo users) still
-///   sign in with the FastAPI password.
+/// * Sign Up only goes to FastAPI, which emails the six-digit code. Nothing
+///   is saved in Firebase until the email is verified.
+/// * The first Sign In after verifying goes to FastAPI with the password;
+///   FastAPI then creates the Firebase account (email already verified) and
+///   the app signs in to Firebase with the same password.
+/// * After that, Sign In uses Firebase and swaps the ID token for a Clicksone
+///   session. The Firebase sign-in stays on, so chats, orders and
+///   notifications use Firestore. Logout ends it.
+/// * Seeded accounts (demo, team) stay FastAPI-only.
 class FirebaseAuthRepository implements AuthRepository {
   FirebaseAuthRepository({required this.api, required this.identity})
     : _api = ApiAuthRepository(api);
@@ -133,27 +126,8 @@ class FirebaseAuthRepository implements AuthRepository {
   };
 
   @override
-  Future<SignUpResult> signUp(
-    String name,
-    String email,
-    String password,
-  ) async {
-    final String idToken;
-    try {
-      idToken = await identity.createAccount(email, password);
-    } on FirebaseAuthException catch (error) {
-      throw ApiException(_signUpMessage(error));
-    }
-    try {
-      return await api.signUp(name, email, password, firebaseIdToken: idToken);
-    } on Exception {
-      // The Clicksone account wasn't created: don't leave a Firebase orphan.
-      await identity.deleteCurrentAccount();
-      rethrow;
-    } finally {
-      await identity.signOut();
-    }
-  }
+  Future<SignUpResult> signUp(String name, String email, String password) =>
+      _api.signUp(name, email, password);
 
   @override
   Future<AuthSession> signIn(String email, String password) async {
@@ -162,33 +136,56 @@ class FirebaseAuthRepository implements AuthRepository {
       idToken = await identity.signIn(email, password);
     } on FirebaseAuthException catch (error) {
       if (_notInFirebase.contains(error.code)) {
-        // Not a Firebase account (or a wrong password): FastAPI decides.
-        return _api.signIn(email, password);
+        // Not in Firebase yet (or a wrong password): FastAPI decides.
+        return _signInWithFastApi(email, password);
       }
       throw ApiException(_signInMessage(error));
     }
-    try {
-      return await api.firebaseSession(idToken);
-    } finally {
-      // The app uses the Clicksone session from here on.
-      await identity.signOut();
+    return _session(idToken);
+  }
+
+  Future<AuthSession> _signInWithFastApi(String email, String password) async {
+    final session = await _api.signIn(email, password);
+    if (session.firebase) {
+      // FastAPI just moved the account to Firebase: sign in there too. If
+      // that fails the app still works, on the FastAPI chat.
+      try {
+        await identity.signIn(email, password);
+      } on Exception catch (error) {
+        debugPrint('Firebase sign-in after move failed: ${error.runtimeType}');
+        await identity.signOut();
+      }
     }
+    return session;
   }
 
   @override
-  Future<AuthSession> signInWithGoogle() async {
-    final idToken = await identity.signInWithGoogle();
+  Future<AuthSession> signInWithGoogle() async =>
+      _session(await identity.signInWithGoogle());
+
+  /// Swaps the Firebase ID token for a Clicksone session. Firebase stays
+  /// signed in only when the session was given.
+  Future<AuthSession> _session(String idToken) async {
     try {
       return await api.firebaseSession(idToken);
-    } finally {
-      // The app uses the Clicksone session from here on.
+    } on Exception {
       await identity.signOut();
+      rethrow;
     }
   }
 
+  /// FastAPI emails its own reset link to accounts it manages; Firebase
+  /// emails its link to accounts whose password is in Firebase. The answer is
+  /// the same either way, so it never shows whether an account exists.
   @override
-  Future<void> requestPasswordReset(String email) =>
-      _api.requestPasswordReset(email);
+  Future<void> requestPasswordReset(String email) async {
+    await _api.requestPasswordReset(email);
+    try {
+      await identity.sendPasswordReset(email);
+    } on FirebaseAuthException catch (error) {
+      debugPrint('Firebase reset email not sent: ${error.code}');
+    }
+  }
 
   @override
   Future<void> confirmPasswordReset(String token, String password) =>
@@ -201,15 +198,6 @@ class FirebaseAuthRepository implements AuthRepository {
   @override
   Future<String> resendVerificationCode(String email) =>
       _api.resendVerificationCode(email);
-
-  static String _signUpMessage(FirebaseAuthException error) =>
-      switch (error.code) {
-        'email-already-in-use' => 'An account with this email already exists.',
-        'invalid-email' => 'Enter a valid email address',
-        'weak-password' => 'Choose a stronger password.',
-        'network-request-failed' => 'Unable to reach the sign-in service.',
-        _ => 'Sign up failed. Please try again.',
-      };
 
   static String _signInMessage(FirebaseAuthException error) =>
       switch (error.code) {

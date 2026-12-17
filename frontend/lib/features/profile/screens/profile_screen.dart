@@ -235,9 +235,9 @@ class _ProfileHeader extends StatelessWidget {
                   color: Colors.white.withValues(alpha: 0.25),
                   border: Border.all(color: Colors.white, width: 3),
                 ),
-                child: const Center(
+                child: Center(
                   child: Text(
-                    'AK',
+                    profileInitials(profile?.name ?? 'Ayesha Khan'),
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 24,
@@ -406,4 +406,11 @@ IconData profileServiceIcon(String name) {
   }
   if (n.contains('fashion')) return AppIcons.fashion;
   return AppIcons.graphic;
+}
+
+/// Up to two capital letters from a name, e.g. "Zainab Test" -> "ZT".
+String profileInitials(String name) {
+  final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+  final letters = words.take(2).map((w) => w[0].toUpperCase()).join();
+  return letters.isEmpty ? '?' : letters;
 }
