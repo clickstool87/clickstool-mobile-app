@@ -162,7 +162,7 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
                         // A thin line under the text, as in Figma.
                         separatorBuilder: (_, index) => Divider(
                           height: 1,
-                          indent: 88,
+                          indent: 80,
                           endIndent: 20,
                           color: context.colors.border,
                         ),
@@ -198,7 +198,7 @@ class _MessagesHeader extends StatelessWidget {
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
         24,
-        MediaQuery.paddingOf(context).top + 22,
+        MediaQuery.paddingOf(context).top + 16,
         16,
         20,
       ),
@@ -215,7 +215,7 @@ class _MessagesHeader extends StatelessWidget {
                   'Messages',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 24,
+                    fontSize: 22,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -340,16 +340,16 @@ class _ConversationRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
           child: Row(
             children: [
               LetterAvatar(
                 label: conversation.avatarLabel,
-                size: 54,
+                size: 48,
                 online: true,
                 color: conversation.isTeam ? clicksTeamAvatarColor : null,
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -363,7 +363,7 @@ class _ConversationRow extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: context.colors.text,
-                              fontSize: 16,
+                              fontSize: 15,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -372,12 +372,12 @@ class _ConversationRow extends StatelessWidget {
                           conversation.timestamp,
                           style: TextStyle(
                             color: context.colors.mutedText,
-                            fontSize: 12,
+                            fontSize: 11,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 4),
                     Row(
                       children: [
                         Expanded(
@@ -389,7 +389,7 @@ class _ConversationRow extends StatelessWidget {
                               color: context.colors.text.withValues(
                                 alpha: 0.75,
                               ),
-                              fontSize: 14,
+                              fontSize: 13,
                             ),
                           ),
                         ),

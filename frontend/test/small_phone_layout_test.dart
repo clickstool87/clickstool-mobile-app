@@ -2,6 +2,10 @@ import 'package:clicksone_app/core/theme/app_themes.dart';
 import 'package:clicksone_app/features/auth/screens/forgot_password_screen.dart';
 import 'package:clicksone_app/features/auth/screens/launch_screen.dart';
 import 'package:clicksone_app/features/auth/screens/sign_in_screen.dart';
+import 'package:clicksone_app/features/messages/models/conversation.dart';
+import 'package:clicksone_app/features/messages/screens/conversation_detail_screen.dart';
+import 'package:clicksone_app/features/messages/screens/messages_inbox_screen.dart';
+import 'package:clicksone_app/features/profile/screens/profile_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -43,6 +47,30 @@ void main() {
 
       await show(const ForgotPasswordScreen(changePassword: true));
       expect(find.text('Change Password'), findsOneWidget);
+    });
+
+    testWidgets('Messages, chat and Profile fit on $name', (tester) async {
+      tester.view.physicalSize = size * 3;
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+
+      Future<void> show(Widget screen) async {
+        await tester.pumpWidget(
+          MaterialApp(theme: AppThemes.light, home: screen),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      await show(const MessagesInboxScreen());
+      expect(find.text('Clicks Team'), findsOneWidget);
+
+      await show(
+        ConversationDetailScreen(conversation: demoConversations.first),
+      );
+      expect(find.text('Type a message...'), findsOneWidget);
+
+      await show(const ProfileScreen());
+      expect(find.text('Active Services'), findsOneWidget);
     });
   }
 }
