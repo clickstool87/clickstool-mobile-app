@@ -14,6 +14,7 @@ import '../features/messages/data/messages_repository.dart';
 import '../features/messages/models/app_notification.dart';
 import '../features/orders/data/orders_repository.dart';
 import 'app_shell.dart';
+import '../shared/widgets/loading_dots.dart';
 
 class SessionGate extends StatefulWidget {
   const SessionGate({required this.api, required this.sessionStore, super.key});
@@ -75,7 +76,7 @@ class _SessionGateState extends State<SessionGate> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: LoadingView());
     }
     final auth = _authRepository;
     if (_token != null) {

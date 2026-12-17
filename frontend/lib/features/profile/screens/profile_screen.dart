@@ -12,6 +12,8 @@ import '../models/profile.dart';
 import '../models/profile_service.dart';
 import 'settings_screen.dart';
 import 'about_credits_screen.dart';
+import '../../../shared/widgets/app_alert.dart';
+import '../../../shared/widgets/loading_dots.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
@@ -50,7 +52,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final profile = await widget.repository!.fetch();
       if (mounted) setState(() => _profile = profile);
     } on Exception catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = friendlyError(error));
     }
   }
 
@@ -69,8 +71,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  bool get _loading =>
+      widget.repository != null && _profile == null && _error == null;
+
   @override
   Widget build(BuildContext context) {
+    if (_loading) {
+      return Scaffold(
+        backgroundColor: context.colors.background,
+        body: const LoadingView(label: 'Loading your profile'),
+      );
+    }
     final profile = _profile;
     final services = profile?.services ?? demoProfileServices;
     return Scaffold(
@@ -126,10 +137,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   if (_error != null)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
-                      child: Text(
-                        _error!,
-                        style: const TextStyle(color: Colors.red, fontSize: 11),
-                      ),
+                      child: AppAlertBanner(message: _error!),
                     ),
                   for (final service in services) ...[
                     ProfileServiceRow(service: service),

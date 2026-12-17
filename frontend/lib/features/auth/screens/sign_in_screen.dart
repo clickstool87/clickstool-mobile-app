@@ -5,6 +5,7 @@ import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/session/session_store.dart';
+import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/auth_field.dart';
 import '../../../shared/widgets/brand_mark.dart';
 import '../../../shared/widgets/gradient_button.dart';
@@ -50,7 +51,12 @@ class _SignInScreenState extends State<SignInScreen> {
     }
     if (widget.confirmationMessage != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _showPendingMessage(widget.confirmationMessage!);
+        if (mounted) {
+          _showPendingMessage(
+            widget.confirmationMessage!,
+            tone: AlertTone.success,
+          );
+        }
       });
     }
   }
@@ -79,7 +85,10 @@ class _SignInScreenState extends State<SignInScreen> {
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (widget.authRepository == null) {
-      _showPendingMessage('Sign in is ready for backend integration.');
+      _showPendingMessage(
+        'Sign in is ready for backend integration.',
+        tone: AlertTone.info,
+      );
       return;
     }
     setState(() => _isSubmitting = true);
@@ -99,10 +108,10 @@ class _SignInScreenState extends State<SignInScreen> {
         // A new account that has not entered its email code yet.
         _openVerifyEmail(_emailController.text.trim().toLowerCase());
       } else {
-        _showPendingMessage(error.toString());
+        _showPendingMessage(friendlyError(error));
       }
     } on Exception catch (error) {
-      if (mounted) _showPendingMessage(error.toString());
+      if (mounted) _showPendingMessage(friendlyError(error));
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -124,7 +133,7 @@ class _SignInScreenState extends State<SignInScreen> {
     } on GoogleSignInCanceled {
       // The person closed Google's sheet: stay here, say nothing.
     } on ApiException catch (error) {
-      if (mounted) _showPendingMessage(error.toString());
+      if (mounted) _showPendingMessage(friendlyError(error));
     } on Exception {
       if (mounted) {
         _showPendingMessage('Google sign-in did not work. Please try again.');
@@ -172,11 +181,10 @@ class _SignInScreenState extends State<SignInScreen> {
     );
   }
 
-  void _showPendingMessage(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
+  void _showPendingMessage(
+    String message, {
+    AlertTone tone = AlertTone.error,
+  }) => showAppAlert(context, message, tone: tone);
 
   @override
   Widget build(BuildContext context) {
@@ -358,7 +366,8 @@ class _FormCard extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             GradientButton(
-              label: isSubmitting ? 'Signing in...' : 'Sign In',
+              label: isSubmitting ? 'Signing in' : 'Sign In',
+              loading: isSubmitting,
               onPressed: isSubmitting ? null : onSubmit,
             ),
             const SizedBox(height: 14),

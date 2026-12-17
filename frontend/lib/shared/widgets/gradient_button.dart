@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
+import 'loading_dots.dart';
 
 class GradientButton extends StatelessWidget {
   const GradientButton({
@@ -8,6 +9,7 @@ class GradientButton extends StatelessWidget {
     required this.onPressed,
     this.icon,
     this.expanded = true,
+    this.loading = false,
     super.key,
   });
 
@@ -15,6 +17,10 @@ class GradientButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool expanded;
+
+  /// Shows bouncing dots after [label] and ignores taps, e.g.
+  /// label 'Signing in' with loading: true.
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -35,7 +41,7 @@ class GradientButton extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: onPressed,
+          onTap: loading ? null : onPressed,
           borderRadius: BorderRadius.circular(25),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 22),
@@ -51,7 +57,14 @@ class GradientButton extends StatelessWidget {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                if (icon != null) ...[
+                if (loading) ...[
+                  const SizedBox(width: 8),
+                  LoadingDots(
+                    color: Colors.white,
+                    size: 5,
+                    semanticLabel: label,
+                  ),
+                ] else if (icon != null) ...[
                   const SizedBox(width: 5),
                   Icon(icon, color: Colors.white, size: 15),
                 ],

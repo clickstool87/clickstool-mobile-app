@@ -8,6 +8,8 @@ import '../../../core/theme/app_colors.dart';
 import '../data/messages_repository.dart';
 import '../models/conversation.dart';
 import '../widgets/messages_header.dart';
+import '../../../shared/widgets/app_alert.dart';
+import '../../../shared/widgets/loading_dots.dart';
 
 /// One message as the chat shows it.
 class ChatMessage {
@@ -123,7 +125,7 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
       });
       _scrollToEnd();
     } on Exception catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = friendlyError(error));
     }
   }
 
@@ -150,16 +152,10 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
       await widget.repository!.send(widget.conversation.id!, body);
       await _load();
     } on Exception catch (error) {
-      if (mounted) _snack(error.toString());
+      if (mounted) showAppAlert(context, friendlyError(error));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
-  }
-
-  void _snack(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
   }
 
   void _scrollToEnd() {
@@ -244,7 +240,11 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
               controller: _controller,
               sending: _sending,
               onSend: _send,
-              onAttach: () => _snack('Attachments are coming soon.'),
+              onAttach: () => showAppAlert(
+                context,
+                'Attachments are coming soon.',
+                tone: AlertTone.info,
+              ),
             ),
           ],
         ),
@@ -257,17 +257,13 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(
-            _error!,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: colors.mutedText),
-          ),
+          child: AppAlertBanner(message: _error!),
         ),
       );
     }
     final messages = _messages;
     if (messages == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const LoadingView(label: 'Loading messages');
     }
     return ListView.builder(
       key: const ValueKey('chat-messages'),
@@ -496,11 +492,11 @@ class _Composer extends StatelessWidget {
                       width: 44,
                       height: 44,
                       child: sending
-                          ? const Padding(
-                              padding: EdgeInsets.all(13),
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
+                          ? const Center(
+                              child: LoadingDots(
                                 color: Colors.white,
+                                size: 5,
+                                semanticLabel: 'Sending',
                               ),
                             )
                           : const Icon(

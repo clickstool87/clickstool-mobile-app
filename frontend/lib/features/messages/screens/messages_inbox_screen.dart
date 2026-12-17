@@ -13,6 +13,8 @@ import '../models/conversation.dart';
 import '../widgets/messages_header.dart';
 import 'conversation_detail_screen.dart';
 import 'notifications_screen.dart';
+import '../../../shared/widgets/app_alert.dart';
+import '../../../shared/widgets/loading_dots.dart';
 
 class MessagesInboxScreen extends StatefulWidget {
   const MessagesInboxScreen({
@@ -63,7 +65,7 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
         });
       }
     } on Exception catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = friendlyError(error));
     }
   }
 
@@ -138,11 +140,16 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
                 onNotifications: _openNotifications,
               ),
               Expanded(
-                child: _error != null
+                child:
+                    widget.repository != null &&
+                        _remoteConversations == null &&
+                        _error == null
+                    ? const LoadingView(label: 'Loading your chats')
+                    : _error != null
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(24),
-                          child: Text(_error!, textAlign: TextAlign.center),
+                          child: AppAlertBanner(message: _error!),
                         ),
                       )
                     : conversations.isEmpty

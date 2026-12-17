@@ -9,6 +9,7 @@ import '../../services/data/services_data.dart';
 import '../data/orders_repository.dart';
 import '../models/service_order.dart';
 import 'order_detail_screen.dart';
+import '../../../shared/widgets/loading_dots.dart';
 
 /// The customer's orders, newest first, with their status.
 class MyOrdersScreen extends StatelessWidget {
@@ -78,17 +79,21 @@ class MyOrdersScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 3),
-                            Text(
-                              active == null
-                                  ? 'Loading...'
-                                  : active == 0
-                                  ? 'No active orders'
-                                  : '$active active',
-                              style: const TextStyle(
+                            if (active == null)
+                              const LoadingDots(
                                 color: Color(0xFFE2DAFF),
-                                fontSize: 11,
+                                size: 5,
+                              )
+                            else
+                              Text(
+                                active == 0
+                                    ? 'No active orders'
+                                    : '$active active',
+                                style: const TextStyle(
+                                  color: Color(0xFFE2DAFF),
+                                  fontSize: 11,
+                                ),
                               ),
-                            ),
                           ],
                         ),
                       ),
@@ -103,7 +108,7 @@ class MyOrdersScreen extends StatelessWidget {
                           body: 'Check your connection and try again.',
                         )
                       : orders == null
-                      ? const Center(child: CircularProgressIndicator())
+                      ? const LoadingView(label: 'Loading your orders')
                       : orders.isEmpty
                       ? _Message(
                           icon: AppIcons.orders,

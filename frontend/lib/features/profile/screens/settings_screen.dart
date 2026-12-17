@@ -13,6 +13,8 @@ import '../../messages/models/conversation.dart';
 import '../../messages/screens/conversation_detail_screen.dart';
 import '../../messages/screens/notifications_screen.dart';
 import '../../messages/widgets/messages_header.dart';
+import '../../../shared/widgets/app_alert.dart';
+import '../../../shared/widgets/loading_dots.dart';
 
 /// Full Settings page, opened from the gear on Profile.
 ///
@@ -68,15 +70,25 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _openHelp(BuildContext context) async {
     final repository = messagesRepository!;
     final Conversation conversation;
+    // Show bouncing dots while the team chat is found.
+    final navigator = Navigator.of(context);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: LoadingView(label: 'Opening your team chat'),
+      ),
+    );
     try {
       final live = await repository.list();
+      navigator.pop();
       if (live.isEmpty) return;
       conversation = live.first;
     } on Exception catch (error) {
+      navigator.pop();
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(error.toString())));
+      showAppAlert(context, friendlyError(error));
       return;
     }
     if (!context.mounted) return;

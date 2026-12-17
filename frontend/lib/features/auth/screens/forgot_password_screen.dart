@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../app/theme.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/icons/app_icons.dart';
+import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/auth_field.dart';
 import '../../../shared/widgets/gradient_button.dart';
 import '../data/auth_repository.dart';
@@ -40,7 +41,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (widget.authRepository == null) {
-      _showMessage('Reset email delivery is pending backend integration.');
+      _showMessage(
+        'Reset email delivery is pending backend integration.',
+        tone: AlertTone.info,
+      );
       return;
     }
     setState(() => _isSubmitting = true);
@@ -50,17 +54,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       );
       if (mounted) setState(() => _requestSent = true);
     } on Exception catch (error) {
-      if (mounted) _showMessage(error.toString());
+      if (mounted) _showMessage(friendlyError(error));
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
+  void _showMessage(String message, {AlertTone tone = AlertTone.error}) =>
+      showAppAlert(context, message, tone: tone);
 
   void _backToSignIn() => Navigator.of(context).maybePop();
 
@@ -220,8 +221,9 @@ class _ForgotForm extends StatelessWidget {
           ],
           const SizedBox(height: 14),
           GradientButton(
-            label: isSubmitting ? 'Sending...' : 'Send Reset Link',
+            label: isSubmitting ? 'Sending' : 'Send Reset Link',
             icon: AppIcons.forward,
+            loading: isSubmitting,
             onPressed: isSubmitting ? null : onSubmit,
           ),
           const SizedBox(height: 8),

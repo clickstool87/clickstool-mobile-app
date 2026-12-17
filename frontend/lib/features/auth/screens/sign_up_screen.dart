@@ -4,6 +4,7 @@ import '../../../app/theme.dart';
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/session/session_store.dart';
+import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/auth_field.dart';
 import '../../../shared/widgets/brand_mark.dart';
 import '../../../shared/widgets/gradient_button.dart';
@@ -108,7 +109,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
         ),
       );
     } on Exception catch (error) {
-      if (mounted) _showFeedback(error.toString());
+      if (mounted) _showFeedback(friendlyError(error));
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -116,9 +117,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   void _showFeedback(String message) {
     setState(() => _feedback = message);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _returnToSignIn() {
@@ -324,20 +322,13 @@ class _SignUpCard extends StatelessWidget {
             validator: confirmationValidator,
           ),
           if (feedback != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              feedback!,
-              style: TextStyle(
-                color: (context.colors.isDark
-                    ? context.colors.danger
-                    : const Color(0xFFB42318)),
-                fontSize: 10,
-              ),
-            ),
+            const SizedBox(height: 12),
+            AppAlertBanner(message: feedback!),
           ],
           const SizedBox(height: 16),
           GradientButton(
-            label: isSubmitting ? 'Creating account...' : 'Create Account',
+            label: isSubmitting ? 'Creating account' : 'Create Account',
+            loading: isSubmitting,
             onPressed: isSubmitting ? null : onSubmit,
           ),
           const SizedBox(height: 8),

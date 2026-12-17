@@ -12,6 +12,8 @@ import '../../messages/screens/conversation_detail_screen.dart';
 import '../../messages/widgets/messages_header.dart';
 import '../data/orders_repository.dart';
 import '../models/service_order.dart';
+import '../../../shared/widgets/app_alert.dart';
+import '../../../shared/widgets/loading_dots.dart';
 
 /// One order: package, price, brief, status timeline and its chat.
 class OrderDetailScreen extends StatelessWidget {
@@ -86,7 +88,7 @@ class OrderDetailScreen extends StatelessWidget {
                 Expanded(
                   child: order == null
                       ? snapshot.connectionState == ConnectionState.waiting
-                            ? const Center(child: CircularProgressIndicator())
+                            ? const LoadingView(label: 'Loading order')
                             : Center(
                                 child: Text(
                                   'This order could not be found.',
@@ -144,11 +146,10 @@ class _OrderBody extends StatelessWidget {
       await repository.cancel(order.id);
     } on Exception {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('The order could not be cancelled.')),
-        );
+      showAppAlert(
+        context,
+        'The order could not be cancelled. Please try again.',
+      );
     }
   }
 

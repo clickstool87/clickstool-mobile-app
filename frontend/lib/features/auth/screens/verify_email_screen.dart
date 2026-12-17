@@ -6,12 +6,14 @@ import '../../../app/theme.dart';
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/session/session_store.dart';
+import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/auth_field.dart';
 import '../../../shared/widgets/brand_mark.dart';
 import '../../../shared/widgets/gradient_button.dart';
 import '../data/auth_repository.dart';
 import '../models/auth_session.dart';
 import 'sign_in_screen.dart';
+import '../../../shared/widgets/loading_dots.dart';
 
 /// Asks for the 6-digit code emailed after Sign Up, then returns to Sign In
 /// with the email filled in.
@@ -94,9 +96,6 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       _feedback = message;
       _feedbackIsError = error;
     });
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _verify() async {
@@ -114,7 +113,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       if (!mounted) return;
       _returnToSignIn(message);
     } on Exception catch (error) {
-      if (mounted) _show(error.toString(), error: true);
+      if (mounted) _show(friendlyError(error), error: true);
     } finally {
       if (mounted) setState(() => _verifying = false);
     }
@@ -129,7 +128,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       _startCooldown();
       _show('A new code has been sent to ${widget.email}.', error: false);
     } on Exception catch (error) {
-      if (mounted) _show(error.toString(), error: true);
+      if (mounted) _show(friendlyError(error), error: true);
     } finally {
       if (mounted) setState(() => _resending = false);
     }
@@ -152,7 +151,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   @override
   Widget build(BuildContext context) {
     final resendLabel = _resending
-        ? 'Sending...'
+        ? 'Sending code'
         : _resendIn > 0
         ? 'Resend code in ${_resendIn}s'
         : 'Resend code';
@@ -219,24 +218,18 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                             validator: _validateCode,
                           ),
                           if (_feedback != null) ...[
-                            const SizedBox(height: 10),
-                            Text(
-                              _feedback!,
-                              style: TextStyle(
-                                color: _feedbackIsError
-                                    ? (context.colors.isDark
-                                          ? context.colors.danger
-                                          : const Color(0xFFB42318))
-                                    : (context.colors.isDark
-                                          ? context.colors.success
-                                          : const Color(0xFF247A58)),
-                                fontSize: 10,
-                              ),
+                            const SizedBox(height: 12),
+                            AppAlertBanner(
+                              message: _feedback!,
+                              tone: _feedbackIsError
+                                  ? AlertTone.error
+                                  : AlertTone.success,
                             ),
                           ],
                           const SizedBox(height: 16),
                           GradientButton(
-                            label: _verifying ? 'Verifying...' : 'Verify',
+                            label: _verifying ? 'Verifying' : 'Verify',
+                            loading: _verifying,
                             onPressed: _verifying ? null : _verify,
                           ),
                           const SizedBox(height: 8),
@@ -245,14 +238,26 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                               onPressed: _resending || _resendIn > 0
                                   ? null
                                   : _resend,
-                              child: Text(
-                                resendLabel,
-                                style: TextStyle(
-                                  color: _resending || _resendIn > 0
-                                      ? context.colors.mutedText
-                                      : context.colors.accentText,
-                                  fontSize: 10,
-                                ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    resendLabel,
+                                    style: TextStyle(
+                                      color: _resending || _resendIn > 0
+                                          ? context.colors.mutedText
+                                          : context.colors.accentText,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                  if (_resending) ...[
+                                    const SizedBox(width: 6),
+                                    LoadingDots(
+                                      size: 4,
+                                      color: context.colors.mutedText,
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                           ),

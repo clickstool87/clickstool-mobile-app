@@ -6,6 +6,8 @@ import '../../services/models/service_model.dart';
 import '../../services/theme/service_colors.dart';
 import '../data/orders_repository.dart';
 import '../models/service_order.dart';
+import '../../../shared/widgets/app_alert.dart';
+import '../../../shared/widgets/loading_dots.dart';
 
 /// Order Now: shows the chosen package and asks for the brief, then places
 /// the order. Pops with the new [ServiceOrder], or null if closed.
@@ -184,7 +186,7 @@ class _OrderConfirmSheetState extends State<OrderConfirmSheet> {
                 ],
                 if (_error != null) ...[
                   const SizedBox(height: 8),
-                  _Note(text: _error!, color: colors.danger),
+                  AppAlertBanner(message: _error!),
                 ],
                 const SizedBox(height: 16),
                 SizedBox(
@@ -202,14 +204,23 @@ class _OrderConfirmSheetState extends State<OrderConfirmSheet> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    child: Text(
-                      _placing
-                          ? 'Placing order...'
-                          : 'Place order · ${package.formattedPrice}',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          _placing
+                              ? 'Placing order'
+                              : 'Place order · ${package.formattedPrice}',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (_placing) ...[
+                          const SizedBox(width: 8),
+                          const LoadingDots(color: Colors.white, size: 6),
+                        ],
+                      ],
                     ),
                   ),
                 ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/icons/app_icons.dart';
+import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/auth_field.dart';
 import '../../../shared/widgets/gradient_button.dart';
 import '../data/auth_repository.dart';
@@ -55,15 +56,15 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         _password.text,
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password updated successfully.')),
+      showAppAlert(
+        context,
+        'Password updated. You can now sign in.',
+        tone: AlertTone.success,
       );
       Navigator.of(context).popUntil((route) => route.isFirst);
     } on Exception catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.toString())));
+        showAppAlert(context, friendlyError(error));
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -119,7 +120,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             ),
             const SizedBox(height: 20),
             GradientButton(
-              label: _busy ? 'Updating...' : 'Update Password',
+              label: _busy ? 'Updating' : 'Update Password',
+              loading: _busy,
               onPressed: _busy ? null : _submit,
             ),
           ],
