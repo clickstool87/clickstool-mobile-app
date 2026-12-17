@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/icons/app_icons.dart';
 import '../../core/theme/app_colors.dart';
 
+/// Text field for the sign-in, sign-up and password screens (Figma sizes).
 class AuthField extends StatelessWidget {
   const AuthField({
     required this.controller,
@@ -12,6 +13,7 @@ class AuthField extends StatelessWidget {
     this.obscureText = false,
     this.onToggleVisibility,
     this.prefixIcon,
+    this.fillColor,
     super.key,
   });
 
@@ -23,8 +25,17 @@ class AuthField extends StatelessWidget {
   final VoidCallback? onToggleVisibility;
   final IconData? prefixIcon;
 
+  /// Defaults to the soft lavender field colour; Forgot Password uses white.
+  final Color? fillColor;
+
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    OutlineInputBorder border(Color color, [double width = 1.2]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: color, width: width),
+        );
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
@@ -33,13 +44,25 @@ class AuthField extends StatelessWidget {
       textInputAction: obscureText
           ? TextInputAction.done
           : TextInputAction.next,
-      style: TextStyle(fontSize: 12, color: context.colors.text),
+      style: TextStyle(fontSize: 15, color: c.text),
       decoration: InputDecoration(
         hintText: hintText,
-        hintStyle: TextStyle(color: context.colors.mutedText, fontSize: 11),
+        hintStyle: TextStyle(color: c.mutedText, fontSize: 15),
+        errorStyle: TextStyle(color: c.danger, fontSize: 12),
+        filled: true,
+        fillColor: fillColor ?? c.field,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: 18,
+        ),
+        border: border(c.border),
+        enabledBorder: border(c.border),
+        focusedBorder: border(c.primary, 1.5),
+        errorBorder: border(c.danger),
+        focusedErrorBorder: border(c.danger, 1.5),
         prefixIcon: prefixIcon == null
             ? null
-            : Icon(prefixIcon, size: 14, color: context.colors.mutedText),
+            : Icon(prefixIcon, size: 20, color: c.mutedText),
         suffixIcon: onToggleVisibility == null
             ? null
             : IconButton(
@@ -47,8 +70,8 @@ class AuthField extends StatelessWidget {
                 onPressed: onToggleVisibility,
                 icon: Icon(
                   obscureText ? AppIcons.hide : AppIcons.show,
-                  size: 17,
-                  color: context.colors.mutedText,
+                  size: 20,
+                  color: c.mutedText,
                 ),
               ),
       ),

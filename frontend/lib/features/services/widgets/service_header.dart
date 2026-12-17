@@ -5,6 +5,7 @@ import '../../../core/icons/app_icons.dart';
 import '../../../app/theme.dart';
 import '../theme/service_colors.dart';
 import '../models/service_model.dart';
+import '../../../shared/widgets/app_back_button.dart';
 
 /// Dark header with the service's colour glow, back button, icon tile,
 /// title and rating.
@@ -120,19 +121,5 @@ class _BackButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white.withValues(alpha: 0.12),
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: const SizedBox(
-          width: 36,
-          height: 36,
-          child: Icon(AppIcons.back, color: Colors.white, size: 20),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => AppBackButton(onPressed: onTap);
 }

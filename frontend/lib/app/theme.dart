@@ -20,10 +20,18 @@ abstract final class ClicksoneColors {
     stops: [0, 0.38, 0.7, 1],
   );
 
-  static const headerDecoration = BoxDecoration(
-    gradient: headerGradient,
-    borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+  /// Dark header of the app pages (Messages, Profile, chat, Settings):
+  /// a purple glow in the middle fading to near black, as in Figma.
+  static const pageHeaderGradient = RadialGradient(
+    center: Alignment(0, -0.4),
+    radius: 1.15,
+    colors: [Color(0xFF2E1A78), Color(0xFF1B1245), Color(0xFF100D20)],
+    stops: [0, 0.6, 1],
   );
+
+  /// Dark auth header. Straight bottom edge, as in Figma; the white card
+  /// below brings its own rounded top.
+  static const headerDecoration = BoxDecoration(gradient: headerGradient);
 }
 
 abstract final class ClicksoneTheme {

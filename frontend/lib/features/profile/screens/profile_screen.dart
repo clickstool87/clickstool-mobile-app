@@ -1,19 +1,21 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../../app/theme.dart';
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
-
+import '../../../shared/widgets/app_alert.dart';
+import '../../../shared/widgets/loading_dots.dart';
 import '../../auth/data/auth_repository.dart';
 import '../../messages/data/messages_repository.dart';
 import '../../orders/data/orders_repository.dart';
-import '../../orders/screens/my_orders_screen.dart';
+import '../../orders/models/service_order.dart';
+import '../../orders/screens/order_detail_screen.dart';
 import '../data/profile_repository.dart';
 import '../models/profile.dart';
 import '../models/profile_service.dart';
-import 'settings_screen.dart';
 import 'about_credits_screen.dart';
-import '../../../shared/widgets/app_alert.dart';
-import '../../../shared/widgets/loading_dots.dart';
+import 'settings_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
@@ -21,6 +23,7 @@ class ProfileScreen extends StatefulWidget {
     this.repository,
     this.authRepository,
     this.messagesRepository,
+    this.ordersRepository,
     this.onSignOut,
     super.key,
   });
@@ -31,6 +34,10 @@ class ProfileScreen extends StatefulWidget {
   /// Settings uses these for Change Password, Get Help and Logout.
   final AuthRepository? authRepository;
   final MessagesRepository? messagesRepository;
+
+  /// Where Active Services come from: the customer's open orders.
+  /// Defaults to [OrdersRepository.current].
+  final OrdersRepository? ordersRepository;
   final Future<void> Function()? onSignOut;
 
   @override
@@ -40,6 +47,8 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   Profile? _profile;
   String? _error;
+  late final OrdersRepository _orders =
+      widget.ordersRepository ?? OrdersRepository.current();
 
   @override
   void initState() {
@@ -71,6 +80,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  void _openOrder(BuildContext context, ServiceOrder order) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OrderDetailScreen(
+          orderId: order.id,
+          repository: _orders,
+          initial: order,
+          messagesRepository: widget.messagesRepository,
+        ),
+      ),
+    );
+  }
+
   bool get _loading =>
       widget.repository != null && _profile == null && _error == null;
 
@@ -83,12 +105,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
     }
     final profile = _profile;
-    final services = profile?.services ?? demoProfileServices;
-    return Scaffold(
-      backgroundColor: context.colors.background,
-      body: SafeArea(
-        bottom: false,
-        child: CustomScrollView(
+    // White status bar icons over the dark header.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: context.colors.background,
+        // The header runs up under the status bar; it adds that height itself.
+        body: CustomScrollView(
           slivers: [
             SliverToBoxAdapter(
               child: _ProfileHeader(
@@ -97,91 +120,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 22, 20, 28),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'Active Services',
-                          style: TextStyle(
-                            color: context.colors.text,
-                            fontSize: 17,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: context.colors.primarySoft,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          profile == null ? 'DEMO DATA' : 'LIVE DATA',
-                          style: TextStyle(
-                            color: context.colors.accentText,
-                            fontSize: 8,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.5,
-                          ),
-                        ),
-                      ),
-                    ],
+              padding: const EdgeInsets.fromLTRB(24, 28, 24, 28),
+              sliver: SliverToBoxAdapter(
+                child: StreamBuilder<List<ServiceOrder>>(
+                  stream: _orders.watchMine(),
+                  builder: (context, snapshot) => _activeServices(
+                    context,
+                    orders: snapshot.data,
+                    waiting:
+                        snapshot.connectionState == ConnectionState.waiting,
                   ),
-                  const SizedBox(height: 13),
-                  if (_error != null)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: AppAlertBanner(message: _error!),
-                    ),
-                  for (final service in services) ...[
-                    ProfileServiceRow(service: service),
-                    const SizedBox(height: 10),
-                  ],
-                  const SizedBox(height: 3),
-                  Center(
-                    child: Text(
-                      profile == null
-                          ? 'Service details are sample values until the profile backend is connected.'
-                          : 'Services loaded from the local Clicksone API.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: context.colors.mutedText,
-                        fontSize: 9,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    key: const ValueKey('profile-my-orders'),
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => MyOrdersScreen(
-                          repository: OrdersRepository.current(),
-                          messagesRepository: widget.messagesRepository,
-                        ),
-                      ),
-                    ),
-                    icon: const Icon(AppIcons.orders),
-                    label: const Text('My Orders'),
-                  ),
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    key: const ValueKey('profile-about-credits'),
-                    onPressed: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => const AboutCreditsScreen(),
-                      ),
-                    ),
-                    icon: const Icon(Icons.info_outline),
-                    label: const Text('About / Credits'),
-                  ),
-                ]),
+                ),
               ),
             ),
           ],
@@ -189,6 +138,141 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
   }
+
+  /// Active Services lists the customer's open orders (not yet completed or
+  /// cancelled). On the demo backend with no orders yet it shows labelled
+  /// sample services instead, so the screen is not empty.
+  Widget _activeServices(
+    BuildContext context, {
+    required List<ServiceOrder>? orders,
+    required bool waiting,
+  }) {
+    final active = orders
+        ?.where(
+          (o) =>
+              o.status != OrderStatus.completed &&
+              o.status != OrderStatus.cancelled,
+        )
+        .toList();
+    final showSamples = _orders.isDemo && (active == null || active.isEmpty);
+    final isDemo = _orders.isDemo;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Active Services',
+                style: TextStyle(
+                  color: context.colors.text,
+                  fontSize: 21,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            if (isDemo)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: context.colors.primarySoft,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  'DEMO DATA',
+                  style: TextStyle(
+                    color: context.colors.accentText,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.5,
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: AppAlertBanner(message: _error!),
+          ),
+        if (waiting && orders == null)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 32),
+            child: Center(child: LoadingDots(size: 9)),
+          )
+        else if (showSamples)
+          for (final service in demoProfileServices) ...[
+            ProfileServiceRow(service: service),
+            const SizedBox(height: 12),
+          ]
+        else if (active!.isEmpty)
+          _NoActiveServices()
+        else
+          for (final order in active) ...[
+            ProfileServiceRow(
+              key: ValueKey('profile-order-${order.id}'),
+              service: ProfileService(
+                name: order.serviceTitle,
+                price: '${order.packageName} · ${order.formattedPrice}',
+                status: order.status.label,
+                icon: '',
+                statusColor: order.status.color.toARGB32(),
+              ),
+              onTap: () => _openOrder(context, order),
+            ),
+            const SizedBox(height: 12),
+          ],
+        const SizedBox(height: 12),
+        Center(
+          child: TextButton.icon(
+            key: const ValueKey('profile-about-credits'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const AboutCreditsScreen(),
+              ),
+            ),
+            style: TextButton.styleFrom(
+              foregroundColor: context.colors.mutedText,
+            ),
+            icon: const Icon(AppIcons.info, size: 18),
+            label: const Text('About / Credits'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NoActiveServices extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+    decoration: BoxDecoration(
+      color: context.colors.surface,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Column(
+      children: [
+        Icon(AppIcons.orders, color: context.colors.mutedText, size: 30),
+        const SizedBox(height: 10),
+        Text(
+          'No active services yet',
+          style: TextStyle(
+            color: context.colors.text,
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Services you order will show here.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: context.colors.mutedText, fontSize: 14),
+        ),
+      ],
+    ),
+  );
 }
 
 class _ProfileHeader extends StatelessWidget {
@@ -199,112 +283,116 @@ class _ProfileHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    final name = profile?.name ?? 'Ayesha Khan';
+    final email = profile?.email ?? 'ayesha.khan@example.com';
+    final location = (profile?.location ?? 'Lahore, Pakistan').trim();
+    final details = [email, if (location.isNotEmpty) location].join('  ·  ');
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(20, 17, 20, 28),
+      padding: EdgeInsets.fromLTRB(24, top + 8, 24, 26),
+      // Dark header with a straight bottom edge, as in Figma.
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF2F187A), Color(0xFF6732FF)],
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
+        gradient: ClicksoneColors.pageHeaderGradient,
       ),
       child: Column(
         children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Profile',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
+          Align(
+            alignment: Alignment.centerRight,
+            child: Tooltip(
+              message: 'Settings',
+              child: Material(
+                color: Colors.white.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: onSettings,
+                  child: const SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: Icon(
+                      AppIcons.settings,
+                      color: Colors.white,
+                      size: 21,
+                    ),
                   ),
                 ),
               ),
-              IconButton(
-                onPressed: onSettings,
-                tooltip: 'Settings',
-                icon: const Icon(AppIcons.settings, color: Colors.white),
-              ),
-            ],
+            ),
           ),
-          const SizedBox(height: 17),
           Stack(
             clipBehavior: Clip.none,
             children: [
               Container(
-                width: 82,
-                height: 82,
+                width: 84,
+                height: 84,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.white.withValues(alpha: 0.25),
-                  border: Border.all(color: Colors.white, width: 3),
+                  color: ClicksoneColors.purple,
+                  border: Border.all(color: const Color(0xFFF5D547), width: 3),
                 ),
                 child: Center(
                   child: Text(
-                    profileInitials(profile?.name ?? 'Ayesha Khan'),
-                    style: TextStyle(
+                    profileInitials(name),
+                    style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 24,
+                      fontSize: 32,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
               ),
               Positioned(
-                right: 0,
+                right: -2,
                 bottom: 2,
                 child: Container(
-                  width: 18,
-                  height: 18,
+                  width: 26,
+                  height: 26,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF37B980),
+                    color: const Color(0xFF4FD1A5),
                     shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 3),
+                    border: Border.all(
+                      color: const Color(0xFF1B1245),
+                      width: 2,
+                    ),
+                  ),
+                  child: const Icon(
+                    AppIcons.check,
+                    color: Colors.white,
+                    size: 15,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Text(
-            profile?.name ?? 'Ayesha Khan',
-            style: TextStyle(
+            name,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
               color: Colors.white,
-              fontSize: 19,
-              fontWeight: FontWeight.w700,
+              fontSize: 23,
+              fontWeight: FontWeight.w800,
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 6),
           Text(
-            profile?.email ?? 'ayesha.khan@example.com',
-            style: TextStyle(color: Color(0xFFE2DAFF), fontSize: 11),
+            details,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Color(0xFFD9D3E6), fontSize: 14),
           ),
-          const SizedBox(height: 5),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(AppIcons.location, color: Color(0xFFE2DAFF), size: 14),
-              SizedBox(width: 3),
-              Text(
-                profile?.location ?? 'Lahore, Pakistan',
-                style: TextStyle(color: Color(0xFFE2DAFF), fontSize: 10),
+          if (profile == null) ...[
+            const SizedBox(height: 6),
+            const Text(
+              'DEMO PROFILE',
+              style: TextStyle(
+                color: Color(0xFFB8B0CC),
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.7,
               ),
-            ],
-          ),
-          const SizedBox(height: 7),
-          Text(
-            profile == null ? 'DEMO PROFILE' : 'LIVE PROFILE',
-            style: TextStyle(
-              color: Color(0xFFE2DAFF),
-              fontSize: 8,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.7,
             ),
-          ),
+          ],
         ],
       ),
     );
@@ -312,84 +400,107 @@ class _ProfileHeader extends StatelessWidget {
 }
 
 class ProfileServiceRow extends StatelessWidget {
-  const ProfileServiceRow({required this.service, super.key});
+  const ProfileServiceRow({required this.service, this.onTap, super.key});
 
   final ProfileService service;
+
+  /// Opens the order behind this row, when there is one.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final statusColor = Color(service.statusColor);
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: context.colors.surface,
+    return Material(
+      color: context.colors.surface,
+      borderRadius: BorderRadius.circular(16),
+      shadowColor: const Color(0xFF39206D).withValues(alpha: 0.12),
+      elevation: 2,
+      child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF39206D).withValues(alpha: 0.05),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: context.colors.primarySoft,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              profileServiceIcon(service.name),
-              color: context.colors.accentText,
-              size: 22,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  service.name,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: profileServiceColor(service.name),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: Icon(
+                  profileServiceIcon(service.name),
+                  color: Colors.white,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      service.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: context.colors.text,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      service.price,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: context.colors.mutedText,
+                        fontSize: 14,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: statusColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  service.status,
                   style: TextStyle(
-                    color: context.colors.text,
-                    fontSize: 12,
+                    color: statusColor,
+                    fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  service.price,
-                  style: TextStyle(
-                    color: context.colors.mutedText,
-                    fontSize: 10,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-            decoration: BoxDecoration(
-              color: statusColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Text(
-              service.status,
-              style: TextStyle(
-                color: statusColor,
-                fontSize: 9,
-                fontWeight: FontWeight.w700,
               ),
-            ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
+}
+
+/// The tile colour for a service row (Figma: purple, coral, mint, yellow).
+Color profileServiceColor(String name) {
+  final n = name.toLowerCase();
+  if (n.contains('logo') || n.contains('brand')) return const Color(0xFF6732FF);
+  if (n.contains('web')) return const Color(0xFFF0705A);
+  if (n.contains('social')) return const Color(0xFF5FCFA9);
+  if (n.contains('video') || n.contains('motion')) {
+    return const Color(0xFFF5B83D);
+  }
+  if (n.contains('ui') || n.contains('ux')) return const Color(0xFF2F9BFF);
+  return const Color(0xFF8A5CFF);
 }
 
 /// The icon for a service row, picked from its name so it matches the
