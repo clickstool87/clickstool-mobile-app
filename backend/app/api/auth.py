@@ -340,22 +340,31 @@ def _send_firebase_reset(db: Session, user: User) -> None:
         except firebase.FirebaseError:
             pass
         return
+    # Each email gets its own reference so Yahoo/Gmail don't fold resets into
+    # one thread, where people open an older, already-used link.
+    ref = secrets.token_hex(2).upper()
     try:
         send_mail(
             db,
             recipient=user.email,
-            subject=RESET_SUBJECT,
+            subject=f"{RESET_SUBJECT} (ref {ref})",
             text=(
                 f"Hi {user.name},\n\n"
                 f"Open this link to choose a new Clicksone password:\n{link}\n\n"
-                "The link expires in 1 hour and works once.\n"
-                "If you did not ask for a reset, you can ignore this email."
+                "The link expires in 1 hour and works once. Use the link in the newest\n"
+                "reset email: once you set a new password, earlier links stop working.\n"
+                "If you did not ask for a reset, you can ignore this email.\n\n"
+                f"Reference: {ref}"
             ),
             html=(
                 f"<p>Hi {html.escape(user.name)},</p>"
                 f"<p><a href=\"{html.escape(link)}\">Reset your Clicksone password</a></p>"
-                "<p>The link expires in 1 hour and works once.</p>"
+                "<p>The link expires in 1 hour and works once. Use the link in the newest "
+                "reset email: once you set a new password, earlier links stop working.</p>"
+                "<p>If the button does not open, copy this address into your browser:<br>"
+                f"{html.escape(link)}</p>"
                 "<p>If you did not ask for a reset, you can ignore this email.</p>"
+                f"<p>Reference: {ref}</p>"
             ),
         )
         db.commit()

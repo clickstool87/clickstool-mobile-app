@@ -3,6 +3,9 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:clicksone_app/app/session_gate.dart';
+import 'package:clicksone_app/features/messages/models/app_notification.dart';
+import 'package:clicksone_app/features/orders/data/orders_repository.dart';
+import 'package:clicksone_app/features/orders/models/service_order.dart';
 import 'package:clicksone_app/features/profile/screens/profile_screen.dart';
 
 String _token(int exp) {
@@ -31,5 +34,40 @@ void main() {
     expect(profileInitials('Zainab Test'), 'ZT');
     expect(profileInitials('ayesha'), 'A');
     expect(profileInitials('  '), '?');
+  });
+
+  test('logout forgets the last account\'s notifications and orders', () async {
+    // What the previous account left in memory on this phone.
+    appNotifications
+      ..connect((_) {})
+      ..replaceAll(const [
+        AppNotification(
+          id: 'private',
+          kind: NotificationKind.progress,
+          title: 'Order placed',
+          body: 'Someone else\'s order',
+          time: 'now',
+          isToday: true,
+        ),
+      ]);
+    await DemoOrdersRepository.instance.place(
+      const OrderRequest(
+        serviceId: 'branding-identity',
+        serviceTitle: 'Branding & Brand Identity',
+        specialistName: 'Icon',
+        packageId: 'business',
+        packageName: 'Business',
+        packageDetails: 'Full brand kit',
+        price: 180,
+        deliveryTime: '5-7 days',
+        requirements: '',
+      ),
+    );
+
+    clearSignedInData();
+
+    expect(appNotifications.isLive, isFalse);
+    expect(appNotifications.value.any((n) => n.id == 'private'), isFalse);
+    expect(await DemoOrdersRepository.instance.watchMine().first, isEmpty);
   });
 }

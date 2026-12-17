@@ -246,8 +246,14 @@ def test_reset_emails_a_firebase_link_over_smtp_for_firebase_accounts(client, db
     assert body == {"requestType": "PASSWORD_RESET", "email": EMAIL, "returnOobLink": True}
     assert headers is not None
     mail = last_mail(db)
-    assert mail.subject == "Clicksone password reset"
+    assert mail.subject.startswith("Clicksone password reset (ref ")
     assert f"https://{PROJECT}.firebaseapp.com/__/auth/action?mode=resetPassword" in mail.body
+
+    # Each reset carries its own reference, so mail apps don't thread them.
+    first_subject = mail.subject
+    client.post("/api/v1/auth/password-reset/request", json={"email": EMAIL})
+    second = last_mail(db)
+    assert second.id != mail.id and second.subject.startswith("Clicksone password reset (ref ")
 
     local_reset = client.post("/api/v1/auth/password-reset/request", json={"email": "demo@clicksone.dev"})
     assert firebase_reset.json() == local_reset.json()

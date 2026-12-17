@@ -158,6 +158,13 @@ class DemoOrdersRepository implements OrdersRepository {
   @override
   bool get isDemo => true;
 
+  /// Logout: forgets this phone's demo orders so the next account starts
+  /// empty.
+  void clear() {
+    _orders.clear();
+    _changes.add(null);
+  }
+
   @override
   Stream<List<ServiceOrder>> watchMine() async* {
     yield List.unmodifiable(_orders);

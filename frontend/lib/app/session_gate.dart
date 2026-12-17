@@ -9,6 +9,10 @@ import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/firebase_auth_repository.dart';
 import '../features/auth/models/auth_session.dart';
 import '../features/auth/screens/launch_screen.dart';
+import '../features/messages/data/firestore_notifications.dart';
+import '../features/messages/data/messages_repository.dart';
+import '../features/messages/models/app_notification.dart';
+import '../features/orders/data/orders_repository.dart';
 import 'app_shell.dart';
 
 class SessionGate extends StatefulWidget {
@@ -56,6 +60,7 @@ class _SessionGateState extends State<SessionGate> {
   /// A refresh finds no token, so Home stays closed until the next sign-in.
   Future<void> _signOut() async {
     await widget.sessionStore.clear();
+    clearSignedInData();
     await FirebaseSetup.signOut();
     if (mounted) setState(() => _token = null);
   }
@@ -105,4 +110,13 @@ bool tokenExpired(String token, {DateTime? now}) {
   } on Object {
     return false;
   }
+}
+
+/// Forgets everything the app holds in memory for the signed-in account
+/// (notifications, demo orders, the chat link), so the next account on this
+/// phone sees only its own data.
+void clearSignedInData() {
+  FirestoreNotifications.reset(appNotifications);
+  DemoOrdersRepository.instance.clear();
+  MessagesRepository.current = null;
 }

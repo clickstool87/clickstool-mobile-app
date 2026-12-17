@@ -30,6 +30,14 @@ class FirestoreNotifications {
       ..listen(controller);
   }
 
+  /// Logout: stops the signed-in user's listener and puts the labelled
+  /// sample notifications back, so the next account never sees this one's.
+  static void reset(NotificationsController controller) {
+    _current?.stop();
+    _current = null;
+    controller.disconnect();
+  }
+
   CollectionReference<Map<String, dynamic>> get _collection =>
       db.collection('users').doc(uid).collection('notifications');
 
