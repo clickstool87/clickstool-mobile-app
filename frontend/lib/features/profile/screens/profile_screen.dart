@@ -104,6 +104,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
         body: const LoadingView(label: 'Loading your profile'),
       );
     }
+    if (widget.repository != null && _profile == null) {
+      return Scaffold(
+        backgroundColor: context.colors.background,
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AppAlertBanner(
+                  message: _error ?? 'Could not load your profile.',
+                ),
+                const SizedBox(height: 14),
+                TextButton(
+                  onPressed: () {
+                    setState(() => _error = null);
+                    _load();
+                  },
+                  child: const Text('Try again'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final profile = _profile;
     // White status bar icons over the dark header.
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -154,8 +180,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               o.status != OrderStatus.cancelled,
         )
         .toList();
-    final showSamples = _orders.isDemo && (active == null || active.isEmpty);
-    final isDemo = _orders.isDemo;
+    // Sample services only in the offline demo (no backend). A signed-in
+    // user sees only their own orders.
+    final offline = widget.repository == null;
+    final showSamples = offline && (active == null || active.isEmpty);
+    final isDemo = offline;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

@@ -71,7 +71,11 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
 
   List<Conversation> get _filteredConversations {
     final query = _query.trim().toLowerCase();
-    final source = _remoteConversations ?? demoConversations;
+    // Sample chats only in the offline demo (no backend); a signed-in user
+    // only ever sees their own chats from Firebase.
+    final source = widget.repository == null
+        ? demoConversations
+        : (_remoteConversations ?? const <Conversation>[]);
     if (query.isEmpty) return source;
     return source
         .where(
