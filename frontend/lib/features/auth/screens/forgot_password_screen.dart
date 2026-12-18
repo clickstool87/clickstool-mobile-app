@@ -7,6 +7,7 @@ import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/auth_field.dart';
 import '../../../shared/widgets/auth_page_header.dart';
 import '../../../shared/widgets/gradient_button.dart';
+import '../../../shared/widgets/success_check.dart';
 import '../data/auth_repository.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
@@ -60,7 +61,13 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       await widget.authRepository!.requestPasswordReset(
         _emailController.text.trim(),
       );
-      if (mounted) setState(() => _requestSent = true);
+      if (!mounted) return;
+      setState(() => _requestSent = true);
+      await showSuccess(
+        context,
+        title: 'Check your email',
+        message: 'If an account matches, we sent you a link.',
+      );
     } on Exception catch (error) {
       if (mounted) _showMessage(friendlyError(error));
     } finally {

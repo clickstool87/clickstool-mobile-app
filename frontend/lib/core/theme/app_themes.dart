@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
 import 'app_colors.dart';
+import 'page_transitions.dart';
 
 /// Light and dark [ThemeData] for `MaterialApp(theme:, darkTheme:)`.
 ///
@@ -10,8 +11,10 @@ import 'app_colors.dart';
 /// [AppColors.dark], so Material widgets (text fields, switches, snack bars,
 /// dialogs) change with the mode too.
 abstract final class AppThemes {
-  static ThemeData get light =>
-      ClicksoneTheme.light.copyWith(extensions: const [AppColors.light]);
+  static ThemeData get light => ClicksoneTheme.light.copyWith(
+    extensions: const [AppColors.light],
+    pageTransitionsTheme: appPageTransitions,
+  );
   static ThemeData get dark => _build(AppColors.dark);
 
   static ThemeData _build(AppColors c) {
@@ -37,6 +40,7 @@ abstract final class AppThemes {
       brightness: c.brightness,
       colorScheme: scheme,
       scaffoldBackgroundColor: c.background,
+      pageTransitionsTheme: appPageTransitions,
       fontFamily: 'Arial',
       extensions: [c],
       dividerColor: c.border,

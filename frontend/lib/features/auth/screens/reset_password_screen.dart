@@ -10,6 +10,7 @@ import '../../../shared/widgets/gradient_button.dart';
 import '../data/auth_repository.dart';
 import '../validation/password_validator.dart';
 import '../widgets/password_strength_indicator.dart';
+import '../../../shared/widgets/success_check.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
   const ResetPasswordScreen({
@@ -59,11 +60,12 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         _password.text,
       );
       if (!mounted) return;
-      showAppAlert(
+      await showSuccess(
         context,
-        'Password updated. You can now sign in.',
-        tone: AlertTone.success,
+        title: 'Password updated',
+        message: 'You can now sign in with your new password.',
       );
+      if (!mounted) return;
       Navigator.of(context).popUntil((route) => route.isFirst);
     } on Exception catch (error) {
       if (mounted) {

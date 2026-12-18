@@ -3,11 +3,12 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../orders/models/service_order.dart' show dateFrom;
 import '../models/conversation.dart';
 import 'messages_repository.dart';
+import 'typing_status.dart';
 
 /// Chats in Firestore: `conversations/{id}` with a `messages` subcollection.
 /// Each order has its own chat; the Clicksone team replies from the console
 /// (Spark plan, no server code). Structure: docs/FIREBASE_BACKEND.md.
-class FirestoreMessagesRepository implements MessagesRepository {
+class FirestoreMessagesRepository implements MessagesRepository, TypingStatus {
   FirestoreMessagesRepository(this.db, this.uid);
 
   final FirebaseFirestore db;
@@ -84,6 +85,24 @@ class FirestoreMessagesRepository implements MessagesRepository {
   @override
   Stream<void> get changes =>
       _conversations.where('userId', isEqualTo: uid).snapshots().map((_) {});
+
+  @override
+  Stream<DateTime?> teamTypingAt(String conversationId) =>
+      _conversations.doc(conversationId).snapshots().map((doc) {
+        final value = doc.data()?['teamTypingAt'];
+        return value == null ? null : dateFrom(value);
+      });
+
+  @override
+  Future<void> markTyping(String conversationId) async {
+    try {
+      await _conversations.doc(conversationId).update({
+        'customerTypingAt': FieldValue.serverTimestamp(),
+      });
+    } on Exception {
+      // Rules not deployed yet, offline, ...: typing is only a nicety.
+    }
+  }
 
   @override
   Stream<void> conversationChanges(String id) =>

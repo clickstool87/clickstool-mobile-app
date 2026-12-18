@@ -18,6 +18,7 @@ import '../models/profile.dart';
 import '../models/profile_service.dart';
 import 'about_credits_screen.dart';
 import 'settings_screen.dart';
+import '../../../shared/widgets/press_feedback.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
@@ -338,7 +339,7 @@ class _ProfileHeader extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: onSettings,
+                  onTap: withSelectHaptic(onSettings),
                   child: const SizedBox(
                     width: 40,
                     height: 40,
@@ -457,7 +458,7 @@ class ProfileServiceRow extends StatelessWidget {
       elevation: 2,
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
+        onTap: withSelectHaptic(onTap),
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(

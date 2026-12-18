@@ -150,6 +150,8 @@ Only the team changes the status after that.
 | serviceId, orderId | string | links back to the order |
 | lastMessage, lastMessageAt, lastSenderRole | string, timestamp, string | for the inbox list |
 | unreadForUser, unreadForTeam | number | unread counts |
+| teamTypingAt | timestamp | set by the team while it types; the app shows "Typing..." for 6 s after it |
+| customerTypingAt | timestamp | set by the app (server time) every 3 s while the customer types |
 | createdAt | timestamp | server time |
 
 Message: `senderId` (uid), `senderRole` (`customer` or `team`), `text` (1-2000 characters),

@@ -16,6 +16,7 @@ import '../data/auth_repository.dart';
 import '../models/auth_session.dart';
 import 'sign_in_screen.dart';
 import '../../../shared/widgets/loading_dots.dart';
+import '../../../shared/widgets/success_check.dart';
 
 /// Asks for the 6-digit code emailed after Sign Up, then returns to Sign In
 /// with the email filled in.
@@ -116,6 +117,12 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       final message = await widget.authRepository.verifyEmail(
         widget.email,
         _codeController.text.trim(),
+      );
+      if (!mounted) return;
+      await showSuccess(
+        context,
+        title: 'Email verified',
+        message: 'You can now sign in.',
       );
       if (!mounted) return;
       _returnToSignIn(message);

@@ -9,6 +9,8 @@ import '../models/service_order.dart';
 import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/loading_dots.dart';
 import '../../../shared/widgets/keyboard.dart';
+import '../../../shared/widgets/press_feedback.dart';
+import '../../../shared/widgets/success_check.dart';
 
 /// Order Now: shows the chosen package and asks for the brief, then places
 /// the order. Pops with the new [ServiceOrder], or null if closed.
@@ -79,6 +81,12 @@ class _OrderConfirmSheetState extends State<OrderConfirmSheet> {
           deliveryTime: service.deliveryTime,
           requirements: _requirements.text.trim(),
         ),
+      );
+      if (!mounted) return;
+      await showSuccess(
+        context,
+        title: 'Order placed',
+        message: 'The team will confirm the details in your chat.',
       );
       if (mounted) Navigator.of(context).pop(order);
     } on Exception {
@@ -196,7 +204,7 @@ class _OrderConfirmSheetState extends State<OrderConfirmSheet> {
                   height: 52,
                   child: ElevatedButton(
                     key: const ValueKey('place-order'),
-                    onPressed: _placing ? null : _place,
+                    onPressed: _placing ? null : withTapHaptic(_place),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: accent,
                       foregroundColor: readableOn(accent),

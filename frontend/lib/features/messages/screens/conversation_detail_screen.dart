@@ -6,11 +6,13 @@ import 'package:flutter/services.dart';
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../data/messages_repository.dart';
+import '../data/typing_status.dart';
 import '../models/conversation.dart';
 import '../widgets/messages_header.dart';
 import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/loading_dots.dart';
 import '../../../shared/widgets/keyboard.dart';
+import '../../../shared/widgets/press_feedback.dart';
 
 /// One message as the chat shows it.
 class ChatMessage {
@@ -96,12 +98,56 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
           .conversationChanges(widget.conversation.id!)
           .skip(1)
           .listen((_) => _load(), onError: (Object _) {});
+      _watchTyping();
     } else {
       _messages = [...demoChatMessages];
     }
   }
 
   StreamSubscription<void>? _changes;
+
+  // "Typing..." (Firestore chats only).
+  StreamSubscription<DateTime?>? _typingSub;
+  Timer? _typingClock;
+  DateTime? _teamTypingAt;
+  DateTime? _lastTypingSent;
+
+  TypingStatus? get _typing => _live && widget.repository is TypingStatus
+      ? widget.repository! as TypingStatus
+      : null;
+
+  bool get _teamIsTyping => isTypingFresh(_teamTypingAt, DateTime.now());
+
+  void _watchTyping() {
+    final typing = _typing;
+    if (typing == null) return;
+    _typingSub = typing.teamTypingAt(widget.conversation.id!).listen((at) {
+      if (!mounted) return;
+      final wasTyping = _teamIsTyping;
+      setState(() => _teamTypingAt = at);
+      if (!wasTyping && _teamIsTyping) _scrollToEnd();
+    }, onError: (Object _) {});
+    // Hides the dots once the team's last signal is too old.
+    _typingClock = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _teamTypingAt != null && !_teamIsTyping) {
+        setState(() => _teamTypingAt = null);
+      }
+    });
+    _controller.addListener(_onComposerChanged);
+  }
+
+  /// Lets the team know the customer is typing, at most every 3 seconds.
+  void _onComposerChanged() {
+    final typing = _typing;
+    if (typing == null || _controller.text.trim().isEmpty) return;
+    final now = DateTime.now();
+    final last = _lastTypingSent;
+    if (last != null && now.difference(last) < const Duration(seconds: 3)) {
+      return;
+    }
+    _lastTypingSent = now;
+    typing.markTyping(widget.conversation.id!);
+  }
 
   Future<void> _load() async {
     try {
@@ -173,6 +219,9 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
   @override
   void dispose() {
     _changes?.cancel();
+    _typingSub?.cancel();
+    _typingClock?.cancel();
+    _controller.removeListener(_onComposerChanged);
     _controller.dispose();
     _scroll.dispose();
     super.dispose();
@@ -223,11 +272,15 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
                           ),
                         ),
                         const SizedBox(height: 3),
-                        const Text(
-                          'Online',
-                          style: TextStyle(
-                            color: Color(0xFFE2DAFF),
-                            fontSize: 11,
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 200),
+                          child: Text(
+                            _teamIsTyping ? 'Typing...' : 'Online',
+                            key: ValueKey(_teamIsTyping),
+                            style: const TextStyle(
+                              color: Color(0xFFE2DAFF),
+                              fontSize: 11,
+                            ),
                           ),
                         ),
                       ],
@@ -270,11 +323,51 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
       key: const ValueKey('chat-messages'),
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
-      itemCount: messages.length + 1,
+      itemCount: messages.length + (_teamIsTyping ? 2 : 1),
       itemBuilder: (context, index) {
         if (index == 0) return const _DayChip(label: 'Today');
+        if (index > messages.length) return const _TypingBubble();
         return _Bubble(message: messages[index - 1]);
       },
+    );
+  }
+}
+
+/// Three dots in a received bubble while the team is typing.
+class _TypingBubble extends StatelessWidget {
+  const _TypingBubble();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        key: const ValueKey('chat-typing'),
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(18),
+            topRight: Radius.circular(18),
+            bottomRight: Radius.circular(18),
+            bottomLeft: Radius.circular(5),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF39206D).withValues(alpha: 0.06),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: LoadingDots(
+          size: 7,
+          color: colors.mutedText,
+          semanticLabel: 'Clicks Team is typing',
+        ),
+      ),
     );
   }
 }
@@ -436,7 +529,7 @@ class _Composer extends StatelessWidget {
               children: [
                 IconButton(
                   tooltip: 'Attach file',
-                  onPressed: onAttach,
+                  onPressed: withSelectHaptic(onAttach),
                   style: IconButton.styleFrom(
                     backgroundColor: colors.primarySoft,
                   ),
@@ -499,7 +592,7 @@ class _Composer extends StatelessWidget {
                     ),
                     child: InkWell(
                       key: const ValueKey('chat-send'),
-                      onTap: sending ? null : onSend,
+                      onTap: sending ? null : withTapHaptic(onSend),
                       child: SizedBox(
                         width: 44,
                         height: 44,

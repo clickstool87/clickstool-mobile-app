@@ -15,6 +15,7 @@ import '../../messages/screens/notifications_screen.dart';
 import '../../messages/widgets/messages_header.dart';
 import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/loading_dots.dart';
+import '../../../shared/widgets/press_feedback.dart';
 
 /// Full Settings page, opened from the gear on Profile.
 ///
@@ -335,7 +336,7 @@ class _SettingsRow extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
+          onTap: withSelectHaptic(onTap),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(

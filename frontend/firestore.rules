@@ -135,7 +135,12 @@ service cloud.firestore {
             && resource.data.userId == request.auth.uid
             && onlyChanged(['lastMessage', 'lastMessageAt', 'lastSenderRole',
                             'unreadForUser', 'unreadForTeam'])
-            && request.resource.data.unreadForUser == 0);
+            && request.resource.data.unreadForUser == 0)
+        // "Typing..." heartbeat: the owner may only stamp the server time.
+        || (signedIn()
+            && resource.data.userId == request.auth.uid
+            && onlyChanged(['customerTypingAt'])
+            && request.resource.data.customerTypingAt == request.time);
       allow delete: if false;
 
       match /messages/{messageId} {

@@ -12,6 +12,7 @@ import '../widgets/package_card.dart';
 import '../widgets/portfolio_preview.dart';
 import '../widgets/service_header.dart';
 import '../widgets/tag_chip.dart';
+import '../../../shared/widgets/press_feedback.dart';
 
 /// Reusable Service screen. Pass any [ServiceModel] and the same layout
 /// shows that service's colours, tags, packages and prices.
@@ -208,40 +209,42 @@ class _OrderButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      height: 52,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.4),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: ElevatedButton(
-        onPressed: onPressed,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: color,
-          // White text on every colour, as in Figma.
-          foregroundColor: Colors.white,
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-        ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'Order Now',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+    return PressScale(
+      child: Container(
+        width: double.infinity,
+        height: 52,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          boxShadow: [
+            BoxShadow(
+              color: color.withValues(alpha: 0.4),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
             ),
-            SizedBox(width: 6),
-            Icon(AppIcons.forward, size: 18),
           ],
+        ),
+        child: ElevatedButton(
+          onPressed: withTapHaptic(onPressed),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: color,
+            // White text on every colour, as in Figma.
+            foregroundColor: Colors.white,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Order Now',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+              ),
+              SizedBox(width: 6),
+              Icon(AppIcons.forward, size: 18),
+            ],
+          ),
         ),
       ),
     );

@@ -9,6 +9,7 @@ import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/auth_field.dart';
 import '../../../shared/widgets/brand_mark.dart';
 import '../../../shared/widgets/gradient_button.dart';
+import '../../../shared/widgets/press_feedback.dart';
 import '../data/auth_repository.dart';
 import '../data/firebase_auth_repository.dart' show GoogleSignInCanceled;
 import '../models/auth_session.dart';
@@ -529,7 +530,7 @@ class _TabButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return TextButton(
-      onPressed: onPressed,
+      onPressed: withSelectHaptic(onPressed),
       style: TextButton.styleFrom(
         backgroundColor: active ? ClicksoneColors.purple : Colors.transparent,
         foregroundColor: active ? Colors.white : context.colors.mutedText,
@@ -561,7 +562,7 @@ class _ProviderButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OutlinedButton(
-      onPressed: onPressed,
+      onPressed: withTapHaptic(onPressed),
       style: OutlinedButton.styleFrom(
         backgroundColor: dark
             ? (context.colors.isDark

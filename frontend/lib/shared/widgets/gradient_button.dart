@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
 import 'loading_dots.dart';
+import 'press_feedback.dart';
 
 class GradientButton extends StatelessWidget {
   const GradientButton({
@@ -45,7 +46,7 @@ class GradientButton extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         child: InkWell(
-          onTap: loading ? null : onPressed,
+          onTap: loading ? null : withTapHaptic(onPressed),
           borderRadius: BorderRadius.circular(radius),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 22),
@@ -87,6 +88,12 @@ class GradientButton extends StatelessWidget {
       ),
     );
 
-    return expanded ? SizedBox(width: double.infinity, child: button) : button;
+    final pressable = PressScale(
+      enabled: !loading && onPressed != null,
+      child: button,
+    );
+    return expanded
+        ? SizedBox(width: double.infinity, child: pressable)
+        : pressable;
   }
 }
