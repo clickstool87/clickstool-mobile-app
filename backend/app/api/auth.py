@@ -329,6 +329,49 @@ def _reset_link(raw_token: str, email: str) -> str:
     return f"{base}/#/reset-password?token={quote(raw_token, safe='')}&email={quote(email, safe='')}"
 
 
+def _send_firebase_reset(db: Session, user: User) -> None:
+    """Email a Firebase reset link. Never raises: the reset answer is the same either way."""
+    try:
+        link = firebase.password_reset_link(user.email)
+    except firebase.FirebaseError:
+        # No service account here: let Firebase send its own email instead.
+        try:
+            firebase.send_password_reset_email(user.email)
+        except firebase.FirebaseError:
+            pass
+        return
+    # Each email gets its own reference so Yahoo/Gmail don't fold resets into
+    # one thread, where people open an older, already-used link.
+    ref = secrets.token_hex(2).upper()
+    try:
+        send_mail(
+            db,
+            recipient=user.email,
+            subject=f"{RESET_SUBJECT} (ref {ref})",
+            text=(
+                f"Hi {user.name},\n\n"
+                f"Open this link to choose a new Clicksone password:\n{link}\n\n"
+                "The link expires in 1 hour and works once. Use the link in the newest\n"
+                "reset email: once you set a new password, earlier links stop working.\n"
+                "If you did not ask for a reset, you can ignore this email.\n\n"
+                f"Reference: {ref}"
+            ),
+            html=(
+                f"<p>Hi {html.escape(user.name)},</p>"
+                f"<p><a href=\"{html.escape(link)}\">Reset your Clicksone password</a></p>"
+                "<p>The link expires in 1 hour and works once. Use the link in the newest "
+                "reset email: once you set a new password, earlier links stop working.</p>"
+                "<p>If the button does not open, copy this address into your browser:<br>"
+                f"{html.escape(link)}</p>"
+                "<p>If you did not ask for a reset, you can ignore this email.</p>"
+                f"<p>Reference: {ref}</p>"
+            ),
+        )
+        db.commit()
+    except MailDeliveryError:
+        db.rollback()
+
+
 @router.post("/password-reset/request", response_model=PasswordResetResponse)
 def request_password_reset(
     payload: PasswordResetRequest,
@@ -336,11 +379,9 @@ def request_password_reset(
 ) -> PasswordResetResponse:
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     if user is not None and user.firebase_uid:
-        # Firebase-managed password: Firebase sends its own reset email.
-        try:
-            firebase.send_password_reset_email(user.email)
-        except firebase.FirebaseError:
-            pass  # Same answer either way, so the response never reveals whether an account exists.
+        # Firebase-managed password: Firebase makes the link, we email it over
+        # SMTP like the OTP, so it reaches every inbox.
+        _send_firebase_reset(db, user)
     elif user is not None:
         raw_token = secrets.token_urlsafe(32)
         token_hash = hashlib.sha256(raw_token.encode()).hexdigest()

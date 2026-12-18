@@ -19,9 +19,6 @@ abstract interface class FirebaseIdentityClient {
   /// the person closes Google's sheet.
   Future<String> signInWithGoogle();
 
-  /// Asks Firebase to email its password-reset link.
-  Future<void> sendPasswordReset(String email);
-
   Future<void> signOut();
 }
 
@@ -74,10 +71,6 @@ class FirebaseAuthIdentityClient implements FirebaseIdentityClient {
     );
     return (await result.user!.getIdToken(true))!;
   }
-
-  @override
-  Future<void> sendPasswordReset(String email) =>
-      _auth.sendPasswordResetEmail(email: email);
 
   @override
   Future<void> signOut() async {
@@ -174,18 +167,12 @@ class FirebaseAuthRepository implements AuthRepository {
     }
   }
 
-  /// FastAPI emails its own reset link to accounts it manages; Firebase
-  /// emails its link to accounts whose password is in Firebase. The answer is
-  /// the same either way, so it never shows whether an account exists.
+  /// The API emails the reset link over SMTP: its own link for accounts it
+  /// manages, a Firebase link for accounts whose password is in Firebase.
+  /// Firebase's own sender often never reaches Yahoo or Outlook inboxes.
   @override
-  Future<void> requestPasswordReset(String email) async {
-    await _api.requestPasswordReset(email);
-    try {
-      await identity.sendPasswordReset(email);
-    } on FirebaseAuthException catch (error) {
-      debugPrint('Firebase reset email not sent: ${error.code}');
-    }
-  }
+  Future<void> requestPasswordReset(String email) =>
+      _api.requestPasswordReset(email);
 
   @override
   Future<void> confirmPasswordReset(String token, String password) =>

@@ -44,6 +44,7 @@ class FakeFirebaseApi:
         self.fail = False
         self.accounts = {}  # uid -> email
         self.next_uid = 1
+        self.reset_links = True  # False: the admin reset-link call fails
 
     def post(self, url, **kwargs):
         body = kwargs.get("json") or {}
@@ -58,6 +59,10 @@ class FakeFirebaseApi:
                 if uid in body.get("localId", []) or email in body.get("email", [])
             ]
             result = {"users": found} if found else {}
+        elif url.endswith("/accounts:sendOobCode") and body.get("returnOobLink"):
+            if not self.reset_links:
+                return httpx.Response(403, json={}, request=httpx.Request("POST", url))
+            result = {"oobLink": f"https://{PROJECT}.firebaseapp.com/__/auth/action?mode=resetPassword&oobCode=abc"}
         elif url.endswith("/accounts:delete"):
             self.accounts.pop(body["localId"], None)
         elif url.endswith("/accounts"):
@@ -225,23 +230,47 @@ def test_bad_tokens_are_rejected(client, fb):
     assert session(client, id_token(expires_in=-10)).status_code == 401
 
 
-def test_reset_goes_to_firebase_for_firebase_accounts_and_smtp_for_others(client, db, fb):
+def last_mail(db, email=EMAIL):
+    db.expire_all()
+    return db.scalars(select(MailOutbox).where(MailOutbox.recipient == email).order_by(MailOutbox.id.desc())).first()
+
+
+def test_reset_emails_a_firebase_link_over_smtp_for_firebase_accounts(client, db, fb):
     signup(client)
     verify(client, db)
     login(client)
-    before = db.scalar(select(MailOutbox.id).order_by(MailOutbox.id.desc()))
     firebase_reset = client.post("/api/v1/auth/password-reset/request", json={"email": EMAIL})
-    url, body, _ = fb.calls[-1]
-    assert url.endswith("/v1/accounts:sendOobCode") and body == {"requestType": "PASSWORD_RESET", "email": EMAIL}
-    db.expire_all()
-    assert db.scalar(select(MailOutbox.id).order_by(MailOutbox.id.desc())) == before  # no SMTP mail
+    url, body, headers = fb.calls[-1]
+    # Firebase only makes the link (service account); it sends no email itself.
+    assert url.endswith(f"/projects/{PROJECT}/accounts:sendOobCode")
+    assert body == {"requestType": "PASSWORD_RESET", "email": EMAIL, "returnOobLink": True}
+    assert headers is not None
+    mail = last_mail(db)
+    assert mail.subject.startswith("Clicksone password reset (ref ")
+    assert f"https://{PROJECT}.firebaseapp.com/__/auth/action?mode=resetPassword" in mail.body
+
+    # Each reset carries its own reference, so mail apps don't thread them.
+    first_subject = mail.subject
+    client.post("/api/v1/auth/password-reset/request", json={"email": EMAIL})
+    second = last_mail(db)
+    assert second.id != mail.id and second.subject.startswith("Clicksone password reset (ref ")
 
     local_reset = client.post("/api/v1/auth/password-reset/request", json={"email": "demo@clicksone.dev"})
     assert firebase_reset.json() == local_reset.json()
-    db.expire_all()
-    assert db.scalar(
-        select(MailOutbox.subject).where(MailOutbox.recipient == "demo@clicksone.dev").order_by(MailOutbox.id.desc())
-    ) == "Clicksone password reset"
+    assert last_mail(db, "demo@clicksone.dev").subject == "Clicksone password reset"
+
+
+def test_reset_falls_back_to_firebase_email_without_a_service_account(client, db, fb):
+    signup(client)
+    verify(client, db)
+    login(client)
+    fb.reset_links = False
+    before = last_mail(db).id
+    response = client.post("/api/v1/auth/password-reset/request", json={"email": EMAIL})
+    assert response.status_code == 200
+    url, body, _ = fb.calls[-1]
+    assert url.endswith("/v1/accounts:sendOobCode") and body == {"requestType": "PASSWORD_RESET", "email": EMAIL}
+    assert last_mail(db).id == before  # no SMTP mail
 
 
 def test_emulator_is_refused_outside_development(client, fb, monkeypatch):
