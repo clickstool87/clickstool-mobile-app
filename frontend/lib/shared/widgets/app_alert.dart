@@ -169,6 +169,9 @@ String _apiMessage(ApiException error) {
       return 'This reset link has expired or was already used. Please request a new one.';
     case 'The API request failed.':
     case '':
+      if (error.statusCode == 429) {
+        return 'Too many attempts. Please wait a few minutes and try again.';
+      }
       return error.statusCode != null && error.statusCode! >= 500
           ? 'The server had a problem. Please try again in a moment.'
           : _generic;

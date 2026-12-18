@@ -7,6 +7,24 @@ import 'package:clicksone_app/core/api/api_client.dart';
 import 'package:clicksone_app/shared/widgets/app_alert.dart';
 
 void main() {
+  test('Too many attempts shows a clear wait message', () {
+    // The server's own text is shown as it is.
+    expect(
+      friendlyError(
+        const ApiException(
+          'Too many attempts. Please wait 15 minutes and try again.',
+          statusCode: 429,
+        ),
+      ),
+      'Too many attempts. Please wait 15 minutes and try again.',
+    );
+    // A 429 without text still says what to do.
+    expect(
+      friendlyError(const ApiException('', statusCode: 429)),
+      'Too many attempts. Please wait a few minutes and try again.',
+    );
+  });
+
   test('errors read as plain sentences', () {
     expect(
       friendlyError(const ApiException('Invalid email or password')),

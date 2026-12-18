@@ -30,3 +30,7 @@ frontend/build/
 frontend/handover/
 frontend/.flutter-plugins
 frontend/.flutter-plugins-dependencies
+
+# SQLite WAL side files (local database)
+*.db-wal
+*.db-shm

@@ -5,12 +5,13 @@ import html
 import secrets
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import desc, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..core.config import get_settings
+from ..core.rate_limit import client_ip, enforce, limiter, too_many
 from ..core.security import create_access_token, hash_password, verify_password
 from ..db import get_db
 from ..models import EmailVerificationCode, MailOutbox, PasswordResetToken, User
@@ -38,6 +39,12 @@ VERIFY_SUBJECT = "Your Clicksone verification code"
 RESET_SUBJECT = "Clicksone password reset"
 INVALID_CODE = "The code is invalid or has expired."
 NOT_VERIFIED = "Please verify your email before signing in."
+
+
+def _limit(key: str, limit: int, window: int) -> None:
+    """Throttle one request unless limits are switched off."""
+    if get_settings().rate_limit_enabled:
+        enforce(key, limit, window)
 
 
 def _now() -> datetime:
@@ -112,9 +119,11 @@ def _is_stale(user: User) -> bool:
 
 
 @router.post('/signup', response_model=SignupResponse, status_code=status.HTTP_201_CREATED)
-def signup(payload: SignupRequest, db: Session = Depends(get_db)) -> SignupResponse:
+def signup(payload: SignupRequest, request: Request, db: Session = Depends(get_db)) -> SignupResponse:
     """Save the signup and email a code. Nothing goes to Firebase until the code is checked
     and the person signs in, so an unverified email is never saved in Firebase."""
+    settings = get_settings()
+    _limit(f"signup:ip:{client_ip(request)}", settings.signup_per_ip, settings.signup_window_seconds)
     email = payload.email.lower()
     existing = db.scalar(select(User).where(User.email == email))
     if existing is not None:
@@ -181,7 +190,13 @@ def _move_to_firebase(db: Session, user: User, password: str) -> None:
 
 
 @router.post('/verify-email', response_model=PasswordResetResponse)
-def verify_email(payload: EmailVerificationRequest, db: Session = Depends(get_db)) -> PasswordResetResponse:
+def verify_email(
+    payload: EmailVerificationRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> PasswordResetResponse:
+    limits = get_settings()
+    _limit(f"verify:ip:{client_ip(request)}", limits.verify_per_ip, limits.verify_window_seconds)
     settings = get_settings()
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     record = (
@@ -223,8 +238,14 @@ def verify_email(payload: EmailVerificationRequest, db: Session = Depends(get_db
 
 
 @router.post("/firebase/session", response_model=TokenResponse)
-def firebase_session(payload: FirebaseSessionRequest, db: Session = Depends(get_db)) -> TokenResponse:
+def firebase_session(
+    payload: FirebaseSessionRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> TokenResponse:
     """Swap a Firebase ID token for a Clicksone access token, after mapping it to the right user."""
+    limits = get_settings()
+    _limit(f"session:ip:{client_ip(request)}", limits.session_per_ip, limits.session_window_seconds)
     try:
         identity = firebase.verify_id_token(payload.id_token)
     except firebase.FirebaseError:
@@ -277,9 +298,15 @@ def firebase_session(payload: FirebaseSessionRequest, db: Session = Depends(get_
 @router.post('/verify-email/resend', response_model=PasswordResetResponse)
 def resend_verification_code(
     payload: EmailVerificationResend,
+    request: Request,
     db: Session = Depends(get_db),
 ) -> PasswordResetResponse:
     settings = get_settings()
+    _limit(
+        f"resend:email:{payload.email.lower()}",
+        settings.resend_per_email,
+        settings.resend_window_seconds,
+    )
     generic = PasswordResetResponse(message="If this email is waiting for verification, a new code has been sent.")
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     if user is None or not user.email_verification_pending:
@@ -305,10 +332,27 @@ def resend_verification_code(
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
-    user = db.scalar(select(User).where(User.email == payload.email.lower()))
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)) -> TokenResponse:
+    settings = get_settings()
+    email = payload.email.lower()
+    _limit(f"login:ip:{client_ip(request)}", settings.login_per_ip, settings.login_ip_window_seconds)
+    # After several wrong passwords the account is paused for a while, even
+    # for the right password, so it cannot be guessed.
+    failures_key = f"login:fail:{email}"
+    if settings.rate_limit_enabled:
+        wait = limiter.retry_after(
+            failures_key,
+            settings.login_failures_per_email,
+            settings.login_failure_window_seconds,
+        )
+        if wait is not None:
+            raise too_many(wait)
+    user = db.scalar(select(User).where(User.email == email))
     if user is None or not verify_password(payload.password, user.password_hash):
+        if settings.rate_limit_enabled:
+            limiter.record(failures_key)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
+    limiter.clear(failures_key)
     if user.email_verification_pending:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=NOT_VERIFIED)
     signed_up = db.scalar(select(EmailVerificationCode.id).where(EmailVerificationCode.user_id == user.id))
@@ -375,8 +419,16 @@ def _send_firebase_reset(db: Session, user: User) -> None:
 @router.post("/password-reset/request", response_model=PasswordResetResponse)
 def request_password_reset(
     payload: PasswordResetRequest,
+    request: Request,
     db: Session = Depends(get_db),
 ) -> PasswordResetResponse:
+    settings = get_settings()
+    _limit(f"reset:ip:{client_ip(request)}", settings.reset_per_ip, settings.reset_window_seconds)
+    _limit(
+        f"reset:email:{payload.email.lower()}",
+        settings.reset_per_email,
+        settings.reset_window_seconds,
+    )
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     if user is not None and user.firebase_uid:
         # Firebase-managed password: Firebase makes the link, we email it over
