@@ -9,6 +9,8 @@ import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/firebase_auth_repository.dart';
 import '../features/auth/models/auth_session.dart';
 import '../features/auth/screens/launch_screen.dart';
+import '../features/messages/models/app_notification.dart';
+import '../shared/widgets/loading_dots.dart';
 import 'app_shell.dart';
 
 class SessionGate extends StatefulWidget {
@@ -56,6 +58,7 @@ class _SessionGateState extends State<SessionGate> {
   /// A refresh finds no token, so Home stays closed until the next sign-in.
   Future<void> _signOut() async {
     await widget.sessionStore.clear();
+    appNotifications.value = demoNotifications;
     await FirebaseSetup.signOut();
     if (mounted) setState(() => _token = null);
   }
@@ -70,7 +73,7 @@ class _SessionGateState extends State<SessionGate> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: LoadingView());
     }
     final auth = _authRepository;
     if (_token != null) {

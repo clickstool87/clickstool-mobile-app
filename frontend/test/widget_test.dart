@@ -9,6 +9,12 @@ import 'package:clicksone_app/features/messages/screens/messages_inbox_screen.da
 import 'package:clicksone_app/features/profile/screens/profile_screen.dart';
 import 'package:clicksone_app/shared/widgets/gradient_button.dart';
 
+void usePhoneScreen(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1179, 2556);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+}
+
 void main() {
   testWidgets('Get Started opens the Sign In screen', (tester) async {
     await tester.pumpWidget(const ClicksoneApp(testMode: true));
@@ -49,6 +55,7 @@ void main() {
   });
 
   testWidgets('Sign In validates email and required password', (tester) async {
+    usePhoneScreen(tester);
     await tester.pumpWidget(const ClicksoneApp(testMode: true));
     await tester.tap(find.text('Get Started'));
     await tester.pumpAndSettle();
@@ -93,10 +100,11 @@ void main() {
   testWidgets('Forgot Password validates email and returns to Sign In', (
     tester,
   ) async {
+    usePhoneScreen(tester);
     await tester.pumpWidget(const ClicksoneApp(testMode: true));
     await tester.tap(find.text('Get Started'));
     await tester.pumpAndSettle();
-    expect(find.byType(SingleChildScrollView), findsOneWidget);
+    expect(find.byType(CustomScrollView), findsOneWidget);
 
     await tester.tap(find.text('Forgot Password?'));
     await tester.pumpAndSettle();

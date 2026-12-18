@@ -11,6 +11,7 @@ import 'package:clicksone_app/core/session/session_store.dart';
 import 'package:clicksone_app/core/theme/dark_mode.dart';
 import 'package:clicksone_app/features/auth/screens/launch_screen.dart';
 import 'package:clicksone_app/features/home/screens/home_screen.dart';
+import 'package:clicksone_app/features/messages/models/app_notification.dart';
 import 'package:clicksone_app/features/profile/screens/profile_screen.dart';
 import 'package:clicksone_app/features/profile/screens/settings_screen.dart';
 
@@ -60,6 +61,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     final store = SessionStore(memoryOnly: true);
+    addTearDown(() => appNotifications.value = demoNotifications);
     await store.saveToken('signed-in-token');
     await tester.pumpWidget(
       themed(SessionGate(api: fakeApi(), sessionStore: store)),
@@ -78,6 +80,15 @@ void main() {
     expect(find.text('Notifications'), findsOneWidget);
     expect(find.text('Get Help'), findsOneWidget);
     expect(find.text('demo@clicksone.dev'), findsOneWidget);
+    await tester.tap(find.text('Change Password'));
+    await tester.pumpAndSettle();
+    expect(find.text('Change Password'), findsOneWidget);
+    expect(find.byTooltip('Back to Settings'), findsOneWidget);
+    await tester.tap(find.byTooltip('Back to Settings'));
+    await tester.pumpAndSettle();
+    appNotifications.markAllRead();
+    await tester.pumpAndSettle();
+    expect(appNotifications.unreadCount, 0);
 
     await tester.ensureVisible(find.byKey(const ValueKey('settings-logout')));
     await tester.pumpAndSettle();
@@ -91,6 +102,7 @@ void main() {
     expect(find.byType(SettingsScreen), findsNothing);
     expect(find.byType(ProfileScreen), findsNothing);
     expect(await store.readToken(), isNull);
+    expect(appNotifications.value, demoNotifications);
   });
 
   testWidgets('Cancelling Logout keeps the session', (tester) async {

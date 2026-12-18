@@ -24,6 +24,8 @@ abstract final class AppIcons {
   static const back = Icons.arrow_back_rounded;
   static const forward = Icons.arrow_forward_rounded;
   static const close = Icons.close_rounded;
+  static const error = Icons.error_rounded;
+  static const info = Icons.info_rounded;
   static const search = Icons.search_rounded;
   static const notifications = Icons.notifications_none_rounded;
   static const settings = Icons.settings_rounded;

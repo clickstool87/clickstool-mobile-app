@@ -1,16 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import '../../../app/theme.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/icons/app_icons.dart';
+import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/auth_field.dart';
+import '../../../shared/widgets/auth_page_header.dart';
 import '../../../shared/widgets/gradient_button.dart';
 import '../data/auth_repository.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
-  const ForgotPasswordScreen({this.authRepository, super.key});
+  const ForgotPasswordScreen({
+    this.authRepository,
+    this.changePassword = false,
+    super.key,
+  });
 
   final AuthRepository? authRepository;
+
+  /// Opened from Settings: the same page, worded as Change Password.
+  final bool changePassword;
 
   @override
   State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
@@ -40,7 +49,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (widget.authRepository == null) {
-      _showMessage('Reset email delivery is pending backend integration.');
+      _showMessage(
+        'Reset email delivery is pending backend integration.',
+        tone: AlertTone.info,
+      );
       return;
     }
     setState(() => _isSubmitting = true);
@@ -50,45 +62,59 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       );
       if (mounted) setState(() => _requestSent = true);
     } on Exception catch (error) {
-      if (mounted) _showMessage(error.toString());
+      if (mounted) _showMessage(friendlyError(error));
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
-  void _showMessage(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
+  void _showMessage(String message, {AlertTone tone = AlertTone.error}) =>
+      showAppAlert(context, message, tone: tone);
 
   void _backToSignIn() => Navigator.of(context).maybePop();
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.colors.isDark
-          ? context.colors.background
-          : const Color(0xFFF8F7FF),
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: Column(
-                children: [
-                  _ForgotHeader(onBack: _backToSignIn),
-                  _ForgotForm(
-                    formKey: _formKey,
-                    emailController: _emailController,
-                    emailValidator: _validateEmail,
-                    isSubmitting: _isSubmitting,
-                    requestSent: _requestSent,
-                    onSubmit: _submit,
-                    onBack: _backToSignIn,
-                  ),
-                ],
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: context.colors.isDark
+            ? context.colors.background
+            : const Color(0xFFF8F7FF),
+        // The header runs up under the status bar; it adds that height itself.
+        body: SafeArea(
+          top: false,
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Column(
+                  children: [
+                    AuthPageHeader(
+                      title: widget.changePassword
+                          ? 'Change Password'
+                          : 'Forgot Password',
+                      subtitle: widget.changePassword
+                          ? "We'll email you a link to set a new one"
+                          : "We'll send a reset link to your email",
+                      onBack: _backToSignIn,
+                      backTooltip: widget.changePassword
+                          ? 'Back to Settings'
+                          : 'Back to Sign In',
+                    ),
+                    _ForgotForm(
+                      formKey: _formKey,
+                      emailController: _emailController,
+                      emailValidator: _validateEmail,
+                      isSubmitting: _isSubmitting,
+                      requestSent: _requestSent,
+                      onSubmit: _submit,
+                      onBack: _backToSignIn,
+                      changePassword: widget.changePassword,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -96,48 +122,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       ),
     );
   }
-}
-
-class _ForgotHeader extends StatelessWidget {
-  const _ForgotHeader({required this.onBack});
-
-  final VoidCallback onBack;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    height: 150,
-    padding: const EdgeInsets.fromLTRB(16, 9, 20, 16),
-    decoration: ClicksoneColors.headerDecoration,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        IconButton(
-          onPressed: onBack,
-          tooltip: 'Back to Sign In',
-          style: IconButton.styleFrom(
-            backgroundColor: Colors.white.withValues(alpha: 0.12),
-            foregroundColor: Colors.white,
-          ),
-          icon: const Icon(AppIcons.back, size: 18),
-        ),
-        const Spacer(),
-        const Text(
-          'Forgot Password',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 3),
-        const Text(
-          "We'll send a reset link to your email",
-          style: TextStyle(color: Color(0xFFD2CBE3), fontSize: 10),
-        ),
-      ],
-    ),
-  );
 }
 
 class _ForgotForm extends StatelessWidget {
@@ -149,8 +133,10 @@ class _ForgotForm extends StatelessWidget {
     required this.requestSent,
     required this.onSubmit,
     required this.onBack,
+    required this.changePassword,
   });
 
+  final bool changePassword;
   final GlobalKey<FormState> formKey;
   final TextEditingController emailController;
   final String? Function(String?) emailValidator;
@@ -161,7 +147,7 @@ class _ForgotForm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(22, 16, 22, 30),
+    padding: const EdgeInsets.fromLTRB(24, 22, 24, 24),
     child: Form(
       key: formKey,
       child: Column(
@@ -169,8 +155,8 @@ class _ForgotForm extends StatelessWidget {
         children: [
           Center(
             child: Container(
-              width: 100,
-              height: 100,
+              width: 108,
+              height: 108,
               decoration: BoxDecoration(
                 color: context.colors.isDark
                     ? context.colors.primarySoft
@@ -184,22 +170,27 @@ class _ForgotForm extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 20),
           Text(
-            'Enter your email address',
+            changePassword
+                ? 'Enter your account email'
+                : 'Enter your email address',
             style: TextStyle(
               color: context.colors.text,
-              fontSize: 12,
+              fontSize: 17,
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 6),
           Text(
-            "We'll send a secure link to reset your password.",
-            style: TextStyle(color: context.colors.mutedText, fontSize: 10),
+            changePassword
+                ? "We'll send a secure link to set a new password."
+                : "We'll send a secure link to reset your password.",
+            style: TextStyle(color: context.colors.mutedText, fontSize: 14),
           ),
           const SizedBox(height: 20),
           AuthField(
+            fillColor: context.colors.surface,
             controller: emailController,
             hintText: 'Enter email address',
             prefixIcon: AppIcons.emailOutline,
@@ -214,25 +205,30 @@ class _ForgotForm extends StatelessWidget {
                 color: context.colors.isDark
                     ? context.colors.success
                     : const Color(0xFF247A58),
-                fontSize: 10,
+                fontSize: 13,
               ),
             ),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           GradientButton(
-            label: isSubmitting ? 'Sending...' : 'Send Reset Link',
+            label: isSubmitting ? 'Sending' : 'Send Reset Link',
             icon: AppIcons.forward,
+            loading: isSubmitting,
             onPressed: isSubmitting ? null : onSubmit,
           ),
           const SizedBox(height: 8),
           Center(
-            child: TextButton(
+            child: TextButton.icon(
               onPressed: onBack,
-              child: Text(
-                '← Back to Sign In',
-                style: TextStyle(
-                  color: context.colors.accentText,
-                  fontSize: 10,
+              style: TextButton.styleFrom(
+                foregroundColor: context.colors.accentText,
+              ),
+              icon: const Icon(AppIcons.back, size: 18),
+              label: Text(
+                changePassword ? 'Back to Settings' : 'Back to Sign In',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),

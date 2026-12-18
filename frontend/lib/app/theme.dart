@@ -20,10 +20,7 @@ abstract final class ClicksoneColors {
     stops: [0, 0.38, 0.7, 1],
   );
 
-  static const headerDecoration = BoxDecoration(
-    gradient: headerGradient,
-    borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
-  );
+  static const headerDecoration = BoxDecoration(gradient: headerGradient);
 }
 
 abstract final class ClicksoneTheme {

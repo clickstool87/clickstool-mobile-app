@@ -48,7 +48,10 @@ class SettingsScreen extends StatelessWidget {
   void _openChangePassword(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ForgotPasswordScreen(authRepository: authRepository),
+        builder: (_) => ForgotPasswordScreen(
+          authRepository: authRepository,
+          changePassword: true,
+        ),
       ),
     );
   }

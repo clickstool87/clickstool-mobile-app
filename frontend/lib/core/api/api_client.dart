@@ -165,10 +165,12 @@ class ApiClient {
           ? <String, dynamic>{}
           : jsonDecode(response.body);
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        final message =
-            decoded is Map<String, dynamic> && decoded['detail'] is String
-            ? decoded['detail'] as String
-            : 'The API request failed.';
+        final detail = decoded is Map<String, dynamic>
+            ? decoded['detail']
+            : null;
+        final message = detail is String
+            ? detail
+            : validationMessage(detail) ?? 'The API request failed.';
         throw ApiException(message, statusCode: response.statusCode);
       }
       return decoded;
@@ -194,4 +196,37 @@ String _validatedBaseUrl(String value) {
     throw StateError('Release builds require an HTTPS API_BASE_URL.');
   }
   return normalized;
+}
+
+/// FastAPI's 422 answer is a list of field problems; this turns the first
+/// one into a sentence such as "Password must be at least 8 characters."
+String? validationMessage(Object? detail) {
+  if (detail is! List || detail.isEmpty || detail.first is! Map) return null;
+  final problem = detail.first as Map;
+  final loc = problem['loc'];
+  final field = loc is List && loc.isNotEmpty ? '${loc.last}' : '';
+  final name = switch (field) {
+    'email' => 'Email',
+    'password' || 'new_password' => 'Password',
+    'name' => 'Name',
+    'code' => 'Code',
+    'body' => 'Message',
+    _ => field.isEmpty ? '' : field[0].toUpperCase() + field.substring(1),
+  };
+  final ctx = problem['ctx'];
+  final type = '${problem['type'] ?? ''}';
+  if (field == 'email') return 'Enter a valid email address.';
+  if (type == 'missing') return '$name is required.';
+  if (type == 'string_too_short' && ctx is Map) {
+    final min = ctx['min_length'];
+    return min == 1
+        ? '$name cannot be empty.'
+        : '$name must be at least $min characters.';
+  }
+  if (type == 'string_too_long' && ctx is Map) {
+    return '$name must be at most ${ctx['max_length']} characters.';
+  }
+  final msg = '${problem['msg'] ?? ''}'.replaceFirst('Value error, ', '');
+  if (msg.isEmpty) return null;
+  return name.isEmpty ? msg : '$name: $msg';
 }
