@@ -7,11 +7,10 @@ import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:video_player/video_player.dart';
 
-/// The first eligible guest start can open the usual sign-in route.
+/// Plays the first-launch intro before revealing the existing welcome screen.
 class ApexIntroGate extends StatefulWidget {
   const ApexIntroGate({
     required this.welcome,
-    required this.signIn,
     this.claimFirstOpen,
     this.createController,
     this.playbackOrder,
@@ -19,7 +18,6 @@ class ApexIntroGate extends StatefulWidget {
   });
 
   final Widget welcome;
-  final Widget signIn;
 
   @visibleForTesting
   final Future<bool> Function()? claimFirstOpen;
@@ -100,7 +98,7 @@ class ApexIntroController extends VideoPlayerController {
   Widget buildSurface() => VideoPlayer(this);
 }
 
-enum _IntroPhase { checking, playing, handingOff, welcome }
+enum _IntroPhase { checking, playing, welcome }
 
 class _ApexIntroGateState extends State<ApexIntroGate>
     with WidgetsBindingObserver {
@@ -117,7 +115,6 @@ class _ApexIntroGateState extends State<ApexIntroGate>
   bool _surfaceAttached = false;
   bool _showFrame = false;
   bool _muted = false;
-  bool _pushedSignIn = false;
 
   bool get _isMobile =>
       !kIsWeb &&
@@ -136,7 +133,7 @@ class _ApexIntroGateState extends State<ApexIntroGate>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_phase == _IntroPhase.welcome || _phase == _IntroPhase.handingOff) {
+    if (_phase == _IntroPhase.welcome) {
       return;
     }
     if ((!_isMobile && widget.createController == null) ||
@@ -181,7 +178,7 @@ class _ApexIntroGateState extends State<ApexIntroGate>
         return;
       }
       if (MediaQuery.disableAnimationsOf(context) || !_foreground) {
-        _finish(discardVideo: true);
+        _finish();
         return;
       }
 
@@ -197,7 +194,7 @@ class _ApexIntroGateState extends State<ApexIntroGate>
       debugPrint('Apex intro unavailable: ${error.runtimeType}');
       if (!mounted) return;
       if (_phase == _IntroPhase.playing) {
-        _finish(discardVideo: true);
+        _finish();
       } else if (_phase == _IntroPhase.checking) {
         setState(() => _phase = _IntroPhase.welcome);
       }
@@ -213,10 +210,7 @@ class _ApexIntroGateState extends State<ApexIntroGate>
 
   void _armStartupDeadline() {
     _timeout?.cancel();
-    _timeout = Timer(
-      const Duration(seconds: 6),
-      () => _finish(discardVideo: true),
-    );
+    _timeout = Timer(const Duration(seconds: 6), _finish);
   }
 
   /// Opens each asset in turn until one initializes; with none, hands off.
@@ -253,16 +247,13 @@ class _ApexIntroGateState extends State<ApexIntroGate>
       if (!_playing || _player != player) return;
       _timeout?.cancel();
       final remaining = player.value.duration - (from ?? Duration.zero);
-      _timeout = Timer(
-        remaining + const Duration(seconds: 5),
-        () => _finish(discardVideo: true),
-      );
+      _timeout = Timer(remaining + const Duration(seconds: 5), _finish);
       _surfaceAttached = true;
       _watchProgress(player);
       await _playIfForeground();
       return;
     }
-    if (_playing) _finish(discardVideo: true);
+    if (_playing) _finish();
   }
 
   /// Some decoders accept a stream they cannot keep up with: the position
@@ -295,7 +286,7 @@ class _ApexIntroGateState extends State<ApexIntroGate>
     } else if (_fallbacks.isNotEmpty) {
       unawaited(_fallBack(player));
     } else {
-      _finish(discardVideo: true);
+      _finish();
     }
   }
 
@@ -343,7 +334,7 @@ class _ApexIntroGateState extends State<ApexIntroGate>
     try {
       await _player?.play();
     } on Object {
-      if (_phase == _IntroPhase.playing) _finish(discardVideo: true);
+      if (_phase == _IntroPhase.playing) _finish();
     }
   }
 
@@ -372,9 +363,7 @@ class _ApexIntroGateState extends State<ApexIntroGate>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      if (_phase == _IntroPhase.handingOff) {
-        _scheduleSignIn();
-      } else if (_phase == _IntroPhase.playing) {
+      if (_phase == _IntroPhase.playing) {
         unawaited(_playIfForeground());
       } else {
         _start();
@@ -385,7 +374,7 @@ class _ApexIntroGateState extends State<ApexIntroGate>
         final player = _player;
         if (_surfaceAttached && player != null) unawaited(_pause(player));
       } else {
-        _finish(discardVideo: true);
+        _finish();
       }
     }
   }
@@ -397,7 +386,7 @@ class _ApexIntroGateState extends State<ApexIntroGate>
     if (value.hasError && _fallbacks.isNotEmpty) {
       unawaited(_fallBack(player));
     } else if (value.hasError || value.isCompleted) {
-      _finish(discardVideo: value.hasError);
+      _finish();
     } else if (!_showFrame && value.position > Duration.zero) {
       setState(() => _showFrame = true);
     }
@@ -410,28 +399,15 @@ class _ApexIntroGateState extends State<ApexIntroGate>
     try {
       await player.setVolume(_muted ? 0 : 1);
     } on Object {
-      if (_phase == _IntroPhase.playing) _finish(discardVideo: true);
+      if (_phase == _IntroPhase.playing) _finish();
     }
   }
 
-  void _finish({bool discardVideo = false}) {
-    if (!mounted ||
-        _phase == _IntroPhase.handingOff ||
-        _phase == _IntroPhase.welcome) {
-      return;
-    }
-    setState(() => _phase = _IntroPhase.handingOff);
-    _timeout?.cancel();
-    _watchdog?.cancel();
+  void _finish() {
+    if (!mounted || _phase == _IntroPhase.welcome) return;
+    setState(() => _phase = _IntroPhase.welcome);
+    _releasePlayer();
     _restorePresentation();
-
-    final player = _player;
-    if (discardVideo || player == null || !_ready) {
-      _releasePlayer();
-    } else {
-      unawaited(_pause(player));
-    }
-    _scheduleSignIn();
   }
 
   Future<void> _pause(ApexIntroController player) async {
@@ -440,55 +416,6 @@ class _ApexIntroGateState extends State<ApexIntroGate>
     } on Object {
       // Route cleanup releases the native player even when pause fails.
     }
-  }
-
-  void _scheduleSignIn() {
-    if (!_foreground || _pushedSignIn) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_foreground || _pushedSignIn) return;
-      if (ModalRoute.isCurrentOf(context) != true) {
-        _showWelcome();
-        return;
-      }
-      _pushedSignIn = true;
-      final duration = MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 240);
-      final route = PageRouteBuilder<void>(
-        transitionDuration: duration,
-        reverseTransitionDuration: duration,
-        pageBuilder: (_, _, _) => widget.signIn,
-        transitionsBuilder: (_, animation, _, child) =>
-            FadeTransition(opacity: animation, child: child),
-      );
-      // SignInScreen pops its route when authentication succeeds.
-      final closed = Navigator.of(context).push<void>(route);
-      final animation = route.animation;
-      void onTransition(AnimationStatus status) {
-        if (status == AnimationStatus.completed) {
-          animation?.removeStatusListener(onTransition);
-          if (mounted) _showWelcome();
-        }
-      }
-
-      if (animation != null && !animation.isCompleted) {
-        animation.addStatusListener(onTransition);
-      } else {
-        _showWelcome();
-      }
-      unawaited(
-        closed.whenComplete(() {
-          animation?.removeStatusListener(onTransition);
-          if (mounted && _phase == _IntroPhase.handingOff) _showWelcome();
-        }),
-      );
-    });
-    WidgetsBinding.instance.ensureVisualUpdate();
-  }
-
-  void _showWelcome() {
-    setState(() => _phase = _IntroPhase.welcome);
-    _releasePlayer();
   }
 
   void _releasePlayer() {
