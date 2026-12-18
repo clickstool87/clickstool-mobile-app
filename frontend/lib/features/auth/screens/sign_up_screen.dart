@@ -261,7 +261,7 @@ class _SignUpHeader extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                BrandMark(compact: true),
+                BrandMark(compact: true, emblem: true),
                 SizedBox(height: 14),
                 Text(
                   'Create your account',

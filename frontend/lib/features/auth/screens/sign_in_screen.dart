@@ -298,7 +298,7 @@ class _Header extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const BrandMark(compact: true),
+                  const BrandMark(compact: true, emblem: true),
                   const SizedBox(height: 14),
                   Text(
                     signUp ? 'Create your account' : 'Welcome back',

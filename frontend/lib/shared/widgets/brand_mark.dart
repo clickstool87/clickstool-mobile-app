@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
 
-/// The purple "C" logo. [compact] is the size on the auth headers.
+/// The auth brand mark. [compact] is the size on auth headers; [emblem]
+/// opts the ClicksOne artwork in for the updated auth screens.
 class BrandMark extends StatelessWidget {
-  const BrandMark({this.compact = false, super.key});
+  const BrandMark({this.compact = false, this.emblem = false, super.key});
 
   final bool compact;
+  final bool emblem;
 
   @override
   Widget build(BuildContext context) {
@@ -26,17 +28,26 @@ class BrandMark extends StatelessWidget {
       child: SizedBox(
         width: size,
         height: size,
-        child: Center(
-          child: Text(
-            'C',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: compact ? 26 : 48,
-              fontWeight: FontWeight.w700,
-              height: 1,
-            ),
-          ),
-        ),
+        child: emblem
+            ? Padding(
+                padding: EdgeInsets.all(compact ? 8 : 14),
+                child: Image.asset(
+                  'assets/brand/clicksone-emblem.png',
+                  semanticLabel: 'ClicksOne emblem',
+                  fit: BoxFit.contain,
+                ),
+              )
+            : Center(
+                child: Text(
+                  'C',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: compact ? 26 : 48,
+                    fontWeight: FontWeight.w700,
+                    height: 1,
+                  ),
+                ),
+              ),
       ),
     );
   }

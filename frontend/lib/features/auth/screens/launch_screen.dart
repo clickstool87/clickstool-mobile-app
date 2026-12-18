@@ -79,7 +79,7 @@ class LaunchScreen extends StatelessWidget {
                   child: Column(
                     children: [
                       const Spacer(flex: 4),
-                      const BrandMark(),
+                      const BrandMark(emblem: true),
                       const SizedBox(height: 24),
                       const ClicksoneWordmark(),
                       const Spacer(flex: 5),
