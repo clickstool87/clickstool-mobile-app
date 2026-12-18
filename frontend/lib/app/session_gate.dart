@@ -9,7 +9,6 @@ import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/firebase_auth_repository.dart';
 import '../features/auth/models/auth_session.dart';
 import '../features/auth/screens/launch_screen.dart';
-import '../features/auth/screens/sign_in_screen.dart';
 import '../features/messages/data/firestore_notifications.dart';
 import '../features/messages/data/messages_repository.dart';
 import '../features/messages/models/app_notification.dart';
@@ -30,7 +29,7 @@ class SessionGate extends StatefulWidget {
 
   /// Replaces the first-launch intro for a guest start, for tests.
   @visibleForTesting
-  final Widget Function(Widget welcome, Widget signIn)? introBuilder;
+  final Widget Function(Widget welcome)? introBuilder;
 
   @override
   State<SessionGate> createState() => _SessionGateState();
@@ -108,14 +107,9 @@ class _SessionGateState extends State<SessionGate> {
       onAuthenticated: _authenticated,
     );
     if (!_openedAsGuest) return welcome;
-    final signIn = SignInScreen(
-      authRepository: auth,
-      sessionStore: widget.sessionStore,
-      onAuthenticated: _authenticated,
-    );
     final intro = widget.introBuilder;
-    if (intro != null) return intro(welcome, signIn);
-    return ApexIntroGate(welcome: welcome, signIn: signIn);
+    if (intro != null) return intro(welcome);
+    return ApexIntroGate(welcome: welcome);
   }
 }
 

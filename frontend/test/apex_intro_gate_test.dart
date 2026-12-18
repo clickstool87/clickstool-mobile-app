@@ -98,7 +98,6 @@ Future<void> _mount(
         playbackOrder: () async =>
             order ?? const [ApexIntroController.fullHdAsset],
         welcome: const Text('Existing welcome'),
-        signIn: const Text('Existing sign in'),
       ),
     ),
   );
@@ -134,18 +133,15 @@ void main() {
         position: const Duration(milliseconds: 7950),
       );
       await tester.pump();
-      expect(find.text('Existing sign in'), findsNothing);
+      expect(find.text('Existing welcome'), findsNothing);
       clip.value = clip.value.copyWith(
         position: const Duration(seconds: 8),
         isCompleted: true,
       );
-      await tester.pumpAndSettle();
-      expect(clip.released, isTrue);
-      expect(find.text('Existing sign in'), findsOneWidget);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
+      await tester.pump();
       expect(find.text('Existing welcome'), findsOneWidget);
       expect(find.byKey(_film), findsNothing);
+      expect(clip.released, isTrue);
 
       await tester.pumpWidget(const SizedBox.shrink());
       final nextClip = _Clip();
@@ -157,7 +153,7 @@ void main() {
   );
 
   testWidgets(
-    'Skip during initialization releases the player and opens sign in',
+    'Skip during initialization releases the player and opens welcome',
     (tester) async {
       final waiting = Completer<void>();
       final clip = _Clip(initialization: waiting.future);
@@ -168,7 +164,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(clip.starts, 0);
       expect(clip.released, isTrue);
-      expect(find.text('Existing sign in'), findsOneWidget);
+      expect(find.text('Existing welcome'), findsOneWidget);
     },
   );
 
@@ -184,55 +180,55 @@ void main() {
     },
   );
 
-  testWidgets('backgrounding disposes the player and routes after resume', (
-    tester,
-  ) async {
-    final clip = _Clip();
-    await _mount(tester, clip, claim: _firstOpen);
+  testWidgets(
+    'backgrounding disposes the player and restores welcome on resume',
+    (tester) async {
+      final clip = _Clip();
+      await _mount(tester, clip, claim: _firstOpen);
 
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    await tester.pumpAndSettle();
-    expect(clip.paused, isTrue);
-    expect(clip.released, isFalse);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-    await tester.pumpAndSettle();
-    expect(clip.released, isTrue);
-    expect(find.text('Existing sign in'), findsNothing);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pumpAndSettle();
+      expect(clip.paused, isTrue);
+      expect(clip.released, isFalse);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      await tester.pumpAndSettle();
+      expect(clip.released, isTrue);
 
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pumpAndSettle();
-    expect(find.text('Existing sign in'), findsOneWidget);
-    expect(clip.starts, 1);
-  });
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('Existing welcome'), findsOneWidget);
+      expect(clip.starts, 1);
+    },
+  );
 
-  testWidgets('a decoder error still hands off to sign in', (tester) async {
+  testWidgets('a decoder error still hands off to welcome', (tester) async {
     final clip = _Clip();
     await _mount(tester, clip, claim: _firstOpen);
     clip.value = const VideoPlayerValue.erroneous('decoder error');
     await tester.pumpAndSettle();
     expect(clip.released, isTrue);
-    expect(find.text('Existing sign in'), findsOneWidget);
+    expect(find.text('Existing welcome'), findsOneWidget);
   });
 
-  testWidgets('a startup deadline still hands off to sign in', (tester) async {
+  testWidgets('a startup deadline still hands off to welcome', (tester) async {
     final waiting = Completer<void>();
     final clip = _Clip(initialization: waiting.future);
     await _mount(tester, clip, claim: _firstOpen);
     await tester.pump(const Duration(seconds: 7));
     await tester.pumpAndSettle();
     expect(clip.released, isTrue);
-    expect(find.text('Existing sign in'), findsOneWidget);
+    expect(find.text('Existing welcome'), findsOneWidget);
     waiting.complete();
     await tester.pumpAndSettle();
     expect(clip.starts, 0);
   });
 
-  testWidgets('reduced motion opens sign in without playing the film', (
+  testWidgets('reduced motion opens welcome without playing the film', (
     tester,
   ) async {
     final clip = _Clip();
     await _mount(tester, clip, claim: _firstOpen, reduceMotion: true);
-    expect(find.text('Existing sign in'), findsOneWidget);
+    expect(find.text('Existing welcome'), findsOneWidget);
     expect(clip.starts, 0);
     await clip.dispose();
   });
@@ -300,7 +296,7 @@ void main() {
       expect(master.starts, 0);
       expect(cut.starts, 1);
       expect(find.byKey(_film), findsOneWidget);
-      expect(find.text('Existing sign in'), findsNothing);
+      expect(find.text('Existing welcome'), findsNothing);
 
       cut.value = cut.value.copyWith(
         position: const Duration(seconds: 8),
@@ -308,7 +304,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(cut.released, isTrue);
-      expect(find.text('Existing sign in'), findsOneWidget);
+      expect(find.text('Existing welcome'), findsOneWidget);
     });
 
     testWidgets('a decoder error while playing continues on the 720p cut', (
@@ -333,7 +329,7 @@ void main() {
       expect(cut.starts, 1);
       // The muted choice carries over to the replacement player.
       expect(cut.volumeChanges, [0]);
-      expect(find.text('Existing sign in'), findsNothing);
+      expect(find.text('Existing welcome'), findsNothing);
       expect(find.byKey(_film), findsOneWidget);
     });
 
@@ -354,10 +350,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(master.released, isTrue);
       expect(cut.starts, 1);
-      expect(find.text('Existing sign in'), findsNothing);
+      expect(find.text('Existing welcome'), findsNothing);
     });
 
-    testWidgets('a stall just before the end hands off to sign in', (
+    testWidgets('a stall just before the end hands off to welcome', (
       tester,
     ) async {
       final clip = _Clip();
@@ -367,7 +363,7 @@ void main() {
       );
       await tester.pump(const Duration(seconds: 3));
       await tester.pumpAndSettle();
-      expect(find.text('Existing sign in'), findsOneWidget);
+      expect(find.text('Existing welcome'), findsOneWidget);
       expect(clip.released, isTrue);
     });
 
@@ -388,7 +384,7 @@ void main() {
       expect(cut.starts, 1);
     });
 
-    testWidgets('when every asset fails the guest lands on sign in', (
+    testWidgets('when every asset fails the guest lands on welcome', (
       tester,
     ) async {
       final master = _Clip(asset: fullHd, failToOpen: true);
@@ -403,7 +399,7 @@ void main() {
       expect(master.released, isTrue);
       expect(cut.released, isTrue);
       expect(find.byKey(_film), findsNothing);
-      expect(find.text('Existing sign in'), findsOneWidget);
+      expect(find.text('Existing welcome'), findsOneWidget);
     });
   });
 
@@ -423,11 +419,10 @@ void main() {
           SessionGate(
             api: fakeApi(),
             sessionStore: store,
-            introBuilder: (welcome, signIn) {
+            introBuilder: (welcome) {
               onIntro();
               return ApexIntroGate(
                 welcome: welcome,
-                signIn: signIn,
                 claimFirstOpen: claim,
                 createController: (_) => clip,
                 playbackOrder: () async => const [
@@ -441,26 +436,51 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('first-time guest: intro, then Sign In', (tester) async {
-      final clip = _Clip();
-      var intros = 0;
-      await mountSession(
-        tester,
-        SessionStore(memoryOnly: true),
-        claim: _firstOpen,
-        clip: clip,
-        onIntro: () => intros++,
-      );
-      expect(intros, greaterThan(0));
-      expect(clip.starts, 1);
-      expect(find.byKey(_film), findsOneWidget);
+    testWidgets(
+      'first-time guest: launch appears on the first completion frame',
+      (tester) async {
+        final clip = _Clip();
+        var intros = 0;
+        await mountSession(
+          tester,
+          SessionStore(memoryOnly: true),
+          claim: _firstOpen,
+          clip: clip,
+          onIntro: () => intros++,
+        );
+        expect(intros, greaterThan(0));
+        expect(clip.starts, 1);
+        expect(find.byKey(_film), findsOneWidget);
 
-      await tester.tap(find.text('Skip'));
-      await tester.pumpAndSettle();
-      expect(find.byType(SignInScreen), findsOneWidget);
-      expect(find.text('Welcome back'), findsOneWidget);
-      expect(clip.released, isTrue);
-    });
+        clip.value = clip.value.copyWith(
+          position: const Duration(milliseconds: 7999),
+        );
+        await tester.pump();
+        expect(find.byType(LaunchScreen), findsNothing);
+
+        clip.value = clip.value.copyWith(
+          position: const Duration(seconds: 8),
+          isCompleted: true,
+        );
+        await tester.pump();
+        expect(find.byType(LaunchScreen), findsOneWidget);
+        expect(find.byType(SignInScreen, skipOffstage: false), findsNothing);
+        expect(clip.released, isTrue);
+
+        await tester.pump(const Duration(seconds: 3));
+        expect(find.byType(LaunchScreen), findsOneWidget);
+        expect(find.byType(SignInScreen, skipOffstage: false), findsNothing);
+
+        await tester.tap(find.text('Get Started'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SignInScreen), findsOneWidget);
+        expect(find.text('Welcome back'), findsOneWidget);
+
+        await tester.tap(find.text('Sign Up'));
+        await tester.pumpAndSettle();
+        expect(find.text('Create Account'), findsOneWidget);
+      },
+    );
 
     testWidgets('returning guest: the usual launch screen, no film', (
       tester,
