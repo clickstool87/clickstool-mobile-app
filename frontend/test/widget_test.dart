@@ -7,6 +7,10 @@ import 'package:clicksone_app/app/theme.dart';
 import 'package:clicksone_app/features/messages/screens/conversation_detail_screen.dart';
 import 'package:clicksone_app/features/messages/screens/messages_inbox_screen.dart';
 import 'package:clicksone_app/features/profile/screens/profile_screen.dart';
+import 'package:clicksone_app/features/auth/data/auth_repository.dart';
+import 'package:clicksone_app/features/auth/screens/reset_password_screen.dart';
+import 'package:clicksone_app/features/auth/validation/password_validator.dart';
+import 'package:clicksone_app/core/api/api_client.dart';
 import 'package:clicksone_app/shared/widgets/gradient_button.dart';
 
 void main() {
@@ -89,6 +93,53 @@ void main() {
     await tester.tap(find.byTooltip('Show password'));
     await tester.pump();
     expect(tester.widget<EditableText>(passwordField).obscureText, isFalse);
+  });
+
+  testWidgets('Sign Up shows live password strength and requirements', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const ClicksoneApp(testMode: true));
+    await tester.tap(find.text('Get Started'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign Up'));
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(2), 'Ab1!');
+    await tester.pump();
+    expect(find.text('Medium'), findsOneWidget);
+    expect(find.text('8 characters'), findsOneWidget);
+    expect(find.text('uppercase'), findsOneWidget);
+    expect(find.text('special character'), findsOneWidget);
+
+    await tester.enterText(fields.at(2), 'Abcdef1!');
+    await tester.pump();
+    expect(find.text('Strong'), findsOneWidget);
+
+    await tester.enterText(fields.at(3), 'Different1!');
+    await tester.pump();
+    expect(find.text('Passwords do not match'), findsOneWidget);
+  });
+
+  testWidgets('Reset Password uses the same live strength guidance', (
+    tester,
+  ) async {
+    final auth = ApiAuthRepository(ApiClient(baseUrl: 'http://test'));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ResetPasswordScreen(
+          email: 'person@example.com',
+          authRepository: auth,
+        ),
+      ),
+    );
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(1), 'weak');
+    await tester.pump();
+    expect(find.text('Weak'), findsOneWidget);
+    expect(passwordPolicy('Abcdef1!').isValid, isTrue);
+    expect(passwordPolicy('Abcdef1!').strength, 'Strong');
   });
 
   testWidgets('Forgot Password validates email and returns to Sign In', (

@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +9,9 @@ import '../../../core/theme/app_colors.dart';
 import '../../messages/data/messages_repository.dart';
 import '../../messages/widgets/notification_bell.dart';
 import '../../profile/data/profile_repository.dart';
+import '../../services/data/services_data.dart';
+import '../../services/models/service_model.dart';
+import '../../services/screens/service_detail_screen.dart';
 import '../services/assistant_service.dart';
 import '../widgets/apex_scene.dart';
 
@@ -93,6 +97,41 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  Future<void> _openSpecialist(HomeSpecialist specialist) async {
+    final service = servicesData.firstWhere(
+      (item) => item.characterName == specialist.name,
+    );
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Close ${specialist.name} services',
+      barrierColor: Colors.transparent,
+      pageBuilder: (context, animation, secondaryAnimation) => Stack(
+        fit: StackFit.expand,
+        children: [
+          BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+            child: ColoredBox(color: Colors.black.withValues(alpha: 0.26)),
+          ),
+          Center(
+            child: _SpecialistPopup(
+              specialist: specialist,
+              service: service,
+              onOpenServices: () {
+                Navigator.of(context).pop();
+                Navigator.of(this.context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => ServiceDetailScreen(service: service),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _scroll.dispose();
@@ -172,7 +211,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      const _SpecialistGrid(),
+                      _SpecialistGrid(onTap: _openSpecialist),
                     ],
                   ),
                 ),
@@ -248,57 +287,189 @@ class _HomeHeader extends StatelessWidget {
 }
 
 class _SpecialistGrid extends StatelessWidget {
-  const _SpecialistGrid();
+  const _SpecialistGrid({required this.onTap});
 
-  Widget _row(Iterable<HomeSpecialist> specialists) => Row(
+  final ValueChanged<HomeSpecialist> onTap;
+
+  Widget _row(
+    BuildContext context,
+    List<HomeSpecialist> specialists,
+    int rowIndex,
+  ) {
+    final lastRow = specialists.length < 5;
+    return Padding(
+      key: ValueKey('specialist-row-$rowIndex'),
+      padding: EdgeInsets.symmetric(horizontal: lastRow ? 10 : 0),
+      child: Row(
+        children: [
+          for (final specialist in specialists)
+            Expanded(
+              child: _SpecialistTile(
+                specialist: specialist,
+                onTap: () => onTap(specialist),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    key: const ValueKey('home-specialists'),
     children: [
-      for (final specialist in specialists)
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 46),
-                child: Semantics(
-                  key: ValueKey('home-specialist-${specialist.name}'),
-                  label: specialist.name,
-                  image: true,
-                  child: AspectRatio(
-                    aspectRatio: 1,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: specialist.color, width: 2),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(2),
-                        child: ClipOval(
-                          child: Image.asset(
-                            specialist.asset,
-                            fit: BoxFit.cover,
-                            excludeFromSemantics: true,
-                          ),
-                        ),
+      _row(context, homeSpecialists.sublist(0, 5), 0),
+      const SizedBox(height: 12),
+      _row(context, homeSpecialists.sublist(5, 10), 1),
+      const SizedBox(height: 12),
+      _row(context, homeSpecialists.sublist(10), 2),
+    ],
+  );
+}
+
+class _SpecialistTile extends StatelessWidget {
+  const _SpecialistTile({required this.specialist, required this.onTap});
+
+  final HomeSpecialist specialist;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: specialist.name,
+    hint: 'Open ${specialist.name} services',
+    child: InkWell(
+      key: ValueKey('home-specialist-${specialist.name}'),
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 48, maxHeight: 48),
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: specialist.color, width: 2),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: ClipOval(
+                      child: Image.asset(
+                        specialist.asset,
+                        fit: BoxFit.cover,
+                        excludeFromSemantics: true,
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
+            const SizedBox(height: 4),
+            Text(
+              specialist.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: context.colors.text,
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
         ),
-    ],
+      ),
+    ),
   );
+}
+
+class _SpecialistPopup extends StatelessWidget {
+  const _SpecialistPopup({
+    required this.specialist,
+    required this.service,
+    required this.onOpenServices,
+  });
+
+  final HomeSpecialist specialist;
+  final ServiceModel service;
+  final VoidCallback onOpenServices;
 
   @override
-  Widget build(BuildContext context) => Column(
-    key: const ValueKey('home-specialists'),
-    children: [
-      _row(homeSpecialists.take(7)),
-      const SizedBox(height: 9),
-      _row(homeSpecialists.skip(7)),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Material(
+      color: Colors.transparent,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 300),
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1A0D24).withValues(alpha: 0.96),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: specialist.color, width: 1.5),
+            boxShadow: [
+              BoxShadow(
+                color: specialist.color.withValues(alpha: 0.35),
+                blurRadius: 28,
+                spreadRadius: 2,
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Align(
+                alignment: Alignment.topRight,
+                child: IconButton(
+                  tooltip: 'Close',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close, color: Colors.white),
+                ),
+              ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: AspectRatio(
+                  aspectRatio: 0.78,
+                  child: Image.asset(
+                    service.characterImage!,
+                    fit: BoxFit.cover,
+                    semanticLabel: '${specialist.name} artwork',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                service.title,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: colors.mutedText, fontSize: 13),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  key: ValueKey('view-${specialist.name}-services'),
+                  onPressed: onOpenServices,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: specialist.color,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                  ),
+                  child: Text('View ${specialist.name} Services'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _AssistantSheet extends StatefulWidget {

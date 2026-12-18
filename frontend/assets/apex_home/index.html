@@ -832,12 +832,14 @@ window.Apex = {
   thinking: () => { if (aiState){ aiState = 'thinking'; aiRun('thinking'); } }, // app sent the question to your AI backend
   answer: () => { if (aiState){ aiState = 'answer'; aiRun('answer'); } },       // answer arrived: Apex presents it
   closeAI: () => closeAI(),                                                   // sheet closed: Apex goes back to his day
+  zoomIn: () => setZoom(zLevel + 1),
+  zoomOut: () => setZoom(zLevel - 1),
   setSchedule: rows => { const s2 = toSched(rows); if (!s2.length) return false; SCH.length = 0; s2.forEach(x => SCH.push(x)); renderActivityChoices(); entryKey = null; if (M && !aiState) startSlot(); return true; },
   preview: hhmm => selectPreview(hhmm == null ? null : (+hhmm.slice(0, 2))*60 + (+hhmm.slice(3, 5))),
   status: () => ({activity: current && current.name_, station, time: fmt(nowMin()), live: previewMin == null, assistant: aiState})
 };
 [...document.querySelectorAll('#quick button')].forEach(b => b.onclick = () => ask(b.textContent));
-$('recenter').onclick = () => { orbitWant = 0; setZoom(0); };
+ $('recenter').onclick = () => { orbitWant = 0; setZoom(1); };
 $('zoom-in').onclick = () => setZoom(zLevel + 1);
 $('zoom-out').onclick = () => setZoom(zLevel - 1);
 
@@ -1103,7 +1105,7 @@ function pickAngle(look, fw, dist, h, cands){ if (!OBST) OBST = [hq, stage, dock
     camRay.set(look, off.normalize()); camRay.far = len; const hit = camRay.intersectObjects(OBST, true).find(h => h.distance > 0.7); const free = hit ? hit.distance : len + 1;
     if (!hit){ camFree = 99; return a; } if (free > bestHit){ bestHit = free; best = a; } }
   camFree = bestHit; return best; }
-const ZLEV = [{d: 26, p: 0.95}]; const camFollow = new THREE.Vector3(0, 0.8, 0); let zLevel = 0, levelT = 0, occT = 0; const _look = new THREE.Vector3();
+const ZLEV = [{d: 31, p: 0.9}, {d: 26, p: 0.95}, {d: 21, p: 1.0}, {d: 17, p: 1.04}]; const camFollow = new THREE.Vector3(0, 0.8, 0); let zLevel = 1, levelT = 1, occT = 0; const _look = new THREE.Vector3();
 const hidden = new Set(), occRay = new THREE.Raycaster();
 function updateOccluders(){ return;   // nothing is hidden any more; Apex shows as a silhouette when something is in front of him
  if (!OBST) OBST = [hq, stage, dock, ...TREES, ...Object.values(STATIONS).map(s => s.group).filter(Boolean)];
@@ -1116,7 +1118,16 @@ function updateOccluders(){ return;   // nothing is hidden any more; Apex shows 
       let tree = o; while (tree && !TREES.includes(tree)) tree = tree.parent; if (tree) now.add(tree); } }
   hidden.forEach(o => { if (!now.has(o)){ o.visible = true; hidden.delete(o); } });
   now.forEach(o => { o.visible = false; hidden.add(o); }); }
-function setZoom(l){ zLevel = Math.max(0, Math.min(ZLEV.length - 1, l)); }
+function setZoom(l){
+  zLevel = Math.max(0, Math.min(ZLEV.length - 1, l));
+  const zoomIn = $('zoom-in'), zoomOut = $('zoom-out');
+  if (zoomIn && zoomOut){
+    zoomIn.disabled = zLevel >= ZLEV.length - 1;
+    zoomOut.disabled = zLevel <= 0;
+    zoomIn.setAttribute('aria-disabled', String(zoomIn.disabled));
+    zoomOut.setAttribute('aria-disabled', String(zoomOut.disabled));
+  }
+}
 const STAFF_CLIPS = /idle_stand|listen_loop|attention_turn|think_loop|present_answer|return_to_task/;
 function apexExtras(name, dt, t){
   const wantStaff = name === 'power_check' && !walking ? 1 : 0; staffShow += (wantStaff - staffShow) * Math.min(1, dt*6);

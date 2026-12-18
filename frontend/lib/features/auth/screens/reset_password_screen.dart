@@ -9,6 +9,7 @@ import '../../../shared/widgets/auth_page_header.dart';
 import '../../../shared/widgets/gradient_button.dart';
 import '../data/auth_repository.dart';
 import '../validation/password_validator.dart';
+import '../widgets/password_strength_indicator.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
   const ResetPasswordScreen({
@@ -142,6 +143,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                           ? 'Password is required'
                           : validatePasswordPolicy(value),
                     ),
+                    PasswordStrengthIndicator(controller: _password),
                     const SizedBox(height: 12),
                     AuthField(
                       fillColor: context.colors.surface,
@@ -154,6 +156,26 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                       validator: (value) => value != _password.text
                           ? 'Passwords do not match'
                           : null,
+                    ),
+                    AnimatedBuilder(
+                      animation: Listenable.merge([_password, _confirm]),
+                      builder: (context, _) {
+                        final mismatch =
+                            _confirm.text.isNotEmpty &&
+                            _confirm.text != _password.text;
+                        return mismatch
+                            ? Padding(
+                                padding: const EdgeInsets.only(top: 5, left: 4),
+                                child: Text(
+                                  'Passwords do not match',
+                                  style: TextStyle(
+                                    color: context.colors.danger,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              )
+                            : const SizedBox.shrink();
+                      },
                     ),
                     const SizedBox(height: 18),
                     GradientButton(
