@@ -9,15 +9,25 @@ import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/firebase_auth_repository.dart';
 import '../features/auth/models/auth_session.dart';
 import '../features/auth/screens/launch_screen.dart';
+import '../features/auth/screens/sign_in_screen.dart';
 import '../features/messages/models/app_notification.dart';
-import '../shared/widgets/loading_dots.dart';
+import 'apex_intro_gate.dart';
 import 'app_shell.dart';
 
 class SessionGate extends StatefulWidget {
-  const SessionGate({required this.api, required this.sessionStore, super.key});
+  const SessionGate({
+    required this.api,
+    required this.sessionStore,
+    this.introBuilder,
+    super.key,
+  });
 
   final ApiClient api;
   final SessionStore sessionStore;
+
+  /// Replaces the first-launch intro for a guest start, for tests.
+  @visibleForTesting
+  final Widget Function(Widget welcome, Widget signIn)? introBuilder;
 
   @override
   State<SessionGate> createState() => _SessionGateState();
@@ -26,6 +36,7 @@ class SessionGate extends StatefulWidget {
 class _SessionGateState extends State<SessionGate> {
   String? _token;
   bool _loading = true;
+  bool _openedAsGuest = false;
 
   @override
   void initState() {
@@ -45,13 +56,17 @@ class _SessionGateState extends State<SessionGate> {
     if (mounted) {
       setState(() {
         _token = token;
+        _openedAsGuest = token == null;
         _loading = false;
       });
     }
   }
 
   void _authenticated(AuthSession session) {
-    setState(() => _token = session.accessToken);
+    setState(() {
+      _openedAsGuest = false;
+      _token = session.accessToken;
+    });
   }
 
   /// Logout: forget the stored session, then show the signed-out screen.
@@ -73,7 +88,7 @@ class _SessionGateState extends State<SessionGate> {
   @override
   Widget build(BuildContext context) {
     if (_loading) {
-      return const Scaffold(body: LoadingView());
+      return const ColoredBox(color: ApexIntroGate.background);
     }
     final auth = _authRepository;
     if (_token != null) {
@@ -84,11 +99,20 @@ class _SessionGateState extends State<SessionGate> {
         onSignOut: _signOut,
       );
     }
-    return LaunchScreen(
+    final welcome = LaunchScreen(
       authRepository: auth,
       sessionStore: widget.sessionStore,
       onAuthenticated: _authenticated,
     );
+    if (!_openedAsGuest) return welcome;
+    final signIn = SignInScreen(
+      authRepository: auth,
+      sessionStore: widget.sessionStore,
+      onAuthenticated: _authenticated,
+    );
+    final intro = widget.introBuilder;
+    if (intro != null) return intro(welcome, signIn);
+    return ApexIntroGate(welcome: welcome, signIn: signIn);
   }
 }
 
