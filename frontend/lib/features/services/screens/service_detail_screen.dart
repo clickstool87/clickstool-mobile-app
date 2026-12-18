@@ -8,7 +8,6 @@ import '../../orders/data/orders_repository.dart';
 import '../../orders/screens/order_confirm_sheet.dart';
 import '../../orders/screens/order_detail_screen.dart';
 import '../models/service_model.dart';
-import '../theme/service_colors.dart';
 import '../widgets/package_card.dart';
 import '../widgets/portfolio_preview.dart';
 import '../widgets/service_header.dart';
@@ -226,7 +225,8 @@ class _OrderButton extends StatelessWidget {
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
           backgroundColor: color,
-          foregroundColor: readableOn(color),
+          // White text on every colour, as in Figma.
+          foregroundColor: Colors.white,
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
