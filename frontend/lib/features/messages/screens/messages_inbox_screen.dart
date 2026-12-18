@@ -15,6 +15,7 @@ import 'conversation_detail_screen.dart';
 import 'notifications_screen.dart';
 import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/loading_dots.dart';
+import '../../../shared/widgets/keyboard.dart';
 
 class MessagesInboxScreen extends StatefulWidget {
   const MessagesInboxScreen({
@@ -296,6 +297,7 @@ class _SearchField extends StatelessWidget {
       child: TextField(
         key: const ValueKey('messages-search'),
         controller: controller,
+        onTapOutside: dismissKeyboard,
         onChanged: onChanged,
         textInputAction: TextInputAction.search,
         style: TextStyle(color: context.colors.text, fontSize: 14),

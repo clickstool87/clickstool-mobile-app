@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/icons/app_icons.dart';
 import '../../core/theme/app_colors.dart';
+import 'keyboard.dart';
 
 /// Text field for the sign-in, sign-up and password screens (Figma sizes).
 class AuthField extends StatelessWidget {
@@ -41,6 +42,7 @@ class AuthField extends StatelessWidget {
       keyboardType: keyboardType,
       obscureText: obscureText,
       validator: validator,
+      onTapOutside: dismissKeyboard,
       textInputAction: obscureText
           ? TextInputAction.done
           : TextInputAction.next,

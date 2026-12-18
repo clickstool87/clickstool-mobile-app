@@ -8,6 +8,7 @@ import '../data/orders_repository.dart';
 import '../models/service_order.dart';
 import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/loading_dots.dart';
+import '../../../shared/widgets/keyboard.dart';
 
 /// Order Now: shows the chosen package and asks for the brief, then places
 /// the order. Pops with the new [ServiceOrder], or null if closed.
@@ -149,6 +150,7 @@ class _OrderConfirmSheetState extends State<OrderConfirmSheet> {
                 TextField(
                   key: const ValueKey('order-requirements'),
                   controller: _requirements,
+                  onTapOutside: dismissKeyboard,
                   minLines: 3,
                   maxLines: 6,
                   maxLength: maxRequirements,

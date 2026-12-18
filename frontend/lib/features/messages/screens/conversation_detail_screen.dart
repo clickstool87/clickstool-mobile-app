@@ -10,6 +10,7 @@ import '../models/conversation.dart';
 import '../widgets/messages_header.dart';
 import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/loading_dots.dart';
+import '../../../shared/widgets/keyboard.dart';
 
 /// One message as the chat shows it.
 class ChatMessage {
@@ -428,87 +429,99 @@ class _Composer extends StatelessWidget {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'Attach file',
-                onPressed: onAttach,
-                style: IconButton.styleFrom(
-                  backgroundColor: colors.primarySoft,
+          // The attach and send buttons count as part of the field, so
+          // sending keeps the keyboard open; a tap on the messages closes it.
+          child: TextFieldTapRegion(
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'Attach file',
+                  onPressed: onAttach,
+                  style: IconButton.styleFrom(
+                    backgroundColor: colors.primarySoft,
+                  ),
+                  icon: Icon(
+                    AppIcons.attach,
+                    color: colors.accentText,
+                    size: 20,
+                  ),
                 ),
-                icon: Icon(AppIcons.attach, color: colors.accentText, size: 20),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: TextField(
-                  key: const ValueKey('chat-input'),
-                  controller: controller,
-                  minLines: 1,
-                  maxLines: 4,
-                  textCapitalization: TextCapitalization.sentences,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => onSend(),
-                  style: TextStyle(color: colors.text, fontSize: 13),
-                  decoration: InputDecoration(
-                    hintText: 'Type a message...',
-                    hintStyle: TextStyle(color: colors.mutedText, fontSize: 13),
-                    filled: true,
-                    fillColor: colors.field,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(24),
-                      borderSide: BorderSide.none,
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(24),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(24),
-                      borderSide: BorderSide(color: colors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    key: const ValueKey('chat-input'),
+                    controller: controller,
+                    onTapOutside: dismissKeyboard,
+                    minLines: 1,
+                    maxLines: 4,
+                    textCapitalization: TextCapitalization.sentences,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => onSend(),
+                    style: TextStyle(color: colors.text, fontSize: 13),
+                    decoration: InputDecoration(
+                      hintText: 'Type a message...',
+                      hintStyle: TextStyle(
+                        color: colors.mutedText,
+                        fontSize: 13,
+                      ),
+                      filled: true,
+                      fillColor: colors.field,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide.none,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide(color: colors.primary),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Material(
-                shape: const CircleBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: Ink(
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: [Color(0xFF6732FF), Color(0xFF762BFF)],
+                const SizedBox(width: 8),
+                Material(
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: Ink(
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        colors: [Color(0xFF6732FF), Color(0xFF762BFF)],
+                      ),
                     ),
-                  ),
-                  child: InkWell(
-                    key: const ValueKey('chat-send'),
-                    onTap: sending ? null : onSend,
-                    child: SizedBox(
-                      width: 44,
-                      height: 44,
-                      child: sending
-                          ? const Center(
-                              child: LoadingDots(
+                    child: InkWell(
+                      key: const ValueKey('chat-send'),
+                      onTap: sending ? null : onSend,
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: sending
+                            ? const Center(
+                                child: LoadingDots(
+                                  color: Colors.white,
+                                  size: 5,
+                                  semanticLabel: 'Sending',
+                                ),
+                              )
+                            : const Icon(
+                                AppIcons.send,
                                 color: Colors.white,
-                                size: 5,
-                                semanticLabel: 'Sending',
+                                size: 19,
                               ),
-                            )
-                          : const Icon(
-                              AppIcons.send,
-                              color: Colors.white,
-                              size: 19,
-                            ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
