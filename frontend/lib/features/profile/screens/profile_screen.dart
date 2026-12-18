@@ -11,6 +11,8 @@ import '../../messages/data/messages_repository.dart';
 import '../../orders/data/orders_repository.dart';
 import '../../orders/models/service_order.dart';
 import '../../orders/screens/order_detail_screen.dart';
+import '../../services/data/services_data.dart';
+import '../../services/models/service_model.dart';
 import '../data/profile_repository.dart';
 import '../models/profile.dart';
 import '../models/profile_service.dart';
@@ -241,6 +243,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           for (final order in active) ...[
             ProfileServiceRow(
               key: ValueKey('profile-order-${order.id}'),
+              serviceId: order.serviceId,
               service: ProfileService(
                 name: order.serviceTitle,
                 price: '${order.packageName} · ${order.formattedPrice}',
@@ -429,9 +432,17 @@ class _ProfileHeader extends StatelessWidget {
 }
 
 class ProfileServiceRow extends StatelessWidget {
-  const ProfileServiceRow({required this.service, this.onTap, super.key});
+  const ProfileServiceRow({
+    required this.service,
+    this.serviceId,
+    this.onTap,
+    super.key,
+  });
 
   final ProfileService service;
+
+  /// The ordered service's id, so the row gets that service's icon/colour.
+  final String? serviceId;
 
   /// Opens the order behind this row, when there is one.
   final VoidCallback? onTap;
@@ -455,11 +466,11 @@ class ProfileServiceRow extends StatelessWidget {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: profileServiceColor(service.name),
+                  color: profileServiceColor(service.name, id: serviceId),
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: Icon(
-                  profileServiceIcon(service.name),
+                  profileServiceIcon(service.name, id: serviceId),
                   color: Colors.white,
                   size: 24,
                 ),
@@ -519,22 +530,25 @@ class ProfileServiceRow extends StatelessWidget {
   }
 }
 
-/// The tile colour for a service row (Figma: purple, coral, mint, yellow).
-Color profileServiceColor(String name) {
-  final n = name.toLowerCase();
-  if (n.contains('logo') || n.contains('brand')) return const Color(0xFF6732FF);
-  if (n.contains('web')) return const Color(0xFFF0705A);
-  if (n.contains('social')) return const Color(0xFF5FCFA9);
-  if (n.contains('video') || n.contains('motion')) {
-    return const Color(0xFFF5B83D);
+/// The service a row is about, found by its id or title, so Profile shows
+/// the same icon and colour as the Service page and Orders.
+ServiceModel? serviceFor({String? id, required String name}) {
+  final n = name.toLowerCase().trim();
+  for (final service in servicesData) {
+    if (service.id == id || service.title.toLowerCase() == n) return service;
   }
-  if (n.contains('ui') || n.contains('ux')) return const Color(0xFF2F9BFF);
-  return const Color(0xFF8A5CFF);
+  return null;
 }
 
-/// The icon for a service row, picked from its name so it matches the
-/// Services screen (no text symbols or emojis).
-IconData profileServiceIcon(String name) {
+/// The tile colour for a service row: the service's own colour.
+Color profileServiceColor(String name, {String? id}) =>
+    serviceFor(id: id, name: name)?.accentColor ?? const Color(0xFF8A5CFF);
+
+/// The icon for a service row: the service's own icon (no text symbols or
+/// emojis). Falls back to a match on the name for older data.
+IconData profileServiceIcon(String name, {String? id}) {
+  final service = serviceFor(id: id, name: name);
+  if (service != null) return service.icon;
   final n = name.toLowerCase();
   if (n.contains('logo') || n.contains('brand')) return AppIcons.branding;
   if (n.contains('web')) return AppIcons.website;

@@ -65,19 +65,65 @@ abstract final class AppIcons {
   static const lightMode = Icons.light_mode_rounded;
   static const systemMode = Icons.brightness_auto_rounded;
 
-  // Services, one per specialist (Services and Profile "Active Services").
-  static const branding = Icons.sell_rounded;
-  static const uiUx = Icons.design_services_rounded;
-  static const website = Icons.desktop_windows_rounded;
-  static const presentation = Icons.bar_chart_rounded;
-  static const print = Icons.newspaper_rounded;
-  static const motion = Icons.movie_filter_rounded;
-  static const video = Icons.videocam_rounded;
-  static const graphic = Icons.palette_rounded;
-  static const illustration = Icons.brush_rounded;
-  static const socialMedia = Icons.phone_iphone_rounded;
-  static const advertising = Icons.campaign_rounded;
-  static const ecommerce = Icons.shopping_cart_rounded;
-  static const newsletter = Icons.mail_rounded;
-  static const fashion = Icons.checkroom_rounded;
+  // Services, one per specialist. Phosphor Icons (Fill), open source
+  // (MIT, font and licence in assets/fonts/phosphor): one drawing style,
+  // white on the service's colour tile. The same icon is used on the
+  // Service page, Profile "Active Services" and Orders.
+  static const fontFamily = 'PhosphorFill';
+  static const IconData branding = IconData(
+    0xe478,
+    fontFamily: fontFamily,
+  ); // tag
+  static const IconData uiUx = IconData(
+    0xe6d6,
+    fontFamily: fontFamily,
+  ); // layout
+  static const IconData website = IconData(
+    0xe0f4,
+    fontFamily: fontFamily,
+  ); // browser
+  static const IconData presentation = IconData(
+    0xe656,
+    fontFamily: fontFamily,
+  ); // presentationChart
+  static const IconData print = IconData(
+    0xe346,
+    fontFamily: fontFamily,
+  ); // newspaperClipping
+  static const IconData motion = IconData(
+    0xe8c2,
+    fontFamily: fontFamily,
+  ); // filmSlate
+  static const IconData video = IconData(
+    0xe4da,
+    fontFamily: fontFamily,
+  ); // videoCamera
+  static const IconData graphic = IconData(
+    0xe6c8,
+    fontFamily: fontFamily,
+  ); // palette
+  static const IconData illustration = IconData(
+    0xe6f0,
+    fontFamily: fontFamily,
+  ); // paintBrush
+  static const IconData socialMedia = IconData(
+    0xe1e0,
+    fontFamily: fontFamily,
+  ); // deviceMobile
+  static const IconData advertising = IconData(
+    0xe324,
+    fontFamily: fontFamily,
+  ); // megaphone
+  static const IconData ecommerce = IconData(
+    0xe416,
+    fontFamily: fontFamily,
+  ); // shoppingBag
+  static const IconData newsletter = IconData(
+    0xe218,
+    fontFamily: fontFamily,
+  ); // envelopeSimple
+  static const IconData fashion = IconData(
+    0xe670,
+    fontFamily: fontFamily,
+  ); // tShirt
 }
