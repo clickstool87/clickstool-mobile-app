@@ -6,6 +6,7 @@ import '../../../shared/widgets/auth_field.dart';
 import '../../../shared/widgets/gradient_button.dart';
 import '../data/auth_repository.dart';
 import '../validation/password_validator.dart';
+import '../widgets/password_strength_indicator.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
   const ResetPasswordScreen({
@@ -106,6 +107,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   ? 'Password is required'
                   : validatePasswordPolicy(value),
             ),
+            PasswordStrengthIndicator(controller: _password),
             const SizedBox(height: 12),
             AuthField(
               controller: _confirm,
@@ -116,6 +118,25 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   setState(() => _confirmVisible = !_confirmVisible),
               validator: (value) =>
                   value != _password.text ? 'Passwords do not match' : null,
+            ),
+            AnimatedBuilder(
+              animation: Listenable.merge([_password, _confirm]),
+              builder: (context, _) {
+                final mismatch =
+                    _confirm.text.isNotEmpty && _confirm.text != _password.text;
+                return mismatch
+                    ? const Padding(
+                        padding: EdgeInsets.only(top: 5, left: 4),
+                        child: Text(
+                          'Passwords do not match',
+                          style: TextStyle(
+                            color: Color(0xFFB42318),
+                            fontSize: 10,
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink();
+              },
             ),
             const SizedBox(height: 20),
             GradientButton(

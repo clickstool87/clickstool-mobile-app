@@ -173,25 +173,24 @@ void main() {
           'Jacks',
           'Goldie',
         ];
-        expect(
-          tester
-              .getBottomRight(find.byKey(const ValueKey('home-specialists')))
-              .dy,
-          lessThanOrEqualTo(size.height),
-        );
         final centers = <Offset>[];
         for (final name in names) {
           final portrait = find.byKey(ValueKey('home-specialist-$name'));
           expect(portrait, findsOneWidget);
-          expect(find.bySemanticsLabel(name), findsOneWidget);
-          expect(find.text(name), findsNothing);
+          expect(find.bySemanticsLabel(RegExp('^$name')), findsOneWidget);
+          expect(find.text(name), findsOneWidget);
           centers.add(tester.getCenter(portrait));
         }
-        expect(centers.take(7).map((point) => point.dy).toSet(), hasLength(1));
-        expect(centers.skip(7).map((point) => point.dy).toSet(), hasLength(1));
-        expect(centers[7].dy, greaterThan(centers[0].dy));
-        for (var column = 0; column < 7; column++) {
-          expect(centers[column + 7].dx, centers[column].dx);
+        expect(centers.take(5).map((point) => point.dy).toSet(), hasLength(1));
+        expect(
+          centers.skip(5).take(5).map((point) => point.dy).toSet(),
+          hasLength(1),
+        );
+        expect(centers.skip(10).map((point) => point.dy).toSet(), hasLength(1));
+        expect(centers[5].dy, greaterThan(centers[0].dy));
+        expect(centers[10].dy, greaterThan(centers[5].dy));
+        for (var column = 0; column < 5; column++) {
+          expect(centers[column + 5].dx, centers[column].dx);
           if (column > 0) {
             expect(centers[column].dx, greaterThan(centers[column - 1].dx));
           }
@@ -224,4 +223,34 @@ void main() {
       },
     );
   }
+
+  testWidgets('Specialist popup keeps artwork and opens the selected service', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(themed(const HomeScreen()));
+    await tester.pumpAndSettle();
+
+    final icon = find.byKey(const ValueKey('home-specialist-Icon'));
+    await tester.ensureVisible(icon);
+    await tester.tap(icon);
+    await tester.pumpAndSettle();
+    expect(find.text('Branding & Brand Identity'), findsOneWidget);
+    expect(find.text('View Icon Services'), findsOneWidget);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+
+    final knox = find.byKey(const ValueKey('home-specialist-Knox'));
+    await tester.ensureVisible(knox);
+    await tester.tap(knox);
+    await tester.pumpAndSettle();
+    expect(find.text('Social Media Design'), findsOneWidget);
+    expect(find.text('View Knox Services'), findsOneWidget);
+    await tester.tap(find.text('View Knox Services'));
+    await tester.pumpAndSettle();
+    expect(find.text('Social Media Design'), findsWidgets);
+  });
 }

@@ -10,6 +10,7 @@ import '../../../shared/widgets/gradient_button.dart';
 import '../data/auth_repository.dart';
 import '../models/auth_session.dart';
 import '../validation/password_validator.dart';
+import '../widgets/password_strength_indicator.dart';
 import 'sign_in_screen.dart';
 import 'verify_email_screen.dart';
 
@@ -314,6 +315,7 @@ class _SignUpCard extends StatelessWidget {
             onToggleVisibility: onTogglePassword,
             validator: passwordValidator,
           ),
+          PasswordStrengthIndicator(controller: passwordController),
           const SizedBox(height: 10),
           AuthField(
             controller: confirmController,
@@ -322,6 +324,29 @@ class _SignUpCard extends StatelessWidget {
             obscureText: !confirmVisible,
             onToggleVisibility: onToggleConfirm,
             validator: confirmationValidator,
+          ),
+          AnimatedBuilder(
+            animation: Listenable.merge([
+              passwordController,
+              confirmController,
+            ]),
+            builder: (context, _) {
+              final mismatch =
+                  confirmController.text.isNotEmpty &&
+                  confirmController.text != passwordController.text;
+              return mismatch
+                  ? const Padding(
+                      padding: EdgeInsets.only(top: 5, left: 4),
+                      child: Text(
+                        'Passwords do not match',
+                        style: TextStyle(
+                          color: Color(0xFFB42318),
+                          fontSize: 10,
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink();
+            },
           ),
           if (feedback != null) ...[
             const SizedBox(height: 10),

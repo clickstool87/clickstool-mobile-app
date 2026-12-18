@@ -59,6 +59,10 @@ class ApexSceneController {
     return _call('Apex.closeAI()');
   }
 
+  Future<void> zoomIn() => _call('Apex.zoomIn()');
+
+  Future<void> zoomOut() => _call('Apex.zoomOut()');
+
   Future<void> preview(String? hhmm) =>
       _call('Apex.preview(${jsonEncode(hhmm)})');
 
