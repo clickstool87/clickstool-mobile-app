@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/icons/app_icons.dart';
+import '../../payments/payment_service.dart';
 
 /// Where an order is. Stored in Firestore as [value].
 enum OrderStatus {
@@ -38,7 +39,11 @@ class OrderRequest {
     required this.price,
     required this.deliveryTime,
     required this.requirements,
+    this.payment,
   });
+
+  /// The store receipt when the package was paid with an in-app purchase.
+  final PaymentReceipt? payment;
 
   final String serviceId;
   final String serviceTitle;
@@ -68,6 +73,7 @@ class ServiceOrder {
     required this.createdAt,
     this.conversationId,
     this.isDemo = false,
+    this.paymentStatus,
   });
 
   factory ServiceOrder.fromRequest(
@@ -91,6 +97,7 @@ class ServiceOrder {
     createdAt: createdAt,
     conversationId: conversationId,
     isDemo: isDemo,
+    paymentStatus: request.payment == null ? null : 'verifying',
   );
 
   /// Reads a Firestore `orders` document. A server timestamp that has not
@@ -112,6 +119,7 @@ class ServiceOrder {
         conversationId: (data['conversationId'] as String?)?.isNotEmpty == true
             ? data['conversationId'] as String
             : null,
+        paymentStatus: data['paymentStatus'] as String?,
       );
 
   final String id;
@@ -130,6 +138,12 @@ class ServiceOrder {
 
   /// Kept on this phone only (Firebase sign-in is not on yet).
   final bool isDemo;
+
+  /// In-app purchase: `verifying` until the store confirms the payment, then
+  /// `paid` (set by the backend) or `refunded`. Null when no payment was made.
+  final String? paymentStatus;
+
+  bool get isPaid => paymentStatus == 'paid';
 
   String get formattedPrice => '\$$price';
 
@@ -155,6 +169,7 @@ class ServiceOrder {
         createdAt: createdAt,
         conversationId: conversationId ?? this.conversationId,
         isDemo: isDemo,
+        paymentStatus: paymentStatus,
       );
 }
 

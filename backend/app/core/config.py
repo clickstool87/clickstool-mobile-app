@@ -27,6 +27,10 @@ class Settings(BaseSettings):
     email_code_max_attempts: int = 5
     email_code_resend_seconds: int = 60
 
+    # In-app purchases: the Authorization value RevenueCat sends to
+    # /api/v1/payments/revenuecat. Empty = webhook off.
+    revenuecat_webhook_secret: str = ""
+
     # Request limits (throttling). `*_per_ip` counts every request from one
     # address; `*_per_email` counts one account. Windows are in seconds.
     rate_limit_enabled: bool = True
