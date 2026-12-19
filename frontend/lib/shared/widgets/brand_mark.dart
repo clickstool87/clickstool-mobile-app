@@ -15,7 +15,7 @@ class BrandMark extends StatelessWidget {
     final size = compact ? 50.0 : 92.0;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: ClicksoneColors.purple,
+        color: emblem ? const Color(0xFFFFFFFF) : ClicksoneColors.purple,
         borderRadius: BorderRadius.circular(compact ? 14 : 26),
         boxShadow: [
           BoxShadow(
@@ -29,12 +29,17 @@ class BrandMark extends StatelessWidget {
         width: size,
         height: size,
         child: emblem
-            ? Padding(
-                padding: EdgeInsets.all(compact ? 8 : 14),
-                child: Image.asset(
-                  'assets/brand/clicksone-emblem.png',
-                  semanticLabel: 'ClicksOne emblem',
-                  fit: BoxFit.contain,
+            ? ClipRect(
+                child: Transform.scale(
+                  // The source PNG has large transparent margins. Scaling
+                  // the full image makes its visible artwork fill roughly
+                  // two-thirds of the badge while keeping the cursor intact.
+                  scale: 1.3,
+                  child: Image.asset(
+                    'assets/brand/clicksone-emblem.png',
+                    semanticLabel: 'ClicksOne emblem',
+                    fit: BoxFit.contain,
+                  ),
                 ),
               )
             : Center(
