@@ -15,6 +15,7 @@ for _name in ("FIREBASE_PROJECT_ID", "FIREBASE_WEB_API_KEY", "FIREBASE_CREDENTIA
 import pytest
 from fastapi.testclient import TestClient
 
+from app.core.rate_limit import limiter
 from app.db import Base, SessionLocal, engine
 from app.main import app
 from app.seed import seed
@@ -22,6 +23,7 @@ from app.seed import seed
 
 @pytest.fixture(autouse=True)
 def reset_database():
+    limiter.reset()
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
     seed()

@@ -1,13 +1,22 @@
 class AuthSession {
-  const AuthSession({required this.accessToken, required this.user});
+  const AuthSession({
+    required this.accessToken,
+    required this.user,
+    this.firebase = false,
+  });
 
   final String accessToken;
   final AuthUser user;
+
+  /// True when the account's password is in Firebase, so the app signs in to
+  /// Firebase as well (chats, orders and notifications then use Firestore).
+  final bool firebase;
 
   factory AuthSession.fromJson(Map<String, dynamic> json) {
     return AuthSession(
       accessToken: json['access_token'] as String,
       user: AuthUser.fromJson(json['user'] as Map<String, dynamic>),
+      firebase: json['firebase'] as bool? ?? false,
     );
   }
 }

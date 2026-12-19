@@ -1,17 +1,22 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/session/session_store.dart';
+import '../../../shared/widgets/app_alert.dart';
+import '../../../shared/widgets/app_back_button.dart';
 import '../../../shared/widgets/auth_field.dart';
 import '../../../shared/widgets/brand_mark.dart';
 import '../../../shared/widgets/gradient_button.dart';
 import '../data/auth_repository.dart';
 import '../models/auth_session.dart';
 import 'sign_in_screen.dart';
+import '../../../shared/widgets/loading_dots.dart';
+import '../../../shared/widgets/success_check.dart';
 
 /// Asks for the 6-digit code emailed after Sign Up, then returns to Sign In
 /// with the email filled in.
@@ -24,8 +29,13 @@ class VerifyEmailScreen extends StatefulWidget {
     this.notice,
     this.codeJustSent = true,
     this.noticeIsError = false,
+    this.onReturnToSignIn,
     super.key,
   });
+
+  /// Set when Sign In opened this screen: going back pops to that Sign In
+  /// (with the email filled and [message] shown) instead of stacking a new one.
+  final void Function(String email, String? message)? onReturnToSignIn;
 
   /// Shows [notice] in the error colour, e.g. when the code email failed.
   final bool noticeIsError;
@@ -94,9 +104,6 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       _feedback = message;
       _feedbackIsError = error;
     });
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _verify() async {
@@ -112,9 +119,15 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
         _codeController.text.trim(),
       );
       if (!mounted) return;
+      await showSuccess(
+        context,
+        title: 'Email verified',
+        message: 'You can now sign in.',
+      );
+      if (!mounted) return;
       _returnToSignIn(message);
     } on Exception catch (error) {
-      if (mounted) _show(error.toString(), error: true);
+      if (mounted) _show(friendlyError(error), error: true);
     } finally {
       if (mounted) setState(() => _verifying = false);
     }
@@ -129,14 +142,21 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       _startCooldown();
       _show('A new code has been sent to ${widget.email}.', error: false);
     } on Exception catch (error) {
-      if (mounted) _show(error.toString(), error: true);
+      if (mounted) _show(friendlyError(error), error: true);
     } finally {
       if (mounted) setState(() => _resending = false);
     }
   }
 
   void _returnToSignIn([String? message]) {
-    Navigator.of(context).pushReplacement(
+    final navigator = Navigator.of(context);
+    final back = widget.onReturnToSignIn;
+    if (back != null && navigator.canPop()) {
+      navigator.pop();
+      back(widget.email, message);
+      return;
+    }
+    navigator.pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => SignInScreen(
           authRepository: widget.authRepository,
@@ -152,130 +172,149 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   @override
   Widget build(BuildContext context) {
     final resendLabel = _resending
-        ? 'Sending...'
+        ? 'Sending code'
         : _resendIn > 0
         ? 'Resend code in ${_resendIn}s'
         : 'Resend code';
-    return Scaffold(
-      backgroundColor: ClicksoneColors.background,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+    // White status bar icons over the dark header.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: ClicksoneColors.background,
+        // The header runs up under the status bar and the white card runs
+        // down to the bottom edge; each adds that inset itself.
+        body: CustomScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            SliverFillRemaining(
+              hasScrollBody: false,
               child: Column(
                 children: [
                   _VerifyHeader(onBack: _returnToSignIn),
-                  Container(
-                    width: double.infinity,
-                    constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight - 190,
-                    ),
-                    padding: const EdgeInsets.fromLTRB(22, 22, 22, 28),
-                    decoration: BoxDecoration(
-                      color: context.colors.surface,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(24),
+                  Expanded(
+                    child: Container(
+                      width: double.infinity,
+                      padding: EdgeInsets.fromLTRB(
+                        24,
+                        24,
+                        24,
+                        28 + MediaQuery.paddingOf(context).bottom,
                       ),
-                    ),
-                    child: Form(
-                      key: _formKey,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Verify your email',
-                            style: TextStyle(
-                              color: context.colors.text,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Enter the 6-digit code we sent to',
-                            style: TextStyle(
-                              color: context.colors.mutedText,
-                              fontSize: 10,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            widget.email,
-                            key: const ValueKey('verify-email-address'),
-                            style: TextStyle(
-                              color: context.colors.accentText,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          AuthField(
-                            controller: _codeController,
-                            hintText: '6-digit code',
-                            prefixIcon: AppIcons.code,
-                            keyboardType: TextInputType.number,
-                            validator: _validateCode,
-                          ),
-                          if (_feedback != null) ...[
-                            const SizedBox(height: 10),
+                      decoration: BoxDecoration(
+                        color: context.colors.surface,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(28),
+                        ),
+                      ),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
                             Text(
-                              _feedback!,
+                              'Verify your email',
                               style: TextStyle(
-                                color: _feedbackIsError
-                                    ? (context.colors.isDark
-                                          ? context.colors.danger
-                                          : const Color(0xFFB42318))
-                                    : (context.colors.isDark
-                                          ? context.colors.success
-                                          : const Color(0xFF247A58)),
-                                fontSize: 10,
+                                color: context.colors.text,
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Enter the 6-digit code we sent to',
+                              style: TextStyle(
+                                color: context.colors.mutedText,
+                                fontSize: 14,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              widget.email,
+                              key: const ValueKey('verify-email-address'),
+                              style: TextStyle(
+                                color: context.colors.accentText,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+                            AuthField(
+                              controller: _codeController,
+                              hintText: '6-digit code',
+                              prefixIcon: AppIcons.code,
+                              keyboardType: TextInputType.number,
+                              validator: _validateCode,
+                            ),
+                            if (_feedback != null) ...[
+                              const SizedBox(height: 12),
+                              AppAlertBanner(
+                                message: _feedback!,
+                                tone: _feedbackIsError
+                                    ? AlertTone.error
+                                    : AlertTone.success,
+                              ),
+                            ],
+                            const SizedBox(height: 18),
+                            GradientButton(
+                              label: _verifying ? 'Verifying' : 'Verify',
+                              loading: _verifying,
+                              onPressed: _verifying ? null : _verify,
+                            ),
+                            const SizedBox(height: 6),
+                            Center(
+                              child: TextButton(
+                                onPressed: _resending || _resendIn > 0
+                                    ? null
+                                    : _resend,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      resendLabel,
+                                      style: TextStyle(
+                                        color: _resending || _resendIn > 0
+                                            ? context.colors.mutedText
+                                            : context.colors.accentText,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                    if (_resending) ...[
+                                      const SizedBox(width: 6),
+                                      LoadingDots(
+                                        size: 5,
+                                        color: context.colors.mutedText,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Center(
+                              child: TextButton.icon(
+                                onPressed: _returnToSignIn,
+                                style: TextButton.styleFrom(
+                                  foregroundColor: context.colors.accentText,
+                                ),
+                                icon: const Icon(AppIcons.back, size: 18),
+                                label: const Text(
+                                  'Back to Sign In',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
                             ),
                           ],
-                          const SizedBox(height: 16),
-                          GradientButton(
-                            label: _verifying ? 'Verifying...' : 'Verify',
-                            onPressed: _verifying ? null : _verify,
-                          ),
-                          const SizedBox(height: 8),
-                          Center(
-                            child: TextButton(
-                              onPressed: _resending || _resendIn > 0
-                                  ? null
-                                  : _resend,
-                              child: Text(
-                                resendLabel,
-                                style: TextStyle(
-                                  color: _resending || _resendIn > 0
-                                      ? context.colors.mutedText
-                                      : context.colors.accentText,
-                                  fontSize: 10,
-                                ),
-                              ),
-                            ),
-                          ),
-                          Center(
-                            child: TextButton(
-                              onPressed: _returnToSignIn,
-                              child: Text(
-                                '← Back to Sign In',
-                                style: TextStyle(
-                                  color: context.colors.accentText,
-                                  fontSize: 10,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ],
               ),
             ),
-          ),
+          ],
         ),
       ),
     );
@@ -290,21 +329,19 @@ class _VerifyHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     decoration: ClicksoneColors.headerDecoration,
+    padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
     child: SizedBox(
-      height: 190,
+      // Shorter on small phones.
+      height: (MediaQuery.sizeOf(context).height * 0.26).clamp(180.0, 225.0),
       child: Stack(
         children: [
           Positioned(
-            top: 4,
-            left: 8,
-            child: IconButton(
-              onPressed: onBack,
-              tooltip: 'Back to Sign In',
-              icon: const Icon(AppIcons.back, color: Colors.white),
-            ),
+            top: 8,
+            left: 16,
+            child: AppBackButton(onPressed: onBack, tooltip: 'Back to Sign In'),
           ),
           const Align(
-            alignment: Alignment(0, -0.2),
+            alignment: Alignment(0, 0.05),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -314,14 +351,14 @@ class _VerifyHeader extends StatelessWidget {
                   'Check your email',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 SizedBox(height: 5),
                 Text(
                   'One quick step to secure your account',
-                  style: TextStyle(color: Color(0xFFC5BFD2), fontSize: 10),
+                  style: TextStyle(color: Color(0xFFD9D3E6), fontSize: 14),
                 ),
               ],
             ),

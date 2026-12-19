@@ -5,12 +5,13 @@ import html
 import secrets
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy import desc, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from ..core.config import get_settings
+from ..core.rate_limit import client_ip, enforce, limiter, too_many
 from ..core.security import create_access_token, hash_password, verify_password
 from ..db import get_db
 from ..models import EmailVerificationCode, MailOutbox, PasswordResetToken, User
@@ -38,6 +39,12 @@ VERIFY_SUBJECT = "Your Clicksone verification code"
 RESET_SUBJECT = "Clicksone password reset"
 INVALID_CODE = "The code is invalid or has expired."
 NOT_VERIFIED = "Please verify your email before signing in."
+
+
+def _limit(key: str, limit: int, window: int) -> None:
+    """Throttle one request unless limits are switched off."""
+    if get_settings().rate_limit_enabled:
+        enforce(key, limit, window)
 
 
 def _now() -> datetime:
@@ -89,35 +96,50 @@ def _issue_verification_code(db: Session, user: User) -> None:
     )
 
 
+def _retire(user: User) -> None:
+    """Free an email for a new signup. The old row is kept (with a placeholder email and no
+    password) instead of deleted, so its id is never reused and its chats stay with it."""
+    user.email = f"deleted-{user.id}@accounts.clicksone.invalid"
+    user.firebase_uid = None
+    user.password_hash = hash_password(secrets.token_urlsafe(32))
+    user.email_verification_pending = False
+
+
+def _is_stale(user: User) -> bool:
+    """True when an email can be taken by a new signup: it was never verified, or its
+    Firebase account was deleted (e.g. from the Firebase console)."""
+    if user.email_verification_pending:
+        return True
+    if not user.firebase_uid or not get_settings().firebase_enabled:
+        return False
+    try:
+        return not firebase.account_exists(user.firebase_uid)
+    except firebase.FirebaseError:
+        return False  # Can't tell: keep the account.
+
+
 @router.post('/signup', response_model=SignupResponse, status_code=status.HTTP_201_CREATED)
-def signup(payload: SignupRequest, db: Session = Depends(get_db)) -> SignupResponse:
+def signup(payload: SignupRequest, request: Request, db: Session = Depends(get_db)) -> SignupResponse:
+    """Save the signup and email a code. Nothing goes to Firebase until the code is checked
+    and the person signs in, so an unverified email is never saved in Firebase."""
+    settings = get_settings()
+    _limit(f"signup:ip:{client_ip(request)}", settings.signup_per_ip, settings.signup_window_seconds)
     email = payload.email.lower()
-    if db.scalar(select(User).where(User.email == email)) is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail='An account with this email already exists.',
-        )
-    firebase_uid = None
-    password_hash = hash_password(payload.password)
-    if payload.firebase_id_token:
-        try:
-            identity = firebase.verify_id_token(payload.firebase_id_token)
-        except firebase.FirebaseError:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Firebase sign-up could not be verified.')
-        if identity.email != email:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail='Firebase account email does not match.')
-        if db.scalar(select(User).where(User.firebase_uid == identity.uid)) is not None:
-            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='An account with this email already exists.')
-        firebase_uid = identity.uid
-        # The password lives in Firebase; keep an unusable local hash so FastAPI login can't bypass it.
-        password_hash = hash_password(secrets.token_urlsafe(32))
+    existing = db.scalar(select(User).where(User.email == email))
+    if existing is not None:
+        if not _is_stale(existing):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail='An account with this email already exists.',
+            )
+        _retire(existing)
+        db.flush()
     user = User(
         email=email,
-        password_hash=password_hash,
+        password_hash=hash_password(payload.password),
         name=payload.name.strip(),
         location='',
         email_verification_pending=True,
-        firebase_uid=firebase_uid,
     )
     db.add(user)
     try:
@@ -144,8 +166,37 @@ def signup(payload: SignupRequest, db: Session = Depends(get_db)) -> SignupRespo
     )
 
 
+def _move_to_firebase(db: Session, user: User, password: str) -> None:
+    """First sign-in of a verified account: create its Firebase account with the password just
+    checked, so the app can use Firebase (and Firestore) from now on. A Firebase account with
+    this email that no Clicksone account uses (left over from an older signup) is replaced.
+    If Firebase can't be reached the sign-in still works and this runs again next time."""
+    settings = get_settings()
+    has_admin = bool(settings.firebase_credentials_file or settings.firebase_auth_emulator_host)
+    if not settings.firebase_enabled or not has_admin:
+        return
+    try:
+        leftover = firebase.uid_for_email(user.email)
+        if leftover:
+            if db.scalar(select(User).where(User.firebase_uid == leftover)) is not None:
+                return
+            firebase.delete_account(leftover)
+        user.firebase_uid = firebase.create_verified_account(user.email, password, user.name)
+    except firebase.FirebaseError:
+        return
+    # The password lives in Firebase now; FastAPI login can't bypass it.
+    user.password_hash = hash_password(secrets.token_urlsafe(32))
+    db.commit()
+
+
 @router.post('/verify-email', response_model=PasswordResetResponse)
-def verify_email(payload: EmailVerificationRequest, db: Session = Depends(get_db)) -> PasswordResetResponse:
+def verify_email(
+    payload: EmailVerificationRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> PasswordResetResponse:
+    limits = get_settings()
+    _limit(f"verify:ip:{client_ip(request)}", limits.verify_per_ip, limits.verify_window_seconds)
     settings = get_settings()
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     record = (
@@ -187,8 +238,14 @@ def verify_email(payload: EmailVerificationRequest, db: Session = Depends(get_db
 
 
 @router.post("/firebase/session", response_model=TokenResponse)
-def firebase_session(payload: FirebaseSessionRequest, db: Session = Depends(get_db)) -> TokenResponse:
+def firebase_session(
+    payload: FirebaseSessionRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> TokenResponse:
     """Swap a Firebase ID token for a Clicksone access token, after mapping it to the right user."""
+    limits = get_settings()
+    _limit(f"session:ip:{client_ip(request)}", limits.session_per_ip, limits.session_window_seconds)
     try:
         identity = firebase.verify_id_token(payload.id_token)
     except firebase.FirebaseError:
@@ -198,12 +255,17 @@ def firebase_session(payload: FirebaseSessionRequest, db: Session = Depends(get_
     if user is None and identity.sign_in_provider == "google.com" and identity.email_verified:
         # First Google sign-in: Google has verified the email, so create the
         # Clicksone account. An existing account with this email is not taken
-        # over; that person signs in with their password instead.
-        if db.scalar(select(User).where(User.email == identity.email)) is not None:
-            raise HTTPException(
-                status_code=status.HTTP_409_CONFLICT,
-                detail="An account with this email already exists. Sign in with your email and password.",
-            )
+        # over (that person signs in with their password instead), unless it
+        # was never verified or its Firebase account was deleted.
+        existing = db.scalar(select(User).where(User.email == identity.email))
+        if existing is not None:
+            if not _is_stale(existing):
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="An account with this email already exists. Sign in with your email and password.",
+                )
+            _retire(existing)
+            db.flush()
         user = User(
             email=identity.email,
             # The password lives with Google; keep an unusable local hash.
@@ -229,15 +291,22 @@ def firebase_session(payload: FirebaseSessionRequest, db: Session = Depends(get_
         access_token=token,
         expires_in=expires_in,
         user={"id": user.id, "email": user.email, "name": user.name},
+        firebase=True,
     )
 
 
 @router.post('/verify-email/resend', response_model=PasswordResetResponse)
 def resend_verification_code(
     payload: EmailVerificationResend,
+    request: Request,
     db: Session = Depends(get_db),
 ) -> PasswordResetResponse:
     settings = get_settings()
+    _limit(
+        f"resend:email:{payload.email.lower()}",
+        settings.resend_per_email,
+        settings.resend_window_seconds,
+    )
     generic = PasswordResetResponse(message="If this email is waiting for verification, a new code has been sent.")
     user = db.scalar(select(User).where(User.email == payload.email.lower()))
     if user is None or not user.email_verification_pending:
@@ -263,17 +332,39 @@ def resend_verification_code(
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(payload: LoginRequest, db: Session = Depends(get_db)) -> TokenResponse:
-    user = db.scalar(select(User).where(User.email == payload.email.lower()))
+def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)) -> TokenResponse:
+    settings = get_settings()
+    email = payload.email.lower()
+    _limit(f"login:ip:{client_ip(request)}", settings.login_per_ip, settings.login_ip_window_seconds)
+    # After several wrong passwords the account is paused for a while, even
+    # for the right password, so it cannot be guessed.
+    failures_key = f"login:fail:{email}"
+    if settings.rate_limit_enabled:
+        wait = limiter.retry_after(
+            failures_key,
+            settings.login_failures_per_email,
+            settings.login_failure_window_seconds,
+        )
+        if wait is not None:
+            raise too_many(wait)
+    user = db.scalar(select(User).where(User.email == email))
     if user is None or not verify_password(payload.password, user.password_hash):
+        if settings.rate_limit_enabled:
+            limiter.record(failures_key)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
+    limiter.clear(failures_key)
     if user.email_verification_pending:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=NOT_VERIFIED)
+    signed_up = db.scalar(select(EmailVerificationCode.id).where(EmailVerificationCode.user_id == user.id))
+    if user.firebase_uid is None and signed_up is not None:
+        # Accounts made through Sign Up (not seeded demo or team accounts) move to Firebase.
+        _move_to_firebase(db, user, payload.password)
     token, expires_in = create_access_token(str(user.id))
     return TokenResponse(
         access_token=token,
         expires_in=expires_in,
         user={"id": user.id, "email": user.email, "name": user.name},
+        firebase=user.firebase_uid is not None,
     )
 
 
@@ -282,18 +373,67 @@ def _reset_link(raw_token: str, email: str) -> str:
     return f"{base}/#/reset-password?token={quote(raw_token, safe='')}&email={quote(email, safe='')}"
 
 
-@router.post("/password-reset/request", response_model=PasswordResetResponse)
-def request_password_reset(
-    payload: PasswordResetRequest,
-    db: Session = Depends(get_db),
-) -> PasswordResetResponse:
-    user = db.scalar(select(User).where(User.email == payload.email.lower()))
-    if user is not None and user.firebase_uid:
-        # Firebase-managed password: Firebase sends its own reset email.
+def _send_firebase_reset(db: Session, user: User) -> None:
+    """Email a Firebase reset link. Never raises: the reset answer is the same either way."""
+    try:
+        link = firebase.password_reset_link(user.email)
+    except firebase.FirebaseError:
+        # No service account here: let Firebase send its own email instead.
         try:
             firebase.send_password_reset_email(user.email)
         except firebase.FirebaseError:
-            pass  # Same answer either way, so the response never reveals whether an account exists.
+            pass
+        return
+    # Each email gets its own reference so Yahoo/Gmail don't fold resets into
+    # one thread, where people open an older, already-used link.
+    ref = secrets.token_hex(2).upper()
+    try:
+        send_mail(
+            db,
+            recipient=user.email,
+            subject=f"{RESET_SUBJECT} (ref {ref})",
+            text=(
+                f"Hi {user.name},\n\n"
+                f"Open this link to choose a new Clicksone password:\n{link}\n\n"
+                "The link expires in 1 hour and works once. Use the link in the newest\n"
+                "reset email: once you set a new password, earlier links stop working.\n"
+                "If you did not ask for a reset, you can ignore this email.\n\n"
+                f"Reference: {ref}"
+            ),
+            html=(
+                f"<p>Hi {html.escape(user.name)},</p>"
+                f"<p><a href=\"{html.escape(link)}\">Reset your Clicksone password</a></p>"
+                "<p>The link expires in 1 hour and works once. Use the link in the newest "
+                "reset email: once you set a new password, earlier links stop working.</p>"
+                "<p>If the button does not open, copy this address into your browser:<br>"
+                f"{html.escape(link)}</p>"
+                "<p>If you did not ask for a reset, you can ignore this email.</p>"
+                f"<p>Reference: {ref}</p>"
+            ),
+        )
+        db.commit()
+    except MailDeliveryError:
+        db.rollback()
+
+
+@router.post("/password-reset/request", response_model=PasswordResetResponse)
+def request_password_reset(
+    payload: PasswordResetRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+) -> PasswordResetResponse:
+    settings = get_settings()
+    _limit(f"reset:ip:{client_ip(request)}", settings.reset_per_ip, settings.reset_window_seconds)
+    _limit(
+        f"reset:email:{payload.email.lower()}",
+        settings.reset_per_email,
+        settings.reset_window_seconds,
+    )
+    user = db.scalar(select(User).where(User.email == payload.email.lower()))
+    if user is not None and user.firebase_uid:
+        # Firebase-managed password: Firebase makes the link, we email it over
+        # SMTP like the OTP, so it reaches every inbox.
+        _send_firebase_reset(db, user)
     elif user is not None:
         raw_token = secrets.token_urlsafe(32)
         token_hash = hashlib.sha256(raw_token.encode()).hexdigest()

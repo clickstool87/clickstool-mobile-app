@@ -5,6 +5,8 @@ class ApexSceneController {
   Future<void> thinking() async {}
   Future<void> answer() async {}
   Future<void> closeAI() async {}
+  Future<void> zoomIn() async {}
+  Future<void> zoomOut() async {}
   Future<void> preview(String? hhmm) async {}
   Future<void> setSchedule(List<Map<String, dynamic>> rows) async {}
 }

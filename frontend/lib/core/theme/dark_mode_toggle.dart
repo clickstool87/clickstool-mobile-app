@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../icons/app_icons.dart';
 import 'app_colors.dart';
 import 'theme_scope.dart';
+import '../../shared/widgets/press_feedback.dart';
 
 /// A plain switch: on = dark mode. Drop it anywhere, e.g. in a header.
 class DarkModeSwitch extends StatelessWidget {
@@ -37,7 +38,10 @@ class DarkModeTile extends StatelessWidget {
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () => controller.toggle(context),
+        onTap: () {
+          selectHaptic();
+          controller.toggle(context);
+        },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(

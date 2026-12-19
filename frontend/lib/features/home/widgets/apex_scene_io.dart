@@ -2,30 +2,69 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 class ApexSceneController {
   WebViewController? _web;
+  bool _ready = false;
+  String? _assistantAction;
 
-  void _attach(WebViewController web) => _web = web;
+  void _attach(WebViewController web) {
+    _web = web;
+    _ready = false;
+  }
+
+  void _detach() {
+    _web = null;
+    _ready = false;
+  }
+
+  void _markReady() {
+    _ready = true;
+    final action = _assistantAction;
+    if (action == null) return;
+    unawaited(
+      _call(
+        action == 'openAI' ? 'Apex.openAI()' : 'Apex.openAI(); Apex.$action()',
+      ),
+    );
+  }
 
   Future<void> _call(String javascript) async {
     final web = _web;
-    if (web != null) {
-      await web.runJavaScript('window.Apex && $javascript');
+    if (!_ready || web == null) return;
+    try {
+      await web.runJavaScript('if (window.Apex) { $javascript }');
+    } on PlatformException catch (error) {
+      debugPrint('Apex scene bridge: ${error.code}');
     }
   }
 
-  Future<void> openAI() => _call('Apex.openAI()');
-  Future<void> thinking() => _call('Apex.thinking()');
-  Future<void> answer() => _call('Apex.answer()');
-  Future<void> closeAI() => _call('Apex.closeAI()');
+  Future<void> _showAssistant(String action) {
+    if (_assistantAction == null && action != 'openAI') return Future.value();
+    _assistantAction = action;
+    return _call('Apex.$action()');
+  }
 
-  Future<void> preview(String? hhmm) => _call(
-    hhmm == null ? 'Apex.preview(null)' : 'Apex.preview(${jsonEncode(hhmm)})',
-  );
+  Future<void> openAI() => _showAssistant('openAI');
+  Future<void> thinking() => _showAssistant('thinking');
+  Future<void> answer() => _showAssistant('answer');
+
+  Future<void> closeAI() {
+    _assistantAction = null;
+    return _call('Apex.closeAI()');
+  }
+
+  Future<void> zoomIn() => _call('Apex.zoomIn()');
+
+  Future<void> zoomOut() => _call('Apex.zoomOut()');
+
+  Future<void> preview(String? hhmm) =>
+      _call('Apex.preview(${jsonEncode(hhmm)})');
 
   Future<void> setSchedule(List<Map<String, dynamic>> rows) =>
       _call('Apex.setSchedule(${jsonEncode(rows)})');
@@ -73,38 +112,45 @@ class _ApexSceneState extends State<ApexScene> with WidgetsBindingObserver {
         await server.close(force: true);
         return;
       }
-      final web = WebViewController()
-        ..setJavaScriptMode(JavaScriptMode.unrestricted)
-        ..setBackgroundColor(const Color(0xFF8FC3E6))
-        ..addJavaScriptChannel(
-          'ApexChannel',
-          onMessageReceived: (message) {
-            Map<String, dynamic> data;
-            try {
-              data = jsonDecode(message.message) as Map<String, dynamic>;
-            } catch (_) {
-              return;
-            }
-            if (data['type'] == 'ready') {
-              if (mounted) setState(() => _ready = true);
-              widget.onReady?.call();
-            } else if (data['type'] == 'activity') {
-              widget.onActivity?.call(data);
+      _server = server;
+      final web = WebViewController();
+      await web.setJavaScriptMode(JavaScriptMode.unrestricted);
+      await web.setBackgroundColor(const Color(0xFF120C20));
+      await web.addJavaScriptChannel(
+        'ApexChannel',
+        onMessageReceived: (message) {
+          if (!mounted || !identical(_web, web)) return;
+          Map<String, dynamic> data;
+          try {
+            data = jsonDecode(message.message) as Map<String, dynamic>;
+          } catch (_) {
+            return;
+          }
+          if (data['type'] == 'ready') {
+            widget.controller._markReady();
+            setState(() => _ready = true);
+            widget.onReady?.call();
+          } else if (data['type'] == 'activity') {
+            widget.onActivity?.call(data);
+          } else if (data['type'] == 'error') {
+            setState(() => _failed = true);
+          }
+        },
+      );
+      await web.setNavigationDelegate(
+        NavigationDelegate(
+          onWebResourceError: (error) {
+            if (mounted &&
+                identical(_web, web) &&
+                (error.isForMainFrame ?? true)) {
+              setState(() => _failed = true);
             }
           },
-        )
-        ..setNavigationDelegate(
-          NavigationDelegate(
-            onWebResourceError: (error) {
-              if (error.isForMainFrame ?? true) {
-                if (mounted) setState(() => _failed = true);
-              }
-            },
-          ),
-        );
-      _server = server;
-      _web = web;
+        ),
+      );
+      if (!mounted) return;
       widget.controller._attach(web);
+      setState(() => _web = web);
       await web.loadRequest(
         Uri.parse('http://127.0.0.1:${server.port}/index.html?embed=1'),
       );
@@ -125,21 +171,21 @@ class _ApexSceneState extends State<ApexScene> with WidgetsBindingObserver {
   }
 
   Future<void> _retry() async {
-    if (mounted) {
-      setState(() {
-        _failed = false;
-        _ready = false;
-      });
-    }
+    widget.controller._detach();
+    setState(() {
+      _failed = false;
+      _ready = false;
+      _web = null;
+    });
     await _server?.close(force: true);
     _server = null;
-    _web = null;
-    await _start();
+    if (mounted) await _start();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    widget.controller._detach();
     unawaited(_server?.close(force: true) ?? Future<void>.value());
     super.dispose();
   }
@@ -152,9 +198,17 @@ class _ApexSceneState extends State<ApexScene> with WidgetsBindingObserver {
     return Stack(
       fit: StackFit.expand,
       children: [
-        if (_web != null) WebViewWidget(controller: _web!),
-        if (_web == null && !_failed) const _ApexLoading(),
-        if (!_ready && _web != null && !_failed) const _ApexLoading(),
+        if (_web != null)
+          WebViewWidget(
+            controller: _web!,
+            gestureRecognizers: {
+              Factory<TapGestureRecognizer>(TapGestureRecognizer.new),
+              Factory<HorizontalDragGestureRecognizer>(
+                HorizontalDragGestureRecognizer.new,
+              ),
+            },
+          ),
+        if (!_ready && !_failed) const IgnorePointer(child: _ApexLoading()),
         if (_failed)
           ColoredBox(
             color: const Color(0xFF120C20),

@@ -4,6 +4,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../app/theme.dart';
 import '../theme/service_colors.dart';
 import '../models/service_model.dart';
+import '../../../shared/widgets/press_feedback.dart';
 
 /// One package option. The selected package uses the dark style from the
 /// Figma design; the popular package shows a "POPULAR" badge.
@@ -31,7 +32,7 @@ class PackageCard extends StatelessWidget {
         : colors.accentText;
 
     return GestureDetector(
-      onTap: onTap,
+      onTap: withSelectHaptic(onTap),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),

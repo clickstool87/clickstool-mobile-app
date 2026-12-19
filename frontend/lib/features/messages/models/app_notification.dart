@@ -76,6 +76,12 @@ class NotificationsController extends ValueNotifier<List<AppNotification>> {
 
   void replaceAll(List<AppNotification> items) => value = items;
 
+  /// Back to the labelled sample data, e.g. after logout.
+  void disconnect() {
+    _onRead = null;
+    value = demoNotifications;
+  }
+
   /// Adds one at the top (used for orders kept on this phone).
   void add(AppNotification notification) =>
       value = [notification, ...value.where((n) => n.id != notification.id)];

@@ -10,6 +10,7 @@ import '../models/app_notification.dart';
 import '../models/conversation.dart';
 import '../widgets/messages_header.dart';
 import 'conversation_detail_screen.dart';
+import '../../../shared/widgets/app_alert.dart';
 
 /// Opened from the bell on Messages. Tapping a notification marks it read;
 /// a message notification also opens the chat.
@@ -50,9 +51,7 @@ class NotificationsScreen extends StatelessWidget {
         if (live.isNotEmpty) conversation = live.first;
       } on Exception catch (error) {
         if (!context.mounted) return;
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(error.toString())));
+        showAppAlert(context, friendlyError(error));
         return;
       }
     }

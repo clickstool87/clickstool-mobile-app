@@ -6,6 +6,14 @@ import '../../services/models/service_model.dart';
 import '../../services/theme/service_colors.dart';
 import '../data/orders_repository.dart';
 import '../models/service_order.dart';
+import '../../payments/payment_service.dart';
+import '../../payments/product_ids.dart';
+import '../../../core/firebase/cloud_user.dart';
+import '../../../shared/widgets/app_alert.dart';
+import '../../../shared/widgets/loading_dots.dart';
+import '../../../shared/widgets/keyboard.dart';
+import '../../../shared/widgets/press_feedback.dart';
+import '../../../shared/widgets/success_check.dart';
 
 /// Order Now: shows the chosen package and asks for the brief, then places
 /// the order. Pops with the new [ServiceOrder], or null if closed.
@@ -14,12 +22,20 @@ class OrderConfirmSheet extends StatefulWidget {
     required this.service,
     required this.package,
     required this.repository,
+    this.payments,
+    this.payerId,
     super.key,
   });
 
   final ServiceModel service;
   final ServicePackage package;
   final OrdersRepository repository;
+
+  /// Defaults to [PaymentService.current]; tests pass a fake.
+  final PaymentService? payments;
+
+  /// Who pays: the signed-in Firebase user by default.
+  final String? payerId;
 
   static Future<ServiceOrder?> show(
     BuildContext context, {
@@ -49,6 +65,34 @@ class _OrderConfirmSheetState extends State<OrderConfirmSheet> {
   bool _placing = false;
   String? _error;
 
+  /// In-app purchase: on for signed-in (Firebase) orders when a RevenueCat
+  /// key is set; otherwise the order is placed without payment, as before.
+  late final PaymentService _payments =
+      widget.payments ?? PaymentService.current;
+  late final String? _payerId = widget.repository.isDemo
+      ? null
+      : (widget.payerId ?? cloudUserId());
+  bool get _paid => _payments.enabled && _payerId != null;
+  late final String _productId = productIdFor(
+    widget.service.id,
+    widget.package.id,
+  );
+
+  /// The store's price in the person's currency, once known.
+  String? _storePrice;
+
+  String get _price => _storePrice ?? widget.package.formattedPrice;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_paid) {
+      _payments.priceFor(_productId).then((price) {
+        if (mounted && price != null) setState(() => _storePrice = price);
+      });
+    }
+  }
+
   @override
   void dispose() {
     _requirements.dispose();
@@ -63,6 +107,24 @@ class _OrderConfirmSheetState extends State<OrderConfirmSheet> {
     });
     final service = widget.service;
     final package = widget.package;
+    PaymentReceipt? receipt;
+    if (_paid) {
+      try {
+        receipt = await _payments.buy(_productId, userId: _payerId!);
+      } on PaymentCancelled {
+        // Closed the Apple/Google sheet: back to the order, no message.
+        if (mounted) setState(() => _placing = false);
+        return;
+      } on PaymentFailed catch (failure) {
+        if (mounted) {
+          setState(() {
+            _placing = false;
+            _error = failure.message;
+          });
+        }
+        return;
+      }
+    }
     try {
       final order = await widget.repository.place(
         OrderRequest(
@@ -75,14 +137,26 @@ class _OrderConfirmSheetState extends State<OrderConfirmSheet> {
           price: package.price,
           deliveryTime: service.deliveryTime,
           requirements: _requirements.text.trim(),
+          payment: receipt,
         ),
+      );
+      if (!mounted) return;
+      await showSuccess(
+        context,
+        title: 'Order placed',
+        message: 'The team will confirm the details in your chat.',
       );
       if (mounted) Navigator.of(context).pop(order);
     } on Exception {
       if (mounted) {
         setState(() {
           _placing = false;
-          _error = 'Your order could not be placed. Please try again.';
+          // Paid but not saved: keep the transaction so support can find it.
+          _error = receipt == null
+              ? 'Your order could not be placed. Please try again.'
+              : 'Your payment went through but the order was not saved. '
+                    'Open Get Help and share this code: '
+                    '${receipt.transactionId}';
         });
       }
     }
@@ -133,7 +207,7 @@ class _OrderConfirmSheetState extends State<OrderConfirmSheet> {
                   style: TextStyle(color: colors.mutedText, fontSize: 13),
                 ),
                 const SizedBox(height: 16),
-                _Summary(service: service, package: package),
+                _Summary(service: service, package: package, price: _price),
                 const SizedBox(height: 16),
                 Text(
                   'Your requirements',
@@ -147,6 +221,7 @@ class _OrderConfirmSheetState extends State<OrderConfirmSheet> {
                 TextField(
                   key: const ValueKey('order-requirements'),
                   controller: _requirements,
+                  onTapOutside: dismissKeyboard,
                   minLines: 3,
                   maxLines: 6,
                   maxLength: maxRequirements,
@@ -184,7 +259,7 @@ class _OrderConfirmSheetState extends State<OrderConfirmSheet> {
                 ],
                 if (_error != null) ...[
                   const SizedBox(height: 8),
-                  _Note(text: _error!, color: colors.danger),
+                  AppAlertBanner(message: _error!),
                 ],
                 const SizedBox(height: 16),
                 SizedBox(
@@ -192,7 +267,7 @@ class _OrderConfirmSheetState extends State<OrderConfirmSheet> {
                   height: 52,
                   child: ElevatedButton(
                     key: const ValueKey('place-order'),
-                    onPressed: _placing ? null : _place,
+                    onPressed: _placing ? null : withTapHaptic(_place),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: accent,
                       foregroundColor: readableOn(accent),
@@ -202,21 +277,35 @@ class _OrderConfirmSheetState extends State<OrderConfirmSheet> {
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    child: Text(
-                      _placing
-                          ? 'Placing order...'
-                          : 'Place order · ${package.formattedPrice}',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          _placing
+                              ? 'Placing order'
+                              : _paid
+                              ? 'Pay $_price'
+                              : 'Place order · $_price',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        if (_placing) ...[
+                          const SizedBox(width: 8),
+                          const LoadingDots(color: Colors.white, size: 6),
+                        ],
+                      ],
                     ),
                   ),
                 ),
                 const SizedBox(height: 8),
                 Center(
                   child: Text(
-                    'No payment now. The team confirms the details in your order chat.',
+                    _paid
+                        ? 'Secure payment through the App Store or Google Play. '
+                              'The team confirms the details in your order chat.'
+                        : 'No payment now. The team confirms the details in your order chat.',
                     textAlign: TextAlign.center,
                     style: TextStyle(color: colors.mutedText, fontSize: 11),
                   ),
@@ -231,7 +320,14 @@ class _OrderConfirmSheetState extends State<OrderConfirmSheet> {
 }
 
 class _Summary extends StatelessWidget {
-  const _Summary({required this.service, required this.package});
+  const _Summary({
+    required this.service,
+    required this.package,
+    required this.price,
+  });
+
+  /// The store's price when known, else the listed one.
+  final String price;
 
   final ServiceModel service;
   final ServicePackage package;
@@ -288,7 +384,7 @@ class _Summary extends StatelessWidget {
           _Row(label: 'Package', value: package.name),
           _Row(label: 'Includes', value: package.details),
           _Row(label: 'Delivery', value: service.deliveryTime),
-          _Row(label: 'Price', value: package.formattedPrice, strong: true),
+          _Row(label: 'Price', value: price, strong: true),
         ],
       ),
     );

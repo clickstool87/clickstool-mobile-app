@@ -1,11 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../data/messages_repository.dart';
+import '../data/typing_status.dart';
 import '../models/conversation.dart';
 import '../widgets/messages_header.dart';
+import '../../../shared/widgets/app_alert.dart';
+import '../../../shared/widgets/loading_dots.dart';
+import '../../../shared/widgets/keyboard.dart';
+import '../../../shared/widgets/press_feedback.dart';
 
 /// One message as the chat shows it.
 class ChatMessage {
@@ -86,9 +93,60 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
     super.initState();
     if (_live) {
       _load();
+      // Team replies appear while the chat is open.
+      _changes = widget.repository!
+          .conversationChanges(widget.conversation.id!)
+          .skip(1)
+          .listen((_) => _load(), onError: (Object _) {});
+      _watchTyping();
     } else {
       _messages = [...demoChatMessages];
     }
+  }
+
+  StreamSubscription<void>? _changes;
+
+  // "Typing..." (Firestore chats only).
+  StreamSubscription<DateTime?>? _typingSub;
+  Timer? _typingClock;
+  DateTime? _teamTypingAt;
+  DateTime? _lastTypingSent;
+
+  TypingStatus? get _typing => _live && widget.repository is TypingStatus
+      ? widget.repository! as TypingStatus
+      : null;
+
+  bool get _teamIsTyping => isTypingFresh(_teamTypingAt, DateTime.now());
+
+  void _watchTyping() {
+    final typing = _typing;
+    if (typing == null) return;
+    _typingSub = typing.teamTypingAt(widget.conversation.id!).listen((at) {
+      if (!mounted) return;
+      final wasTyping = _teamIsTyping;
+      setState(() => _teamTypingAt = at);
+      if (!wasTyping && _teamIsTyping) _scrollToEnd();
+    }, onError: (Object _) {});
+    // Hides the dots once the team's last signal is too old.
+    _typingClock = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && _teamTypingAt != null && !_teamIsTyping) {
+        setState(() => _teamTypingAt = null);
+      }
+    });
+    _controller.addListener(_onComposerChanged);
+  }
+
+  /// Lets the team know the customer is typing, at most every 3 seconds.
+  void _onComposerChanged() {
+    final typing = _typing;
+    if (typing == null || _controller.text.trim().isEmpty) return;
+    final now = DateTime.now();
+    final last = _lastTypingSent;
+    if (last != null && now.difference(last) < const Duration(seconds: 3)) {
+      return;
+    }
+    _lastTypingSent = now;
+    typing.markTyping(widget.conversation.id!);
   }
 
   Future<void> _load() async {
@@ -114,7 +172,7 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
       });
       _scrollToEnd();
     } on Exception catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = friendlyError(error));
     }
   }
 
@@ -141,16 +199,10 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
       await widget.repository!.send(widget.conversation.id!, body);
       await _load();
     } on Exception catch (error) {
-      if (mounted) _snack(error.toString());
+      if (mounted) showAppAlert(context, friendlyError(error));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
-  }
-
-  void _snack(String text) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
   }
 
   void _scrollToEnd() {
@@ -166,6 +218,10 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
 
   @override
   void dispose() {
+    _changes?.cancel();
+    _typingSub?.cancel();
+    _typingClock?.cancel();
+    _controller.removeListener(_onComposerChanged);
     _controller.dispose();
     _scroll.dispose();
     super.dispose();
@@ -216,11 +272,15 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
                           ),
                         ),
                         const SizedBox(height: 3),
-                        const Text(
-                          'Online',
-                          style: TextStyle(
-                            color: Color(0xFFE2DAFF),
-                            fontSize: 11,
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 200),
+                          child: Text(
+                            _teamIsTyping ? 'Typing...' : 'Online',
+                            key: ValueKey(_teamIsTyping),
+                            style: const TextStyle(
+                              color: Color(0xFFE2DAFF),
+                              fontSize: 11,
+                            ),
                           ),
                         ),
                       ],
@@ -234,7 +294,11 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
               controller: _controller,
               sending: _sending,
               onSend: _send,
-              onAttach: () => _snack('Attachments are coming soon.'),
+              onAttach: () => showAppAlert(
+                context,
+                'Attachments are coming soon.',
+                tone: AlertTone.info,
+              ),
             ),
           ],
         ),
@@ -247,27 +311,63 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Text(
-            _error!,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: colors.mutedText),
-          ),
+          child: AppAlertBanner(message: _error!),
         ),
       );
     }
     final messages = _messages;
     if (messages == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const LoadingView(label: 'Loading messages');
     }
     return ListView.builder(
       key: const ValueKey('chat-messages'),
       controller: _scroll,
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 12),
-      itemCount: messages.length + 1,
+      itemCount: messages.length + (_teamIsTyping ? 2 : 1),
       itemBuilder: (context, index) {
         if (index == 0) return const _DayChip(label: 'Today');
+        if (index > messages.length) return const _TypingBubble();
         return _Bubble(message: messages[index - 1]);
       },
+    );
+  }
+}
+
+/// Three dots in a received bubble while the team is typing.
+class _TypingBubble extends StatelessWidget {
+  const _TypingBubble();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        key: const ValueKey('chat-typing'),
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: colors.surface,
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(18),
+            topRight: Radius.circular(18),
+            bottomRight: Radius.circular(18),
+            bottomLeft: Radius.circular(5),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF39206D).withValues(alpha: 0.06),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: LoadingDots(
+          size: 7,
+          color: colors.mutedText,
+          semanticLabel: 'Clicks Team is typing',
+        ),
+      ),
     );
   }
 }
@@ -422,87 +522,99 @@ class _Composer extends StatelessWidget {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-          child: Row(
-            children: [
-              IconButton(
-                tooltip: 'Attach file',
-                onPressed: onAttach,
-                style: IconButton.styleFrom(
-                  backgroundColor: colors.primarySoft,
+          // The attach and send buttons count as part of the field, so
+          // sending keeps the keyboard open; a tap on the messages closes it.
+          child: TextFieldTapRegion(
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'Attach file',
+                  onPressed: withSelectHaptic(onAttach),
+                  style: IconButton.styleFrom(
+                    backgroundColor: colors.primarySoft,
+                  ),
+                  icon: Icon(
+                    AppIcons.attach,
+                    color: colors.accentText,
+                    size: 20,
+                  ),
                 ),
-                icon: Icon(AppIcons.attach, color: colors.accentText, size: 20),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: TextField(
-                  key: const ValueKey('chat-input'),
-                  controller: controller,
-                  minLines: 1,
-                  maxLines: 4,
-                  textCapitalization: TextCapitalization.sentences,
-                  textInputAction: TextInputAction.send,
-                  onSubmitted: (_) => onSend(),
-                  style: TextStyle(color: colors.text, fontSize: 13),
-                  decoration: InputDecoration(
-                    hintText: 'Type a message...',
-                    hintStyle: TextStyle(color: colors.mutedText, fontSize: 13),
-                    filled: true,
-                    fillColor: colors.field,
-                    isDense: true,
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(24),
-                      borderSide: BorderSide.none,
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(24),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(24),
-                      borderSide: BorderSide(color: colors.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    key: const ValueKey('chat-input'),
+                    controller: controller,
+                    onTapOutside: dismissKeyboard,
+                    minLines: 1,
+                    maxLines: 4,
+                    textCapitalization: TextCapitalization.sentences,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => onSend(),
+                    style: TextStyle(color: colors.text, fontSize: 13),
+                    decoration: InputDecoration(
+                      hintText: 'Type a message...',
+                      hintStyle: TextStyle(
+                        color: colors.mutedText,
+                        fontSize: 13,
+                      ),
+                      filled: true,
+                      fillColor: colors.field,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide.none,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide(color: colors.primary),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              const SizedBox(width: 8),
-              Material(
-                shape: const CircleBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: Ink(
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      colors: [Color(0xFF6732FF), Color(0xFF762BFF)],
+                const SizedBox(width: 8),
+                Material(
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: Ink(
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        colors: [Color(0xFF6732FF), Color(0xFF762BFF)],
+                      ),
                     ),
-                  ),
-                  child: InkWell(
-                    key: const ValueKey('chat-send'),
-                    onTap: sending ? null : onSend,
-                    child: SizedBox(
-                      width: 44,
-                      height: 44,
-                      child: sending
-                          ? const Padding(
-                              padding: EdgeInsets.all(13),
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
+                    child: InkWell(
+                      key: const ValueKey('chat-send'),
+                      onTap: sending ? null : withTapHaptic(onSend),
+                      child: SizedBox(
+                        width: 44,
+                        height: 44,
+                        child: sending
+                            ? const Center(
+                                child: LoadingDots(
+                                  color: Colors.white,
+                                  size: 5,
+                                  semanticLabel: 'Sending',
+                                ),
+                              )
+                            : const Icon(
+                                AppIcons.send,
                                 color: Colors.white,
+                                size: 19,
                               ),
-                            )
-                          : const Icon(
-                              AppIcons.send,
-                              color: Colors.white,
-                              size: 19,
-                            ),
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

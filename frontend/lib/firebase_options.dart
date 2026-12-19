@@ -51,7 +51,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyBgzGYHeRGQVtbQfaUeLwr8qyO8tJwyIHY',
-    appId: '1:24875863985:android:5aabcd705a5433a4d7f790',
+    appId: '1:24875863985:android:ef9c733558c37aa1d7f790',
     messagingSenderId: '24875863985',
     projectId: 'clicksone',
     storageBucket: 'clicksone.firebasestorage.app',

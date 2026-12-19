@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -11,6 +13,9 @@ import '../models/conversation.dart';
 import '../widgets/messages_header.dart';
 import 'conversation_detail_screen.dart';
 import 'notifications_screen.dart';
+import '../../../shared/widgets/app_alert.dart';
+import '../../../shared/widgets/loading_dots.dart';
+import '../../../shared/widgets/keyboard.dart';
 
 class MessagesInboxScreen extends StatefulWidget {
   const MessagesInboxScreen({
@@ -39,8 +44,17 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
   @override
   void initState() {
     super.initState();
-    if (widget.repository != null) _loadConversations();
+    if (widget.repository != null) {
+      _loadConversations();
+      // New order chats and team replies show up without reopening the app.
+      _changes = widget.repository!.changes.listen(
+        (_) => _loadConversations(),
+        onError: (Object _) {},
+      );
+    }
   }
+
+  StreamSubscription<void>? _changes;
 
   Future<void> _loadConversations() async {
     try {
@@ -52,13 +66,17 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
         });
       }
     } on Exception catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+      if (mounted) setState(() => _error = friendlyError(error));
     }
   }
 
   List<Conversation> get _filteredConversations {
     final query = _query.trim().toLowerCase();
-    final source = _remoteConversations ?? demoConversations;
+    // Sample chats only in the offline demo (no backend); a signed-in user
+    // only ever sees their own chats from Firebase.
+    final source = widget.repository == null
+        ? demoConversations
+        : (_remoteConversations ?? const <Conversation>[]);
     if (query.isEmpty) return source;
     return source
         .where(
@@ -71,6 +89,7 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
 
   @override
   void dispose() {
+    _changes?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -78,8 +97,8 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
   NotificationsController get _notifications =>
       widget.notifications ?? appNotifications;
 
-  void _openConversation(Conversation conversation) {
-    Navigator.of(context).push(
+  Future<void> _openConversation(Conversation conversation) async {
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ConversationDetailScreen(
           conversation: conversation,
@@ -87,6 +106,7 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
         ),
       ),
     );
+    if (mounted && widget.repository != null) _loadConversations();
   }
 
   void _openNotifications() {
@@ -116,29 +136,41 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
           child: Column(
             children: [
               _MessagesHeader(
+                notifications: _notifications,
+                onNotifications: _openNotifications,
+              ),
+              _SearchField(
                 controller: _searchController,
                 onChanged: (value) {
                   setState(() => _query = value);
                   if (widget.repository != null) _loadConversations();
                 },
-                notifications: _notifications,
-                onNotifications: _openNotifications,
               ),
               Expanded(
-                child: _error != null
+                child:
+                    widget.repository != null &&
+                        _remoteConversations == null &&
+                        _error == null
+                    ? const LoadingView(label: 'Loading your chats')
+                    : _error != null
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(24),
-                          child: Text(_error!, textAlign: TextAlign.center),
+                          child: AppAlertBanner(message: _error!),
                         ),
                       )
                     : conversations.isEmpty
                     ? const _EmptyMessagesState()
                     : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+                        padding: const EdgeInsets.fromLTRB(0, 6, 0, 24),
                         itemCount: conversations.length,
-                        separatorBuilder: (_, index) =>
-                            const SizedBox(height: 10),
+                        // A thin line under the text, as in Figma.
+                        separatorBuilder: (_, index) => Divider(
+                          height: 1,
+                          indent: 80,
+                          endIndent: 20,
+                          color: context.colors.border,
+                        ),
                         itemBuilder: (context, index) {
                           final conversation = conversations[index];
                           return _ConversationRow(
@@ -158,14 +190,10 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
 
 class _MessagesHeader extends StatelessWidget {
   const _MessagesHeader({
-    required this.controller,
-    required this.onChanged,
     required this.notifications,
     required this.onNotifications,
   });
 
-  final TextEditingController controller;
-  final ValueChanged<String> onChanged;
   final NotificationsController notifications;
   final VoidCallback onNotifications;
 
@@ -174,18 +202,14 @@ class _MessagesHeader extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
+        24,
+        MediaQuery.paddingOf(context).top + 16,
+        16,
         20,
-        MediaQuery.paddingOf(context).top + 18,
-        20,
-        22,
       ),
+      // Dark header with a straight bottom edge, as in Figma.
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF2F187A), Color(0xFF6732FF)],
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+        gradient: ClicksoneColors.pageHeaderGradient,
       ),
       child: Column(
         children: [
@@ -196,8 +220,8 @@ class _MessagesHeader extends StatelessWidget {
                   'Messages',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
@@ -222,20 +246,22 @@ class _MessagesHeader extends StatelessWidget {
                         final unread = notifications.unreadCount;
                         if (unread == 0) return const SizedBox.shrink();
                         return Container(
+                          constraints: const BoxConstraints(minWidth: 20),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 5,
-                            vertical: 2,
+                            vertical: 3,
                           ),
+                          // Coral count badge, as in Figma.
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFF5A6D),
+                            color: const Color(0xFFF0705A),
                             borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFF6732FF)),
                           ),
                           child: Text(
                             '$unread',
+                            textAlign: TextAlign.center,
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 9,
+                              fontSize: 11,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -247,52 +273,61 @@ class _MessagesHeader extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 13),
-          TextField(
-            key: const ValueKey('messages-search'),
-            controller: controller,
-            onChanged: onChanged,
-            textInputAction: TextInputAction.search,
-            style: TextStyle(color: context.colors.text, fontSize: 12),
-            decoration: InputDecoration(
-              hintText: 'Search conversations...',
-              hintStyle: TextStyle(
-                color: context.colors.mutedText,
-                fontSize: 12,
-              ),
-              prefixIcon: Icon(
-                AppIcons.search,
-                color: context.colors.mutedText,
-                size: 19,
-              ),
-              suffixIcon: controller.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: 'Clear search',
-                      onPressed: () {
-                        controller.clear();
-                        onChanged('');
-                      },
-                      icon: const Icon(AppIcons.close, size: 17),
-                    ),
-              filled: true,
-              fillColor: context.colors.surface.withValues(alpha: 0.96),
-              contentPadding: const EdgeInsets.symmetric(vertical: 13),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: context.colors.surface),
-              ),
-            ),
-          ),
         ],
+      ),
+    );
+  }
+}
+
+/// Search box under the header (Figma: white field on the light page).
+class _SearchField extends StatelessWidget {
+  const _SearchField({required this.controller, required this.onChanged});
+
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final border = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide(color: context.colors.border, width: 1.2),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+      child: TextField(
+        key: const ValueKey('messages-search'),
+        controller: controller,
+        onTapOutside: dismissKeyboard,
+        onChanged: onChanged,
+        textInputAction: TextInputAction.search,
+        style: TextStyle(color: context.colors.text, fontSize: 14),
+        decoration: InputDecoration(
+          hintText: 'Search conversations...',
+          hintStyle: TextStyle(color: context.colors.mutedText, fontSize: 14),
+          prefixIcon: Icon(
+            AppIcons.search,
+            color: context.colors.mutedText,
+            size: 20,
+          ),
+          suffixIcon: controller.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: 'Clear search',
+                  onPressed: () {
+                    controller.clear();
+                    onChanged('');
+                  },
+                  icon: const Icon(AppIcons.close, size: 18),
+                ),
+          filled: true,
+          fillColor: context.colors.surface,
+          contentPadding: const EdgeInsets.symmetric(vertical: 13),
+          border: border,
+          enabledBorder: border,
+          focusedBorder: border.copyWith(
+            borderSide: BorderSide(color: context.colors.primary, width: 1.4),
+          ),
+        ),
       ),
     );
   }
@@ -307,17 +342,16 @@ class _ConversationRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: context.colors.surface,
-      borderRadius: BorderRadius.circular(18),
+      color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
           child: Row(
             children: [
               LetterAvatar(
                 label: conversation.avatarLabel,
+                size: 48,
                 online: true,
                 color: conversation.isTeam ? clicksTeamAvatarColor : null,
               ),
@@ -331,9 +365,11 @@ class _ConversationRow extends StatelessWidget {
                         Expanded(
                           child: Text(
                             conversation.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: context.colors.text,
-                              fontSize: 14,
+                              fontSize: 15,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -342,12 +378,12 @@ class _ConversationRow extends StatelessWidget {
                           conversation.timestamp,
                           style: TextStyle(
                             color: context.colors.mutedText,
-                            fontSize: 10,
+                            fontSize: 11,
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 4),
                     Row(
                       children: [
                         Expanded(
@@ -356,13 +392,17 @@ class _ConversationRow extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: context.colors.mutedText,
-                              fontSize: 11,
+                              color: context.colors.text.withValues(
+                                alpha: 0.75,
+                              ),
+                              fontSize: 13,
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        _UnreadCount(count: conversation.unreadCount),
+                        if (conversation.unreadCount > 0) ...[
+                          const SizedBox(width: 8),
+                          _UnreadCount(count: conversation.unreadCount),
+                        ],
                       ],
                     ),
                   ],
@@ -384,7 +424,7 @@ class _UnreadCount extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      constraints: const BoxConstraints(minWidth: 21),
+      constraints: const BoxConstraints(minWidth: 22),
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       decoration: BoxDecoration(
         color: ClicksoneColors.purple,

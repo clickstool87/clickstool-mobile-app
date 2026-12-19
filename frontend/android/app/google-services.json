@@ -7,6 +7,42 @@
   "client": [
     {
       "client_info": {
+        "mobilesdk_app_id": "1:24875863985:android:ef9c733558c37aa1d7f790",
+        "android_client_info": {
+          "package_name": "clicksone.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "24875863985-gujuqd109epk5u6gm449qjtkiujj6qdc.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBgzGYHeRGQVtbQfaUeLwr8qyO8tJwyIHY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "24875863985-gujuqd109epk5u6gm449qjtkiujj6qdc.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "24875863985-cgmcnl3t1fvd2cih7ifonb2dpmcomkpa.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.clicksone.app"
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
         "mobilesdk_app_id": "1:24875863985:android:5aabcd705a5433a4d7f790",
         "android_client_info": {
           "package_name": "com.clicksone.app"

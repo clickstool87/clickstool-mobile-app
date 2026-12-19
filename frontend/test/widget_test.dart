@@ -7,6 +7,10 @@ import 'package:clicksone_app/app/theme.dart';
 import 'package:clicksone_app/features/messages/screens/conversation_detail_screen.dart';
 import 'package:clicksone_app/features/messages/screens/messages_inbox_screen.dart';
 import 'package:clicksone_app/features/profile/screens/profile_screen.dart';
+import 'package:clicksone_app/features/auth/data/auth_repository.dart';
+import 'package:clicksone_app/features/auth/screens/reset_password_screen.dart';
+import 'package:clicksone_app/features/auth/validation/password_validator.dart';
+import 'package:clicksone_app/core/api/api_client.dart';
 import 'package:clicksone_app/shared/widgets/gradient_button.dart';
 
 void main() {
@@ -49,6 +53,7 @@ void main() {
   });
 
   testWidgets('Sign In validates email and required password', (tester) async {
+    usePhoneScreen(tester);
     await tester.pumpWidget(const ClicksoneApp(testMode: true));
     await tester.tap(find.text('Get Started'));
     await tester.pumpAndSettle();
@@ -90,13 +95,61 @@ void main() {
     expect(tester.widget<EditableText>(passwordField).obscureText, isFalse);
   });
 
-  testWidgets('Forgot Password validates email and returns to Sign In', (
+  testWidgets('Sign Up shows live password strength and requirements', (
     tester,
   ) async {
     await tester.pumpWidget(const ClicksoneApp(testMode: true));
     await tester.tap(find.text('Get Started'));
     await tester.pumpAndSettle();
-    expect(find.byType(SingleChildScrollView), findsOneWidget);
+    await tester.tap(find.text('Sign Up'));
+    await tester.pumpAndSettle();
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(2), 'Ab1!');
+    await tester.pump();
+    expect(find.text('Medium'), findsOneWidget);
+    expect(find.text('8 characters'), findsOneWidget);
+    expect(find.text('uppercase'), findsOneWidget);
+    expect(find.text('special character'), findsOneWidget);
+
+    await tester.enterText(fields.at(2), 'Abcdef1!');
+    await tester.pump();
+    expect(find.text('Strong'), findsOneWidget);
+
+    await tester.enterText(fields.at(3), 'Different1!');
+    await tester.pump();
+    expect(find.text('Passwords do not match'), findsOneWidget);
+  });
+
+  testWidgets('Reset Password uses the same live strength guidance', (
+    tester,
+  ) async {
+    final auth = ApiAuthRepository(ApiClient(baseUrl: 'http://test'));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ResetPasswordScreen(
+          email: 'person@example.com',
+          authRepository: auth,
+        ),
+      ),
+    );
+
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(1), 'weak');
+    await tester.pump();
+    expect(find.text('Weak'), findsOneWidget);
+    expect(passwordPolicy('Abcdef1!').isValid, isTrue);
+    expect(passwordPolicy('Abcdef1!').strength, 'Strong');
+  });
+
+  testWidgets('Forgot Password validates email and returns to Sign In', (
+    tester,
+  ) async {
+    usePhoneScreen(tester);
+    await tester.pumpWidget(const ClicksoneApp(testMode: true));
+    await tester.tap(find.text('Get Started'));
+    await tester.pumpAndSettle();
+    expect(find.byType(CustomScrollView), findsOneWidget);
 
     await tester.tap(find.text('Forgot Password?'));
     await tester.pumpAndSettle();
@@ -176,11 +229,14 @@ void main() {
         home: const MainShell(initialIndex: 3),
       ),
     );
+    await tester.pump(); // Active Services reads the orders stream.
 
-    expect(find.text('Profile'), findsNWidgets(2));
+    // Figma has no "Profile" title in the header, only the nav label.
+    expect(find.text('Profile'), findsOneWidget);
+    expect(find.byKey(const ValueKey('profile-my-orders')), findsNothing);
     expect(find.text('Ayesha Khan'), findsOneWidget);
     expect(find.text('DEMO DATA'), findsOneWidget);
-    expect(find.byType(ProfileServiceRow), findsNWidgets(3));
+    expect(find.byType(ProfileServiceRow), findsNWidgets(4));
     expect(find.text('Logo & Brand Identity'), findsOneWidget);
     expect(find.text('Web Design & Dev'), findsOneWidget);
     expect(find.text('Social Media Design'), findsOneWidget);
@@ -268,4 +324,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Welcome back'), findsOneWidget);
   });
+}
+
+/// The auth screens use Figma's phone sizes, so test them on a phone-sized
+/// screen (iPhone 15) instead of the 800x600 default.
+void usePhoneScreen(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1179, 2556);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
 }

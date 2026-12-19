@@ -4,6 +4,7 @@ import '../../core/icons/app_icons.dart';
 import '../../core/theme/app_colors.dart';
 
 import '../../app/theme.dart';
+import 'press_feedback.dart';
 
 class AppBottomNavigation extends StatelessWidget {
   const AppBottomNavigation({
@@ -62,7 +63,10 @@ class AppBottomNavigation extends StatelessWidget {
                   key: ValueKey('nav-${_items[index].label.toLowerCase()}'),
                   item: _items[index],
                   selected: currentIndex == index,
-                  onPressed: () => onSelected(index),
+                  onPressed: () {
+                    selectHaptic();
+                    onSelected(index);
+                  },
                 ),
               ),
           ],

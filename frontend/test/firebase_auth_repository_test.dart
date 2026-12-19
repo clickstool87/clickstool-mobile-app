@@ -10,20 +10,12 @@ import 'package:clicksone_app/features/auth/data/firebase_auth_repository.dart';
 
 class FakeIdentity implements FirebaseIdentityClient {
   final calls = <String>[];
-  FirebaseAuthException? signInError;
-  FirebaseAuthException? createError;
-
-  @override
-  Future<String> createAccount(String email, String password) async {
-    calls.add('create');
-    if (createError != null) throw createError!;
-    return 'firebase-id-token-create';
-  }
+  final signInErrors = <FirebaseAuthException>[];
 
   @override
   Future<String> signIn(String email, String password) async {
     calls.add('signIn');
-    if (signInError != null) throw signInError!;
+    if (signInErrors.isNotEmpty) throw signInErrors.removeAt(0);
     return 'firebase-id-token-signin';
   }
 
@@ -32,9 +24,6 @@ class FakeIdentity implements FirebaseIdentityClient {
     calls.add('google');
     return 'firebase-id-token-google';
   }
-
-  @override
-  Future<void> deleteCurrentAccount() async => calls.add('delete');
 
   @override
   Future<void> signOut() async => calls.add('signOut');
@@ -58,35 +47,23 @@ build(http.Response Function(http.Request) reply) {
 }
 
 void main() {
-  test(
-    'Sign Up sends the Firebase ID token to FastAPI, then signs out',
-    () async {
-      final t = build(
-        (_) => http.Response(
-          jsonEncode({'message': 'ok', 'user': _user, 'code_sent': true}),
-          201,
-        ),
-      );
-      final result = await t.repo.signUp('New', 'new@example.com', 'Pass!2345');
-      expect(result.user.email, 'new@example.com');
-      final body = jsonDecode(t.sent.single.body) as Map<String, dynamic>;
-      expect(body['firebase_id_token'], 'firebase-id-token-create');
-      expect(t.identity.calls, ['create', 'signOut']);
-    },
-  );
-
-  test('A refused Sign Up deletes the new Firebase account', () async {
+  test('Sign Up only goes to FastAPI: nothing is saved in Firebase', () async {
     final t = build(
-      (_) => http.Response(jsonEncode({'detail': 'exists'}), 409),
+      (_) => http.Response(
+        jsonEncode({'message': 'ok', 'user': _user, 'code_sent': true}),
+        201,
+      ),
     );
-    await expectLater(
-      t.repo.signUp('New', 'new@example.com', 'Pass!2345'),
-      throwsA(isA<ApiException>()),
-    );
-    expect(t.identity.calls, ['create', 'delete', 'signOut']);
+    final result = await t.repo.signUp('New', 'new@example.com', 'Pass!2345');
+    expect(result.user.email, 'new@example.com');
+    expect(t.sent.single.url.path, '/api/v1/auth/signup');
+    final body = jsonDecode(t.sent.single.body) as Map<String, dynamic>;
+    expect(body.keys, unorderedEquals(['name', 'email', 'password']));
+    expect(t.identity.calls, isEmpty);
   });
 
-  test('Google sign-in is swapped for a Clicksone session', () async {
+  test('Google sign-in is swapped for a Clicksone session and stays signed '
+      'in to Firebase', () async {
     final t = build(
       (_) => http.Response(
         jsonEncode({'access_token': 'clicksone-google', 'user': _user}),
@@ -98,10 +75,10 @@ void main() {
     expect(t.sent.single.url.path, '/api/v1/auth/firebase/session');
     final body = jsonDecode(t.sent.single.body) as Map<String, dynamic>;
     expect(body['id_token'], 'firebase-id-token-google');
-    expect(t.identity.calls, ['google', 'signOut']);
+    expect(t.identity.calls, ['google']);
   });
 
-  test('A refused Google sign-in still signs out of Firebase', () async {
+  test('A refused Google sign-in signs out of Firebase', () async {
     final t = build(
       (_) => http.Response(jsonEncode({'detail': 'exists'}), 409),
     );
@@ -109,57 +86,116 @@ void main() {
     expect(t.identity.calls, ['google', 'signOut']);
   });
 
-  test('Firebase Sign In is swapped for a Clicksone session', () async {
+  test('Firebase Sign In is swapped for a Clicksone session and stays signed '
+      'in to Firebase', () async {
     final t = build(
       (_) => http.Response(
-        jsonEncode({'access_token': 'clicksone', 'user': _user}),
+        jsonEncode({
+          'access_token': 'clicksone',
+          'user': _user,
+          'firebase': true,
+        }),
         200,
       ),
     );
     final session = await t.repo.signIn('new@example.com', 'Pass!2345');
     expect(session.accessToken, 'clicksone');
     expect(t.sent.single.url.path, '/api/v1/auth/firebase/session');
+    expect(t.identity.calls, ['signIn']);
+  });
+
+  test('A refused Firebase session signs out of Firebase', () async {
+    final t = build(
+      (_) => http.Response(jsonEncode({'detail': 'not linked'}), 403),
+    );
+    await expectLater(
+      t.repo.signIn('new@example.com', 'Pass!2345'),
+      throwsA(isA<ApiException>()),
+    );
     expect(t.identity.calls, ['signIn', 'signOut']);
   });
 
-  test('Accounts not in Firebase fall back to the FastAPI password', () async {
+  test('Seeded accounts sign in with FastAPI only', () async {
     final t = build(
       (_) => http.Response(
         jsonEncode({'access_token': 'legacy', 'user': _user}),
         200,
       ),
     );
-    t.identity.signInError = FirebaseAuthException(code: 'invalid-credential');
+    t.identity.signInErrors.add(
+      FirebaseAuthException(code: 'invalid-credential'),
+    );
     final session = await t.repo.signIn('demo@clicksone.dev', 'Clicksone!123');
     expect(session.accessToken, 'legacy');
     expect(t.sent.single.url.path, '/api/v1/auth/login');
+    expect(t.identity.calls, ['signIn']);
+  });
+
+  test('First sign-in after verifying signs in to Firebase once FastAPI '
+      'has moved the account', () async {
+    final t = build(
+      (_) => http.Response(
+        jsonEncode({'access_token': 'moved', 'user': _user, 'firebase': true}),
+        200,
+      ),
+    );
+    t.identity.signInErrors.add(FirebaseAuthException(code: 'user-not-found'));
+    final session = await t.repo.signIn('new@example.com', 'Pass!2345');
+    expect(session.accessToken, 'moved');
+    expect(t.sent.single.url.path, '/api/v1/auth/login');
+    expect(t.identity.calls, ['signIn', 'signIn']);
+  });
+
+  test('If Firebase sign-in fails after the move, the session still '
+      'works', () async {
+    final t = build(
+      (_) => http.Response(
+        jsonEncode({'access_token': 'moved', 'user': _user, 'firebase': true}),
+        200,
+      ),
+    );
+    t.identity.signInErrors.addAll([
+      FirebaseAuthException(code: 'user-not-found'),
+      FirebaseAuthException(code: 'network-request-failed'),
+    ]);
+    final session = await t.repo.signIn('new@example.com', 'Pass!2345');
+    expect(session.accessToken, 'moved');
+    expect(t.identity.calls, ['signIn', 'signIn', 'signOut']);
   });
 
   test('An unverified account surfaces 403 so the app opens Verify', () async {
     final t = build(
       (_) => http.Response(jsonEncode({'detail': 'verify'}), 403),
     );
+    t.identity.signInErrors.add(FirebaseAuthException(code: 'user-not-found'));
     await expectLater(
       t.repo.signIn('new@example.com', 'Pass!2345'),
       throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 403)),
     );
   });
 
-  test('Firebase sign-up errors read clearly', () async {
+  test('Firebase sign-in errors read clearly', () async {
     final t = build((_) => http.Response('{}', 500));
-    t.identity.createError = FirebaseAuthException(
-      code: 'email-already-in-use',
+    t.identity.signInErrors.add(
+      FirebaseAuthException(code: 'too-many-requests'),
     );
     await expectLater(
-      t.repo.signUp('New', 'new@example.com', 'Pass!2345'),
+      t.repo.signIn('new@example.com', 'Pass!2345'),
       throwsA(
         isA<ApiException>().having(
           (e) => e.message,
           'message',
-          'An account with this email already exists.',
+          'Too many attempts. Please wait a moment and try again.',
         ),
       ),
     );
     expect(t.sent, isEmpty);
+  });
+
+  test('Reset goes only to the API, which emails the link', () async {
+    final t = build((_) => http.Response(jsonEncode({'message': 'ok'}), 200));
+    await t.repo.requestPasswordReset('demo@clicksone.dev');
+    expect(t.sent.single.url.path, '/api/v1/auth/password-reset/request');
+    expect(t.identity.calls, isEmpty);
   });
 }

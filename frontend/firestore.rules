@@ -96,9 +96,18 @@ service cloud.firestore {
              'userId', 'serviceId', 'serviceTitle', 'specialistName',
              'packageId', 'packageName', 'packageDetails', 'price', 'currency',
              'deliveryTime', 'requirements', 'status', 'conversationId',
-             'createdAt', 'updatedAt'])
+             'createdAt', 'updatedAt', 'paymentStatus', 'paymentStore',
+             'paymentProductId', 'paymentTransactionId'])
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.status == 'pending'
+        // In-app purchase: the app can only say "verifying"; the backend
+        // (admin, after RevenueCat confirms) sets "paid" or "refunded".
+        && (!('paymentStatus' in request.resource.data)
+            || (request.resource.data.paymentStatus == 'verifying'
+                && request.resource.data.paymentStore in ['app_store', 'play_store']
+                && request.resource.data.paymentProductId is string
+                && request.resource.data.paymentTransactionId is string
+                && request.resource.data.paymentTransactionId.size() > 0))
         && request.resource.data.currency == 'USD'
         && request.resource.data.requirements is string
         && request.resource.data.requirements.size() <= 2000
@@ -135,7 +144,12 @@ service cloud.firestore {
             && resource.data.userId == request.auth.uid
             && onlyChanged(['lastMessage', 'lastMessageAt', 'lastSenderRole',
                             'unreadForUser', 'unreadForTeam'])
-            && request.resource.data.unreadForUser == 0);
+            && request.resource.data.unreadForUser == 0)
+        // "Typing..." heartbeat: the owner may only stamp the server time.
+        || (signedIn()
+            && resource.data.userId == request.auth.uid
+            && onlyChanged(['customerTypingAt'])
+            && request.resource.data.customerTypingAt == request.time);
       allow delete: if false;
 
       match /messages/{messageId} {

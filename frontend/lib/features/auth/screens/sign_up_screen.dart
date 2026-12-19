@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/session/session_store.dart';
+import '../../../shared/widgets/app_alert.dart';
+import '../../../shared/widgets/app_back_button.dart';
 import '../../../shared/widgets/auth_field.dart';
 import '../../../shared/widgets/brand_mark.dart';
 import '../../../shared/widgets/gradient_button.dart';
 import '../data/auth_repository.dart';
 import '../models/auth_session.dart';
 import '../validation/password_validator.dart';
+import '../widgets/password_strength_indicator.dart';
 import 'sign_in_screen.dart';
 import 'verify_email_screen.dart';
 
@@ -18,6 +22,7 @@ class SignUpScreen extends StatefulWidget {
     this.authRepository,
     this.sessionStore,
     this.onAuthenticated,
+    this.onReturnToSignIn,
     super.key,
   });
 
@@ -25,11 +30,100 @@ class SignUpScreen extends StatefulWidget {
   final SessionStore? sessionStore;
   final ValueChanged<AuthSession>? onAuthenticated;
 
+  /// Set when Sign In opened this screen: going back pops to that Sign In
+  /// (with the email filled and [message] shown) instead of stacking a new one.
+  final void Function(String email, String? message)? onReturnToSignIn;
+
   @override
   State<SignUpScreen> createState() => _SignUpScreenState();
 }
 
 class _SignUpScreenState extends State<SignUpScreen> {
+  void _returnToSignIn() {
+    final navigator = Navigator.of(context);
+    if (widget.onReturnToSignIn != null && navigator.canPop()) {
+      navigator.pop();
+      return;
+    }
+    navigator.pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) => SignInScreen(
+          authRepository: widget.authRepository,
+          sessionStore: widget.sessionStore,
+          onAuthenticated: widget.onAuthenticated,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // White status bar icons over the dark header.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: ClicksoneColors.background,
+        body: CustomScrollView(
+          slivers: [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Column(
+                children: [
+                  _SignUpHeader(onBack: _returnToSignIn),
+                  Expanded(
+                    child: SignUpForm(
+                      authRepository: widget.authRepository,
+                      sessionStore: widget.sessionStore,
+                      onAuthenticated: widget.onAuthenticated,
+                      onReturnToSignIn: widget.onReturnToSignIn,
+                      onSignIn: _returnToSignIn,
+                      replaceRoute: true,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The sign-up fields in a white card. Sign In shows it in place when the
+/// Sign Up tab is chosen; [top] is drawn above the fields (the tabs there).
+class SignUpForm extends StatefulWidget {
+  const SignUpForm({
+    required this.onSignIn,
+    this.authRepository,
+    this.sessionStore,
+    this.onAuthenticated,
+    this.onReturnToSignIn,
+    this.top,
+    this.replaceRoute = false,
+    super.key,
+  });
+
+  final AuthRepository? authRepository;
+  final SessionStore? sessionStore;
+  final ValueChanged<AuthSession>? onAuthenticated;
+  final void Function(String email, String? message)? onReturnToSignIn;
+
+  /// "Already have an account? Sign In".
+  final VoidCallback onSignIn;
+
+  /// Shown above the fields instead of the "Sign up" title.
+  final Widget? top;
+
+  /// Replace this page with Verify (the standalone Sign Up page) instead of
+  /// opening Verify on top (Sign In with the form in place).
+  final bool replaceRoute;
+
+  @override
+  State<SignUpForm> createState() => _SignUpFormState();
+}
+
+class _SignUpFormState extends State<SignUpForm> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
@@ -79,7 +173,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     FocusManager.instance.primaryFocus?.unfocus();
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (widget.authRepository == null) {
-      _showFeedback('Sign up is ready for backend integration.');
+      setState(() => _feedback = 'Sign up is ready for backend integration.');
       return;
     }
     setState(() {
@@ -93,91 +187,54 @@ class _SignUpScreenState extends State<SignUpScreen> {
         _passwordController.text,
       );
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(
-          builder: (_) => VerifyEmailScreen(
-            // The code goes to the address the account was registered with.
-            email: result.user.email,
-            authRepository: widget.authRepository!,
-            sessionStore: widget.sessionStore,
-            onAuthenticated: widget.onAuthenticated,
-            codeJustSent: result.codeSent,
-            notice: result.codeSent ? null : result.message,
-            noticeIsError: !result.codeSent,
-          ),
+      final route = MaterialPageRoute<void>(
+        builder: (_) => VerifyEmailScreen(
+          // The code goes to the address the account was registered with.
+          email: result.user.email,
+          authRepository: widget.authRepository!,
+          sessionStore: widget.sessionStore,
+          onAuthenticated: widget.onAuthenticated,
+          codeJustSent: result.codeSent,
+          notice: result.codeSent ? null : result.message,
+          noticeIsError: !result.codeSent,
+          onReturnToSignIn: widget.onReturnToSignIn,
         ),
       );
+      final navigator = Navigator.of(context);
+      if (widget.replaceRoute) {
+        navigator.pushReplacement(route);
+      } else {
+        navigator.push(route);
+      }
     } on Exception catch (error) {
-      if (mounted) _showFeedback(error.toString());
+      if (mounted) setState(() => _feedback = friendlyError(error));
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
-  void _showFeedback(String message) {
-    setState(() => _feedback = message);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  void _returnToSignIn() {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        builder: (_) => SignInScreen(
-          authRepository: widget.authRepository,
-          sessionStore: widget.sessionStore,
-          onAuthenticated: widget.onAuthenticated,
-        ),
-      ),
-    );
-  }
-
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: ClicksoneColors.background,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.only(bottom: 24),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: constraints.maxHeight - 24,
-              ),
-              child: Column(
-                children: [
-                  _SignUpHeader(onBack: _returnToSignIn),
-                  _SignUpCard(
-                    formKey: _formKey,
-                    nameController: _nameController,
-                    emailController: _emailController,
-                    passwordController: _passwordController,
-                    confirmController: _confirmController,
-                    passwordVisible: _passwordVisible,
-                    confirmVisible: _confirmVisible,
-                    onTogglePassword: () =>
-                        setState(() => _passwordVisible = !_passwordVisible),
-                    onToggleConfirm: () =>
-                        setState(() => _confirmVisible = !_confirmVisible),
-                    nameValidator: _validateName,
-                    emailValidator: _validateEmail,
-                    passwordValidator: _validatePassword,
-                    confirmationValidator: _validateConfirmation,
-                    onSubmit: _submit,
-                    isSubmitting: _isSubmitting,
-                    feedback: _feedback,
-                    onSignIn: _returnToSignIn,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _SignUpCard(
+    top: widget.top,
+    formKey: _formKey,
+    nameController: _nameController,
+    emailController: _emailController,
+    passwordController: _passwordController,
+    confirmController: _confirmController,
+    passwordVisible: _passwordVisible,
+    confirmVisible: _confirmVisible,
+    onTogglePassword: () =>
+        setState(() => _passwordVisible = !_passwordVisible),
+    onToggleConfirm: () => setState(() => _confirmVisible = !_confirmVisible),
+    nameValidator: _validateName,
+    emailValidator: _validateEmail,
+    passwordValidator: _validatePassword,
+    confirmationValidator: _validateConfirmation,
+    onSubmit: _submit,
+    isSubmitting: _isSubmitting,
+    feedback: _feedback,
+    onSignIn: widget.onSignIn,
+  );
 }
 
 class _SignUpHeader extends StatelessWidget {
@@ -188,38 +245,36 @@ class _SignUpHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     decoration: ClicksoneColors.headerDecoration,
+    padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
     child: SizedBox(
-      height: 190,
+      // Shorter on small phones.
+      height: (MediaQuery.sizeOf(context).height * 0.26).clamp(180.0, 225.0),
       child: Stack(
         children: [
           Positioned(
-            top: 4,
-            left: 8,
-            child: IconButton(
-              onPressed: onBack,
-              tooltip: 'Back to Sign In',
-              icon: const Icon(AppIcons.back, color: Colors.white),
-            ),
+            top: 8,
+            left: 16,
+            child: AppBackButton(onPressed: onBack, tooltip: 'Back to Sign In'),
           ),
           const Align(
-            alignment: Alignment(0, -0.2),
+            alignment: Alignment(0, 0.05),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                BrandMark(compact: true),
+                BrandMark(compact: true, emblem: true),
                 SizedBox(height: 14),
                 Text(
                   'Create your account',
                   style: TextStyle(
                     color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 SizedBox(height: 5),
                 Text(
                   'Join your creative universe',
-                  style: TextStyle(color: Color(0xFFC5BFD2), fontSize: 10),
+                  style: TextStyle(color: Color(0xFFD9D3E6), fontSize: 14),
                 ),
               ],
             ),
@@ -232,6 +287,7 @@ class _SignUpHeader extends StatelessWidget {
 
 class _SignUpCard extends StatelessWidget {
   const _SignUpCard({
+    required this.top,
     required this.formKey,
     required this.nameController,
     required this.emailController,
@@ -251,6 +307,7 @@ class _SignUpCard extends StatelessWidget {
     required this.onSignIn,
   });
 
+  final Widget? top;
   final GlobalKey<FormState> formKey;
   final TextEditingController nameController;
   final TextEditingController emailController;
@@ -272,32 +329,39 @@ class _SignUpCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     width: double.infinity,
-    padding: const EdgeInsets.fromLTRB(22, 22, 22, 28),
+    // Runs to the bottom of the screen, under the home bar.
+    padding: EdgeInsets.fromLTRB(
+      24,
+      24,
+      24,
+      24 + MediaQuery.paddingOf(context).bottom,
+    ),
     decoration: BoxDecoration(
       color: context.colors.surface,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
     ),
     child: Form(
       key: formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Sign up',
-            style: TextStyle(
-              color: context.colors.text,
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 14),
+          top ??
+              Text(
+                'Sign up',
+                style: TextStyle(
+                  color: context.colors.text,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+          SizedBox(height: top == null ? 16 : 20),
           AuthField(
             controller: nameController,
             hintText: 'Full name',
             prefixIcon: AppIcons.profileOutline,
             validator: nameValidator,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           AuthField(
             controller: emailController,
             hintText: 'Email address',
@@ -305,7 +369,7 @@ class _SignUpCard extends StatelessWidget {
             keyboardType: TextInputType.emailAddress,
             validator: emailValidator,
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           AuthField(
             controller: passwordController,
             hintText: 'Password',
@@ -314,7 +378,8 @@ class _SignUpCard extends StatelessWidget {
             onToggleVisibility: onTogglePassword,
             validator: passwordValidator,
           ),
-          const SizedBox(height: 10),
+          PasswordStrengthIndicator(controller: passwordController),
+          const SizedBox(height: 12),
           AuthField(
             controller: confirmController,
             hintText: 'Confirm password',
@@ -323,21 +388,37 @@ class _SignUpCard extends StatelessWidget {
             onToggleVisibility: onToggleConfirm,
             validator: confirmationValidator,
           ),
+          AnimatedBuilder(
+            animation: Listenable.merge([
+              passwordController,
+              confirmController,
+            ]),
+            builder: (context, _) {
+              final mismatch =
+                  confirmController.text.isNotEmpty &&
+                  confirmController.text != passwordController.text;
+              return mismatch
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 5, left: 4),
+                      child: Text(
+                        'Passwords do not match',
+                        style: TextStyle(
+                          color: context.colors.danger,
+                          fontSize: 12,
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink();
+            },
+          ),
           if (feedback != null) ...[
-            const SizedBox(height: 10),
-            Text(
-              feedback!,
-              style: TextStyle(
-                color: (context.colors.isDark
-                    ? context.colors.danger
-                    : const Color(0xFFB42318)),
-                fontSize: 10,
-              ),
-            ),
+            const SizedBox(height: 12),
+            AppAlertBanner(message: feedback!),
           ],
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
           GradientButton(
-            label: isSubmitting ? 'Creating account...' : 'Create Account',
+            label: isSubmitting ? 'Creating account' : 'Create Account',
+            loading: isSubmitting,
             onPressed: isSubmitting ? null : onSubmit,
           ),
           const SizedBox(height: 8),
@@ -348,7 +429,8 @@ class _SignUpCard extends StatelessWidget {
                 'Already have an account? Sign In',
                 style: TextStyle(
                   color: context.colors.accentText,
-                  fontSize: 10,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
