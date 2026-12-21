@@ -17,6 +17,24 @@ Prices and packages are not editable here yet.
 
 The code is in `frontend/lib/csr/` and starts from `frontend/lib/main_csr.dart`.
 
+## Team page: admins add CSRs (easiest way)
+
+An **admin** opens **Team**, types an email, picks CSR or Admin and taps
+**Add**:
+
+* The email already has a Clicksone account: access is on at once; they sign
+  in with their Clicksone password.
+* No account yet: an **invite** is saved (`teamInvites/{email}`) and, when
+  "Email link" sign-in is on in Firebase Authentication, an invite email is
+  sent. Opening its link signs them in, turns the invite into access and asks
+  them to choose a password. Without the email: they open the dashboard and
+  tap **New CSR? Set up your account**, verify their email, then sign in.
+
+Each person has an on/off switch (admins cannot switch themselves off).
+CSRs who are not admins see Team as a read-only list of active members.
+
+The first admin is `clickstool87@gmail.com` (invited as admin).
+
 ## Who can sign in
 
 Only people with CSR access. Access is a document in Firestore,

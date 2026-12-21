@@ -15,6 +15,22 @@ class DemoCsrRepository implements CsrRepository {
   final _conversations = <CsrConversation>[];
   final _messages = <String, List<CsrMessage>>{};
   final _clients = <String, CsrClient>{};
+  final _team = <TeamEntry>[
+    const TeamEntry(
+      id: 'demo-csr',
+      email: 'csr@demo',
+      name: 'Demo CSR',
+      role: 'admin',
+      active: true,
+    ),
+    const TeamEntry(
+      id: 'demo-hina',
+      email: 'hina@example.com',
+      name: 'Hina Raza',
+      role: 'csr',
+      active: true,
+    ),
+  ];
   final _changed = StreamController<void>.broadcast();
 
   /// Typing stamps sent, for tests.
@@ -100,6 +116,66 @@ class DemoCsrRepository implements CsrRepository {
   @override
   Future<void> typing(String conversationId) async =>
       typingSent.add(conversationId);
+
+  @override
+  Stream<List<TeamEntry>> team({bool activeOnly = false}) => _watch(
+    () => [
+      for (final entry in _team)
+        if (!activeOnly || (entry.active && !entry.invited)) entry,
+    ],
+  );
+
+  /// Invite emails sent, for tests.
+  final invitesSent = <String>[];
+
+  @override
+  Future<InviteEmail> sendInviteEmail(String email) async {
+    invitesSent.add(email);
+    return InviteEmail.sent;
+  }
+
+  @override
+  Future<bool> addTeamMember({
+    required String email,
+    required String name,
+    required String role,
+  }) async {
+    final address = email.trim().toLowerCase();
+    _team.removeWhere((entry) => entry.email == address);
+    _team.add(
+      TeamEntry(
+        id: address,
+        email: address,
+        name: name.trim().isEmpty ? address.split('@').first : name.trim(),
+        role: role,
+        active: true,
+        invited: true,
+      ),
+    );
+    _changed.add(null);
+    return true;
+  }
+
+  @override
+  Future<void> setTeamActive(TeamEntry entry, bool active) async {
+    final index = _team.indexWhere((item) => item.id == entry.id);
+    if (index < 0) return;
+    _team[index] = TeamEntry(
+      id: entry.id,
+      email: entry.email,
+      name: entry.name,
+      role: entry.role,
+      active: active,
+      invited: entry.invited,
+    );
+    _changed.add(null);
+  }
+
+  @override
+  Future<void> removeTeamMember(TeamEntry entry) async {
+    _team.removeWhere((item) => item.id == entry.id);
+    _changed.add(null);
+  }
 
   void _replace(String id, CsrConversation Function(CsrConversation) change) {
     final index = _conversations.indexWhere((item) => item.id == id);

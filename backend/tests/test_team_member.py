@@ -66,3 +66,28 @@ def test_off_and_remove(monkeypatch):
 def test_unknown_email_cannot_be_switched_off(monkeypatch):
     monkeypatch.setattr(team_member.firebase, "uid_for_email", lambda email: None)
     assert team_member.main(["off", "nobody@example.com"]) == 1
+
+
+def test_invite_without_an_account(monkeypatch, capsys):
+    monkeypatch.setattr(team_member.firebase, "uid_for_email", lambda email: None)
+    seen = {}
+    monkeypatch.setattr(
+        team_member.firestore_admin,
+        "invite_team_member",
+        lambda email, **fields: seen.update(email=email, **fields),
+    )
+    assert team_member.main(["invite", "New@Example.com", "--role", "admin"]) == 0
+    assert seen == {"email": "new@example.com", "name": "new", "role": "admin", "invited_by": "terminal"}
+    assert "Invited" in capsys.readouterr().out
+
+
+def test_invite_for_an_existing_account_gives_access_at_once(monkeypatch):
+    monkeypatch.setattr(team_member.firebase, "uid_for_email", lambda email: "uid-9")
+    seen = {}
+    monkeypatch.setattr(
+        team_member.firestore_admin,
+        "set_team_member",
+        lambda uid, **fields: seen.update(uid=uid, **fields),
+    )
+    assert team_member.main(["invite", "old@example.com"]) == 0
+    assert seen["uid"] == "uid-9" and seen["active"] is True

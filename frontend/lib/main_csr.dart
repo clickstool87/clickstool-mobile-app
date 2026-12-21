@@ -45,7 +45,8 @@ Future<void> main() async {
   runApp(
     CsrApp(
       auth: FirebaseCsrAuth(FirebaseAuth.instance, db),
-      repositoryFor: (member) => FirestoreCsrRepository(db, member),
+      repositoryFor: (member) =>
+          FirestoreCsrRepository(db, member, auth: FirebaseAuth.instance),
     ),
   );
 }

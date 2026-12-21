@@ -10,6 +10,7 @@ import 'csr_widgets.dart';
 import 'inbox_page.dart';
 import 'orders_page.dart';
 import 'overview_page.dart';
+import 'team_page.dart';
 
 /// Everything the pages share: live orders, chats and clients.
 class CsrData {
@@ -70,7 +71,8 @@ enum CsrPage {
   overview('Overview', Icons.dashboard_outlined, Icons.dashboard),
   inbox('Inbox', Icons.chat_bubble_outline, Icons.chat_bubble),
   orders('Orders', Icons.receipt_long_outlined, Icons.receipt_long),
-  clients('Clients', Icons.people_outline, Icons.people);
+  clients('Clients', Icons.people_outline, Icons.people),
+  team('Team', Icons.admin_panel_settings_outlined, Icons.admin_panel_settings);
 
   const CsrPage(this.label, this.icon, this.selectedIcon);
 
@@ -208,6 +210,10 @@ class _CsrShellState extends State<CsrShell> {
       onOpenChat: (id) => _go(CsrPage.inbox, chat: id),
       onOpenClient: (uid) => _go(CsrPage.clients, client: uid),
     ),
+    CsrPage.team => TeamPage(
+      repository: widget.repository,
+      member: widget.member,
+    ),
     CsrPage.clients => ClientsPage(
       data: data,
       selected: _openClient,
@@ -216,6 +222,9 @@ class _CsrShellState extends State<CsrShell> {
       onOpenChat: (id) => _go(CsrPage.inbox, chat: id),
     ),
   };
+
+  /// Everyone sees Team: admins manage it, CSRs see who is active.
+  List<CsrPage> get _pages => CsrPage.values;
 
   Widget _badge(CsrPage page, Widget icon) {
     final unread = _data.unreadChats;
@@ -277,8 +286,8 @@ class _CsrShellState extends State<CsrShell> {
               extended: MediaQuery.sizeOf(context).width >= 1200,
               backgroundColor: ClicksoneColors.background,
               indicatorColor: ClicksoneColors.purple,
-              selectedIndex: _page.index,
-              onDestinationSelected: (i) => _go(CsrPage.values[i]),
+              selectedIndex: _pages.indexOf(_page),
+              onDestinationSelected: (i) => _go(_pages[i]),
               unselectedIconTheme: const IconThemeData(color: Colors.white70),
               selectedIconTheme: const IconThemeData(color: Colors.white),
               unselectedLabelTextStyle: const TextStyle(color: Colors.white70),
@@ -301,7 +310,7 @@ class _CsrShellState extends State<CsrShell> {
                 ),
               ),
               destinations: [
-                for (final page in CsrPage.values)
+                for (final page in _pages)
                   NavigationRailDestination(
                     icon: _badge(page, Icon(page.icon)),
                     selectedIcon: _badge(page, Icon(page.selectedIcon)),
@@ -317,10 +326,10 @@ class _CsrShellState extends State<CsrShell> {
     return Scaffold(
       body: SafeArea(bottom: false, child: body),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _page.index,
-        onDestinationSelected: (i) => _go(CsrPage.values[i]),
+        selectedIndex: _pages.indexOf(_page),
+        onDestinationSelected: (i) => _go(_pages[i]),
         destinations: [
-          for (final page in CsrPage.values)
+          for (final page in _pages)
             NavigationDestination(
               icon: _badge(page, Icon(page.icon)),
               selectedIcon: _badge(page, Icon(page.selectedIcon)),

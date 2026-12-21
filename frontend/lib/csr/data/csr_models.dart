@@ -129,3 +129,30 @@ String timeAgo(DateTime? at, {DateTime? now}) {
   if (gap.inDays < 7) return '${gap.inDays} d';
   return formatOrderDate(at).split(',').first;
 }
+
+/// Someone on the dashboard's Team page: a CSR or admin, or an email an
+/// admin added who has not signed in yet ([invited]).
+class TeamEntry {
+  const TeamEntry({
+    required this.id,
+    required this.email,
+    required this.name,
+    required this.role,
+    required this.active,
+    this.invited = false,
+  });
+
+  /// The person's UID, or the email for an invite.
+  final String id;
+  final String email;
+  final String name;
+
+  /// `csr` or `admin`.
+  final String role;
+  final bool active;
+
+  /// Added by an admin, waiting for the person's first sign-in.
+  final bool invited;
+
+  bool get isAdmin => role == 'admin';
+}

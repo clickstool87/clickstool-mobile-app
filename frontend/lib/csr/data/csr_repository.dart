@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 
 import 'csr_models.dart';
 
@@ -27,13 +28,51 @@ abstract class CsrRepository {
 
   /// Shows "Typing..." in the client's app for a few seconds.
   Future<void> typing(String conversationId);
+
+  /// Everyone with dashboard access. Admins also see switched-off people and
+  /// invited emails; CSRs see only who is active now ([activeOnly]).
+  Stream<List<TeamEntry>> team({bool activeOnly = false});
+
+  /// Admins: gives an email CSR (or admin) access. Someone with a Clicksone
+  /// account gets it at once (returns false); anyone else gets an invite
+  /// that turns into access when they join (returns true).
+  Future<bool> addTeamMember({
+    required String email,
+    required String name,
+    required String role,
+  });
+
+  /// Admins: switches someone's access on or off.
+  Future<void> setTeamActive(TeamEntry entry, bool active);
+
+  /// Admins: takes someone off the team (or cancels an invite).
+  Future<void> removeTeamMember(TeamEntry entry);
+
+  /// Admins: emails an invited person a link that signs them in to the
+  /// dashboard and turns their invite into access.
+  Future<InviteEmail> sendInviteEmail(String email);
 }
 
+/// What happened to an invite email.
+enum InviteEmail {
+  sent,
+
+  /// Email-link sign-in is switched off in Firebase Authentication.
+  notEnabled,
+  failed,
+}
+
+/// Turns an email into the ID used for invites.
+String inviteId(String email) => email.trim().toLowerCase();
+
 class FirestoreCsrRepository implements CsrRepository {
-  FirestoreCsrRepository(this.db, this.member);
+  FirestoreCsrRepository(this.db, this.member, {this.auth});
 
   final FirebaseFirestore db;
   final CsrMember member;
+
+  /// Sends invite emails; null in tests.
+  final FirebaseAuth? auth;
 
   final _lastTyping = <String, DateTime>{};
 
@@ -186,4 +225,133 @@ class FirestoreCsrRepository implements CsrRepository {
       // Typing is only a nicety.
     }
   }
+
+  @override
+  Stream<List<TeamEntry>> team({bool activeOnly = false}) {
+    final controller = StreamController<List<TeamEntry>>();
+    var members = <TeamEntry>[];
+    var invites = <TeamEntry>[];
+    void emit() {
+      final all = [...members, ...invites]
+        ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+      controller.add(all);
+    }
+
+    final subscriptions = [
+      (activeOnly
+              ? db.collection('team').where('active', isEqualTo: true)
+              : db.collection('team'))
+          .snapshots()
+          .listen((snapshot) {
+            members = [
+              for (final doc in snapshot.docs)
+                TeamEntry(
+                  id: doc.id,
+                  email: doc.data()['email'] as String? ?? '',
+                  name: doc.data()['name'] as String? ?? 'Team member',
+                  role: doc.data()['role'] as String? ?? 'csr',
+                  active: doc.data()['active'] as bool? ?? true,
+                ),
+            ];
+            emit();
+          }, onError: controller.addError),
+      if (!activeOnly)
+        db.collection('teamInvites').snapshots().listen((snapshot) {
+          invites = [
+            for (final doc in snapshot.docs)
+              TeamEntry(
+                id: doc.id,
+                email: doc.data()['email'] as String? ?? doc.id,
+                name: doc.data()['name'] as String? ?? doc.id,
+                role: doc.data()['role'] as String? ?? 'csr',
+                active: doc.data()['active'] as bool? ?? true,
+                invited: true,
+              ),
+          ];
+          emit();
+        }, onError: controller.addError),
+    ];
+    controller.onCancel = () async {
+      for (final subscription in subscriptions) {
+        await subscription.cancel();
+      }
+    };
+    return controller.stream;
+  }
+
+  @override
+  Future<bool> addTeamMember({
+    required String email,
+    required String name,
+    required String role,
+  }) async {
+    final address = inviteId(email);
+    final cleanName = name.trim().isEmpty
+        ? address.split('@').first
+        : name.trim();
+    // Someone who already uses the Clicksone app: access straight away.
+    final users = await db
+        .collection('users')
+        .where('email', isEqualTo: address)
+        .limit(1)
+        .get();
+    if (users.docs.isNotEmpty) {
+      await db.collection('team').doc(users.docs.first.id).set({
+        'email': address,
+        'name': cleanName,
+        'role': role,
+        'active': true,
+        'invitedBy': member.email,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+      return false;
+    }
+    // Anyone else: an invite they accept by signing in to the dashboard.
+    await db.collection('teamInvites').doc(address).set({
+      'email': address,
+      'name': cleanName,
+      'role': role,
+      'active': true,
+      'invitedBy': member.email,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    return true;
+  }
+
+  @override
+  Future<InviteEmail> sendInviteEmail(String email) async {
+    final sender = auth;
+    if (sender == null) return InviteEmail.failed;
+    final address = inviteId(email);
+    try {
+      await sender.sendSignInLinkToEmail(
+        email: address,
+        actionCodeSettings: ActionCodeSettings(
+          url:
+              '${Uri.base.origin}/?invite=${Uri.encodeQueryComponent(address)}',
+          handleCodeInApp: true,
+        ),
+      );
+      return InviteEmail.sent;
+    } on FirebaseAuthException catch (error) {
+      return error.code == 'operation-not-allowed'
+          ? InviteEmail.notEnabled
+          : InviteEmail.failed;
+    }
+  }
+
+  @override
+  Future<void> setTeamActive(TeamEntry entry, bool active) => db
+      .collection(entry.invited ? 'teamInvites' : 'team')
+      .doc(entry.id)
+      .update({
+        'active': active,
+        if (!entry.invited) 'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+  @override
+  Future<void> removeTeamMember(TeamEntry entry) => db
+      .collection(entry.invited ? 'teamInvites' : 'team')
+      .doc(entry.id)
+      .delete();
 }

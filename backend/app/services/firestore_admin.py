@@ -140,3 +140,28 @@ def remove_team_member(uid: str) -> None:
         response.raise_for_status()
     except httpx.HTTPError as error:
         raise FirebaseError(f"Firestore delete failed: {type(error).__name__}") from None
+
+
+def invite_team_member(email: str, *, name: str, role: str, invited_by: str) -> None:
+    """Add an email as a CSR or admin before they have an account: the
+    `teamInvites/{email}` document the dashboard turns into access the first
+    time they sign in with that (verified) email."""
+    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    fields = {
+        "email": {"stringValue": email},
+        "name": {"stringValue": name},
+        "role": {"stringValue": role},
+        "active": {"booleanValue": True},
+        "invitedBy": {"stringValue": invited_by},
+        "createdAt": {"timestampValue": now},
+    }
+    try:
+        response = httpx.patch(
+            f"{_documents()}/teamInvites/{email}",
+            json={"fields": fields},
+            headers=firebase._admin_headers(),
+            timeout=10,
+        )
+        response.raise_for_status()
+    except httpx.HTTPError as error:
+        raise FirebaseError(f"Firestore update failed: {type(error).__name__}") from None

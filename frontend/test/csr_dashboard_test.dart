@@ -18,6 +18,18 @@ class _Refused implements CsrAuth {
 
   @override
   Future<void> signOut() async {}
+
+  @override
+  Future<String> setUpAccount(String email, String password) async => '';
+
+  @override
+  Future<void> resetPassword(String email) async {}
+
+  @override
+  Future<CsrMember?> completeInviteLink(Uri link) async => null;
+
+  @override
+  Future<void> choosePassword(String password) async {}
 }
 
 Future<DemoCsrRepository> openDemo(WidgetTester tester) async {
@@ -184,4 +196,161 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Projects ('), findsOneWidget);
   });
+
+  testWidgets('An admin adds a CSR by email and switches access off', (
+    tester,
+  ) async {
+    await openDemo(tester);
+    await tester.tap(find.text('Team').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Hina Raza'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('team-email')),
+      'Sana@Example.com',
+    );
+    await tester.enterText(find.byKey(const ValueKey('team-name')), 'Sana');
+    await tester.tap(find.byKey(const ValueKey('team-add')));
+    await tester.pumpAndSettle();
+    expect(find.text('sana@example.com'), findsOneWidget);
+    expect(find.text('Not signed in yet'), findsOneWidget);
+    // The invite email went out.
+    expect(
+      find.textContaining('Invite sent to Sana@Example.com'),
+      findsOneWidget,
+    );
+
+    final hina = find.byKey(const ValueKey('team-switch-hina@example.com'));
+    expect(tester.widget<Switch>(hina).value, isTrue);
+    await tester.tap(hina);
+    await tester.pumpAndSettle();
+    expect(tester.widget<Switch>(hina).value, isFalse);
+  });
+
+  testWidgets('A CSR sees only the active team, and cannot change it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      CsrApp(auth: _PlainCsr(), repositoryFor: (_) => DemoCsrRepository()),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('csr-email')),
+      'c1@example.com',
+    );
+    await tester.enterText(find.byKey(const ValueKey('csr-password')), 'x');
+    await tester.tap(find.byKey(const ValueKey('csr-sign-in')));
+    await tester.pumpAndSettle();
+    expect(find.text('Inbox'), findsWidgets);
+    await tester.tap(find.text('Team').first);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Active team members'), findsOneWidget);
+    expect(find.text('hina@example.com'), findsOneWidget);
+    expect(find.byKey(const ValueKey('team-email')), findsNothing);
+    expect(find.byType(Switch), findsNothing);
+  });
+
+  testWidgets('A new CSR can set up an account from the sign-in page', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1000, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      CsrApp(auth: DemoCsrAuth(), repositoryFor: (_) => DemoCsrRepository()),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('csr-set-up')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('setup-email')),
+      'new@example.com',
+    );
+    await tester.enterText(find.byKey(const ValueKey('setup-password')), 'abc');
+    await tester.enterText(find.byKey(const ValueKey('setup-again')), 'abc');
+    await tester.tap(find.byKey(const ValueKey('setup-create')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('at least 8 characters'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('setup-password')),
+      'a-long-password',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('setup-again')),
+      'a-long-password',
+    );
+    await tester.tap(find.byKey(const ValueKey('setup-create')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('csr-info')), findsOneWidget);
+  });
+
+  test('Adding a team member: app users at once, others by invite', () async {
+    final db = FakeFirebaseFirestore();
+    await db.collection('users').doc('u-1').set({
+      'name': 'Ali',
+      'email': 'ali@example.com',
+    });
+    final repository = FirestoreCsrRepository(
+      db,
+      const CsrMember(
+        uid: 'admin-1',
+        email: 'boss@example.com',
+        name: 'Boss',
+        role: 'admin',
+      ),
+    );
+
+    await repository.addTeamMember(
+      email: 'Ali@Example.com',
+      name: '',
+      role: 'csr',
+    );
+    await repository.addTeamMember(
+      email: 'new@example.com',
+      name: 'New Person',
+      role: 'admin',
+    );
+
+    final ali = await db.collection('team').doc('u-1').get();
+    expect(ali['role'], 'csr');
+    expect(ali['active'], true);
+    final invite = await db
+        .collection('teamInvites')
+        .doc('new@example.com')
+        .get();
+    expect(invite['role'], 'admin');
+    expect(invite['invitedBy'], 'boss@example.com');
+
+    final team = await repository.team().firstWhere((list) => list.length == 2);
+    final entry = team.firstWhere((item) => item.email == 'ali@example.com');
+    await repository.setTeamActive(entry, false);
+    expect((await db.collection('team').doc('u-1').get())['active'], false);
+  });
+}
+
+class _PlainCsr implements CsrAuth {
+  @override
+  Future<CsrMember?> current() async => null;
+
+  @override
+  Future<CsrMember> signIn(String email, String password) async =>
+      const CsrMember(uid: 'c1', email: 'c1@example.com', name: 'Plain CSR');
+
+  @override
+  Future<void> signOut() async {}
+
+  @override
+  Future<String> setUpAccount(String email, String password) async => '';
+
+  @override
+  Future<void> resetPassword(String email) async {}
+
+  @override
+  Future<CsrMember?> completeInviteLink(Uri link) async => null;
+
+  @override
+  Future<void> choosePassword(String password) async {}
 }

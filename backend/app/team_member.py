@@ -4,6 +4,10 @@
     .venv/bin/python -m app.team_member add boss@example.com --role admin
     .venv/bin/python -m app.team_member off csr@example.com
     .venv/bin/python -m app.team_member remove csr@example.com
+    .venv/bin/python -m app.team_member invite new@example.com --role admin
+
+`invite` adds an email without creating an account: the person sets up
+their own password on the dashboard ("New CSR? Set up your account").
 
 `add` creates the Firebase account if the email has none yet; it then asks
 for the password in the terminal (it is never shown or saved anywhere else).
@@ -34,7 +38,7 @@ def _ask_password() -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("action", choices=["add", "off", "remove"])
+    parser.add_argument("action", choices=["add", "invite", "off", "remove"])
     parser.add_argument("email")
     parser.add_argument("--name", default="")
     parser.add_argument("--role", choices=["csr", "admin"], default="csr")
@@ -44,6 +48,14 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         uid = firebase.uid_for_email(email)
+        if args.action == "invite" and uid is None:
+            firestore_admin.invite_team_member(
+                email, name=name, role=args.role, invited_by="terminal"
+            )
+            print(f"Invited {email} as {args.role}. They set up their account on the dashboard.")
+            return 0
+        if args.action == "invite":
+            args.action = "add"
         if args.action == "add":
             if uid is None:
                 print(f"{email} has no account yet, creating it.")
