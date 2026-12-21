@@ -11,8 +11,12 @@ class AppBottomNavigation extends StatelessWidget {
     required this.currentIndex,
     required this.onSelected,
     this.position,
+    this.messagesUnread = 0,
     super.key,
   });
+
+  /// Unread chat messages, shown as a red count on the Messages tab.
+  final int messagesUnread;
 
   final int currentIndex;
   final ValueChanged<int> onSelected;
@@ -78,6 +82,9 @@ class AppBottomNavigation extends StatelessWidget {
                             'nav-${_items[index].label.toLowerCase()}',
                           ),
                           item: _items[index],
+                          badge: _items[index].label == 'Messages'
+                              ? messagesUnread
+                              : 0,
                           selected: currentIndex == index,
                           onPressed: () {
                             selectHaptic();
@@ -132,10 +139,12 @@ class _NavigationButton extends StatelessWidget {
     required this.item,
     required this.selected,
     required this.onPressed,
+    this.badge = 0,
     super.key,
   });
 
   final _NavigationItem item;
+  final int badge;
   final bool selected;
   final VoidCallback onPressed;
 
@@ -147,7 +156,7 @@ class _NavigationButton extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: item.label,
+      label: badge > 0 ? '${item.label}, $badge unread' : item.label,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -162,13 +171,19 @@ class _NavigationButton extends StatelessWidget {
                   scale: selected ? 1.12 : 1,
                   duration: const Duration(milliseconds: 260),
                   curve: Curves.easeOutBack,
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 180),
-                    child: Icon(
-                      selected ? item.selectedIcon : item.icon,
-                      key: ValueKey(selected),
-                      color: color,
-                      size: 23,
+                  child: Badge(
+                    key: ValueKey('nav-badge-${item.label.toLowerCase()}'),
+                    isLabelVisible: badge > 0,
+                    backgroundColor: const Color(0xFFE5484D),
+                    label: Text(badge > 9 ? '9+' : '$badge'),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 180),
+                      child: Icon(
+                        selected ? item.selectedIcon : item.icon,
+                        key: ValueKey(selected),
+                        color: color,
+                        size: 23,
+                      ),
                     ),
                   ),
                 ),

@@ -1,3 +1,4 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import 'firebase_setup.dart';
@@ -8,4 +9,27 @@ import 'firebase_setup.dart';
 String? cloudUserId() {
   if (!FirebaseSetup.ready) return null;
   return FirebaseAuth.instance.currentUser?.uid;
+}
+
+/// Saves the signed-in client's name and email in `users/{uid}` once, so the
+/// team can see who a client is in the CSR dashboard. Quietly does nothing
+/// when offline or already saved.
+Future<void> saveClientProfile(FirebaseFirestore db) async {
+  final user = FirebaseAuth.instance.currentUser;
+  final email = user?.email;
+  if (user == null || email == null) return;
+  final ref = db.collection('users').doc(user.uid);
+  try {
+    if ((await ref.get()).exists) return;
+    final display = user.displayName?.trim() ?? '';
+    final name = display.isNotEmpty ? display : email.split('@').first;
+    await ref.set({
+      'name': name.length > 80 ? name.substring(0, 80) : name,
+      'email': email,
+      'createdAt': FieldValue.serverTimestamp(),
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  } on Exception {
+    // Not needed for the app itself; the next sign-in tries again.
+  }
 }

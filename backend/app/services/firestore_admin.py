@@ -89,3 +89,54 @@ def set_payment_status(document_name: str, status: str, environment: str) -> Non
         response.raise_for_status()
     except httpx.HTTPError as error:
         raise FirebaseError(f"Firestore update failed: {type(error).__name__}") from None
+
+
+def set_team_member(uid: str, *, email: str, name: str, role: str, active: bool) -> None:
+    """Turn CSR dashboard access on (or off) for a Firebase account: the
+    `team/{uid}` document the security rules check."""
+    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    fields = {
+        "email": {"stringValue": email},
+        "name": {"stringValue": name},
+        "role": {"stringValue": role},
+        "active": {"booleanValue": active},
+        "updatedAt": {"timestampValue": now},
+    }
+    try:
+        response = httpx.patch(
+            f"{_documents()}/team/{uid}",
+            json={"fields": fields},
+            headers=firebase._admin_headers(),
+            timeout=10,
+        )
+        response.raise_for_status()
+    except httpx.HTTPError as error:
+        raise FirebaseError(f"Firestore update failed: {type(error).__name__}") from None
+
+
+def set_team_active(uid: str, active: bool) -> None:
+    """Switch an existing team member's access on or off, keeping the rest."""
+    now = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    fields = {"active": {"booleanValue": active}, "updatedAt": {"timestampValue": now}}
+    mask = "&".join(f"updateMask.fieldPaths={name}" for name in fields)
+    try:
+        response = httpx.patch(
+            f"{_documents()}/team/{uid}?{mask}",
+            json={"fields": fields},
+            headers=firebase._admin_headers(),
+            timeout=10,
+        )
+        response.raise_for_status()
+    except httpx.HTTPError as error:
+        raise FirebaseError(f"Firestore update failed: {type(error).__name__}") from None
+
+
+def remove_team_member(uid: str) -> None:
+    """Take CSR dashboard access away completely."""
+    try:
+        response = httpx.delete(
+            f"{_documents()}/team/{uid}", headers=firebase._admin_headers(), timeout=10
+        )
+        response.raise_for_status()
+    except httpx.HTTPError as error:
+        raise FirebaseError(f"Firestore delete failed: {type(error).__name__}") from None

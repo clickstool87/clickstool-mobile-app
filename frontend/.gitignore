@@ -43,3 +43,6 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# CSR dashboard Firebase web settings (copy csr_web.example.json)
+csr_web.json

@@ -23,6 +23,8 @@ class ApexScene extends StatelessWidget {
   final void Function(Map<String, dynamic> activity)? onActivity;
   final VoidCallback? onReady;
 
+  static void warmUp() {}
+
   @override
   Widget build(BuildContext context) {
     onReady?.call();

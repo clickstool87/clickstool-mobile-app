@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -53,18 +55,62 @@ class _MainShellState extends State<MainShell>
   static const _tabCount = 4;
   static const _tapDuration = Duration(milliseconds: 520);
 
+  /// Unread messages from the team, for the badge on the Messages tab.
+  final _unread = ValueNotifier<int>(0);
+  MessagesRepository? _unreadSource;
+  StreamSubscription<void>? _unreadChanges;
+
   @override
   void initState() {
     super.initState();
     // The bell shows the user's Firestore notifications when signed in to
     // Firebase; otherwise the labelled sample ones stay.
     FirestoreNotifications.start(appNotifications);
+    _watchUnread();
+  }
+
+  @override
+  void didUpdateWidget(MainShell old) {
+    super.didUpdateWidget(old);
+    if (old.accessToken != widget.accessToken || old.api != widget.api) {
+      _watchUnread();
+    }
   }
 
   @override
   void dispose() {
+    _unreadChanges?.cancel();
+    _unread.dispose();
     _slide.dispose();
     super.dispose();
+  }
+
+  /// Counts the signed-in user's unread chats now and whenever they change
+  /// (a team reply arrives live from Firestore).
+  void _watchUnread() {
+    _unreadChanges?.cancel();
+    final api = widget.api;
+    final token = widget.accessToken;
+    if (api == null || token == null) {
+      _unreadSource = null;
+      _unread.value = 0;
+      return;
+    }
+    final source = _unreadSource = MessagesRepository.forSession(api, token);
+    _unreadChanges = source.changes.listen((_) => _countUnread());
+    _countUnread();
+  }
+
+  Future<void> _countUnread() async {
+    final source = _unreadSource;
+    if (source == null) return;
+    try {
+      final chats = await source.list();
+      if (!mounted || !identical(source, _unreadSource)) return;
+      _unread.value = chats.fold(0, (sum, chat) => sum + chat.unreadCount);
+    } on Exception {
+      // Offline: keep the last count.
+    }
   }
 
   bool get _still => MediaQuery.maybeDisableAnimationsOf(context) ?? false;
@@ -77,6 +123,7 @@ class _MainShellState extends State<MainShell>
   }
 
   void _settle() {
+    unawaited(_countUnread());
     if (_target == null) return;
     setState(() {
       if (_slide.value >= 0.5) _current = _target!;
@@ -163,54 +210,57 @@ class _MainShellState extends State<MainShell>
           child: AnimatedBuilder(
             animation: _slide,
             child: tab,
+            // The same widgets every time, whether the tab is arriving,
+            // leaving or just showing; only their values change. Swapping
+            // them would rebuild the whole tab and replay its animations.
             builder: (context, child) {
               final p = _slide.value;
               final width = MediaQuery.sizeOf(context).width;
               final direction = _direction;
-              if (leaving) {
-                return Transform.translate(
-                  offset: Offset(-direction * width * 0.32 * p, 0),
-                  child: Transform.scale(
-                    scale: 1 - 0.08 * p,
-                    child: Stack(
-                      fit: StackFit.passthrough,
-                      children: [
-                        child!,
-                        Positioned.fill(
-                          child: IgnorePointer(
-                            child: ColoredBox(
-                              color: Colors.black.withValues(alpha: 0.32 * p),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }
-              if (arriving) {
-                final corner = Radius.circular(28 * (1 - p));
-                return Transform.translate(
-                  offset: Offset(direction * width * (1 - p), 0),
+              final dx = leaving
+                  ? -direction * width * 0.32 * p
+                  : arriving
+                  ? direction * width * (1 - p)
+                  : 0.0;
+              final corner = Radius.circular(arriving ? 28 * (1 - p) : 0);
+              final shadow = arriving ? 0.28 * (1 - p) : 0.0;
+              final dim = leaving ? 0.32 * p : 0.0;
+              return Transform.translate(
+                offset: Offset(dx, 0),
+                child: Transform.scale(
+                  scale: leaving ? 1 - 0.08 * p : 1,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.28 * (1 - p)),
-                          blurRadius: 32,
-                        ),
+                        if (shadow > 0)
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: shadow),
+                            blurRadius: 32,
+                          ),
                       ],
                     ),
                     child: ClipRRect(
+                      clipBehavior: arriving ? Clip.antiAlias : Clip.none,
                       borderRadius: direction > 0
                           ? BorderRadius.horizontal(left: corner)
                           : BorderRadius.horizontal(right: corner),
-                      child: child,
+                      child: Stack(
+                        fit: StackFit.passthrough,
+                        children: [
+                          child!,
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: ColoredBox(
+                                color: Colors.black.withValues(alpha: dim),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                );
-              }
-              return child!;
+                ),
+              );
             },
           ),
         ),
@@ -275,12 +325,16 @@ class _MainShellState extends State<MainShell>
           final position = target == null
               ? _current.toDouble()
               : _current + (target - _current) * _slide.value;
-          return AppBottomNavigation(
-            currentIndex: target != null && _slide.value > 0.5
-                ? target
-                : _current,
-            position: position,
-            onSelected: _selectTab,
+          return ValueListenableBuilder<int>(
+            valueListenable: _unread,
+            builder: (context, unread, _) => AppBottomNavigation(
+              messagesUnread: unread,
+              currentIndex: target != null && _slide.value > 0.5
+                  ? target
+                  : _current,
+              position: position,
+              onSelected: _selectTab,
+            ),
           );
         },
       ),
