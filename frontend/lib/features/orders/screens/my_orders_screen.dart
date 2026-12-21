@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/page_transitions.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/icons/app_icons.dart';
@@ -25,8 +26,9 @@ class MyOrdersScreen extends StatelessWidget {
 
   void _open(BuildContext context, ServiceOrder order) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => OrderDetailScreen(
+      expandRoute<void>(
+        context,
+        (_) => OrderDetailScreen(
           orderId: order.id,
           initial: order,
           repository: repository,
@@ -71,7 +73,7 @@ class MyOrdersScreen extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            const WordReveal(
                               'My Orders',
                               style: TextStyle(
                                 color: Colors.white,

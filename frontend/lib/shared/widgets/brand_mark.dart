@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'motion.dart';
 
 import '../../app/theme.dart';
 
@@ -65,7 +66,7 @@ class ClicksoneWordmark extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        const Text(
+        const WordReveal(
           'Clicksone',
           style: TextStyle(
             color: Colors.white,
@@ -75,8 +76,9 @@ class ClicksoneWordmark extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 6),
-        Text(
+        WordReveal(
           'Design. Create. Inspire.',
+          delay: const Duration(milliseconds: 280),
           style: TextStyle(
             color: Colors.white.withValues(alpha: 0.85),
             fontSize: 14,

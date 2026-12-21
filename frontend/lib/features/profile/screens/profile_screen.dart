@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../core/theme/page_transitions.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/theme.dart';
@@ -86,8 +88,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _openOrder(BuildContext context, ServiceOrder order) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => OrderDetailScreen(
+      expandRoute<void>(
+        context,
+        (_) => OrderDetailScreen(
           orderId: order.id,
           repository: _orders,
           initial: order,

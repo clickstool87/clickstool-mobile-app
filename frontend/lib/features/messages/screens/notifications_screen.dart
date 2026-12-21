@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/page_transitions.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/icons/app_icons.dart';
@@ -33,8 +34,9 @@ class NotificationsScreen extends StatelessWidget {
     if (orderId != null) {
       final orders = OrdersRepository.current();
       Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => OrderDetailScreen(
+        expandRoute<void>(
+          context,
+          (_) => OrderDetailScreen(
             orderId: orderId,
             repository: orders,
             messagesRepository: messagesRepository,
@@ -58,8 +60,9 @@ class NotificationsScreen extends StatelessWidget {
     }
     if (!context.mounted) return;
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ConversationDetailScreen(
+      expandRoute<void>(
+        context,
+        (_) => ConversationDetailScreen(
           conversation: conversation,
           repository: conversation.isDemo ? null : repository,
         ),
@@ -98,7 +101,7 @@ class NotificationsScreen extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            const WordReveal(
                               'Notifications',
                               style: TextStyle(
                                 color: Colors.white,

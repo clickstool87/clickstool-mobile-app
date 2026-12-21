@@ -321,7 +321,7 @@ class _Header extends StatelessWidget {
                 children: [
                   const BrandMark(compact: true, emblem: true),
                   const SizedBox(height: 14),
-                  Text(
+                  WordReveal(
                     signUp ? 'Create your account' : 'Welcome back',
                     style: const TextStyle(
                       color: Colors.white,

@@ -173,6 +173,10 @@ void main() {
           'Jacks',
           'Goldie',
         ];
+        // Rows tilt into place as they scroll into view; scroll to the end
+        // so every row has settled before measuring.
+        await tester.drag(find.byType(ListView).first, const Offset(0, -800));
+        await tester.pumpAndSettle();
         final centers = <Offset>[];
         for (final name in names) {
           final portrait = find.byKey(ValueKey('home-specialist-$name'));

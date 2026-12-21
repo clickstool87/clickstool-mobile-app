@@ -14,6 +14,7 @@ import '../widgets/service_header.dart';
 import '../widgets/tag_chip.dart';
 import '../../../shared/widgets/press_feedback.dart';
 import '../../../shared/widgets/motion.dart';
+import '../../../shared/widgets/scroll_effects.dart';
 
 /// Reusable Service screen. Pass any [ServiceModel] and the same layout
 /// shows that service's colours, tags, packages and prices.
@@ -94,50 +95,84 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        service.description,
-                        style: TextStyle(
-                          color: context.colors.mutedText,
-                          fontSize: 14,
-                          height: 1.45,
+                      FadeSlideIn(
+                        child: Text(
+                          service.description,
+                          style: TextStyle(
+                            color: context.colors.mutedText,
+                            fontSize: 14,
+                            height: 1.45,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 14),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final tag in service.tags) TagChip(label: tag),
-                        ],
+                      FadeSlideIn(
+                        index: 1,
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final (i, tag) in service.tags.indexed)
+                              PopIn(
+                                key: ValueKey('tag-$i'),
+                                child: TagChip(label: tag),
+                              ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 16),
-                      _DeliveryInfo(deliveryTime: service.deliveryTime),
+                      FadeSlideIn(
+                        index: 2,
+                        child: _DeliveryInfo(
+                          deliveryTime: service.deliveryTime,
+                        ),
+                      ),
                       const SizedBox(height: 22),
-                      const _SectionTitle('Choose a Package'),
+                      const FadeSlideIn(
+                        index: 3,
+                        child: _SectionTitle('Choose a Package'),
+                      ),
                       const SizedBox(height: 12),
                       if (service.hasPackages) ...[
-                        for (var i = 0; i < service.packages.length; i++) ...[
-                          FadeSlideIn(
-                            index: i,
-                            child: PackageCard(
-                              package: service.packages[i],
-                              isSelected: i == _selectedPackage,
-                              onTap: () => setState(() => _selectedPackage = i),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                        ],
+                        // Like the website's 1-2-3 pages: each package stops
+                        // near the top and the next slides over it.
+                        StickyStack(
+                          children: [
+                            for (var i = 0; i < service.packages.length; i++)
+                              PageFlipIn(
+                                index: i,
+                                child: PackageCard(
+                                  package: service.packages[i],
+                                  isSelected: i == _selectedPackage,
+                                  onTap: () =>
+                                      setState(() => _selectedPackage = i),
+                                ),
+                              ),
+                          ],
+                        ),
                         const SizedBox(height: 14),
-                        _OrderButton(
-                          color: service.accentColor,
-                          onPressed: _onOrder,
+                        FadeSlideIn(
+                          index: 7,
+                          child: _OrderButton(
+                            color: service.accentColor,
+                            onPressed: _onOrder,
+                          ),
                         ),
                       ] else
-                        const _PackagesComingSoon(),
+                        const FadeSlideIn(
+                          index: 4,
+                          child: _PackagesComingSoon(),
+                        ),
                       const SizedBox(height: 24),
-                      const _SectionTitle('Portfolio Preview'),
+                      const FadeSlideIn(
+                        index: 8,
+                        child: _SectionTitle('Portfolio Preview'),
+                      ),
                       const SizedBox(height: 12),
-                      PortfolioPreview(service: service),
+                      FadeSlideIn(
+                        index: 9,
+                        child: PortfolioPreview(service: service),
+                      ),
                       // Keep the last row above the home indicator.
                       SizedBox(
                         height: 16 + MediaQuery.paddingOf(context).bottom,

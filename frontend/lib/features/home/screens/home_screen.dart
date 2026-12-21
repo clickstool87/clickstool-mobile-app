@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -6,6 +7,8 @@ import 'package:flutter/services.dart';
 
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/page_transitions.dart';
+import '../../../shared/widgets/motion.dart';
 import '../../messages/data/messages_repository.dart';
 import '../../messages/widgets/notification_bell.dart';
 import '../../profile/data/profile_repository.dart';
@@ -97,38 +100,88 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _openSpecialist(HomeSpecialist specialist) async {
+  /// The specialist's card flies out of their tile ([from]) to the middle
+  /// of the screen while the page behind blurs.
+  Future<void> _openSpecialist(
+    HomeSpecialist specialist,
+    BuildContext from,
+  ) async {
     final service = servicesData.firstWhere(
       (item) => item.characterName == specialist.name,
     );
+    final tile = from.findRenderObject();
+    final screen = MediaQuery.sizeOf(context);
+    final start = tile is RenderBox && tile.hasSize
+        ? tile.localToGlobal(tile.size.center(Offset.zero)) -
+              screen.center(Offset.zero)
+        : Offset.zero;
+    final still = AppMotion.reduced(context);
     await showGeneralDialog<void>(
       context: context,
       barrierDismissible: true,
       barrierLabel: 'Close ${specialist.name} services',
       barrierColor: Colors.transparent,
-      pageBuilder: (context, animation, secondaryAnimation) => Stack(
-        fit: StackFit.expand,
-        children: [
-          BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-            child: ColoredBox(color: Colors.black.withValues(alpha: 0.26)),
-          ),
-          Center(
-            child: _SpecialistPopup(
-              specialist: specialist,
-              service: service,
-              onOpenServices: () {
-                Navigator.of(context).pop();
-                Navigator.of(this.context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ServiceDetailScreen(service: service),
-                  ),
-                );
-              },
+      transitionDuration: Duration(milliseconds: still ? 150 : 520),
+      transitionBuilder: (context, animation, secondaryAnimation, child) =>
+          child,
+      pageBuilder: (context, animation, secondaryAnimation) {
+        final fly = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutBack,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            AnimatedBuilder(
+              animation: animation,
+              builder: (context, _) => BackdropFilter(
+                filter: ui.ImageFilter.blur(
+                  sigmaX: 12 * animation.value,
+                  sigmaY: 12 * animation.value,
+                ),
+                child: ColoredBox(
+                  color: Colors.black.withValues(alpha: 0.26 * animation.value),
+                ),
+              ),
             ),
-          ),
-        ],
-      ),
+            Center(
+              child: AnimatedBuilder(
+                animation: fly,
+                builder: (context, child) {
+                  final t = still ? 1.0 : fly.value;
+                  return Opacity(
+                    opacity: animation.value.clamp(0.0, 1.0),
+                    child: Transform.translate(
+                      offset: start * (1 - t),
+                      child: Transform.rotate(
+                        angle: 0.25 * (1 - t),
+                        child: Transform.scale(
+                          scale: 0.15 + 0.85 * t,
+                          child: child,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                child: _SpecialistPopup(
+                  specialist: specialist,
+                  service: service,
+                  onOpenServices: (button) {
+                    // The Service page grows out of the button.
+                    final route = expandRoute<void>(
+                      button,
+                      (_) => ServiceDetailScreen(service: service),
+                    );
+                    Navigator.of(context).pop();
+                    Navigator.of(this.context).push(route);
+                  },
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -173,36 +226,40 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      OutlinedButton.icon(
-                        key: const ValueKey('home-search'),
-                        onPressed: _openAssistant,
-                        style: OutlinedButton.styleFrom(
-                          alignment: Alignment.centerLeft,
-                          minimumSize: const Size.fromHeight(46),
-                          padding: const EdgeInsets.symmetric(horizontal: 14),
-                          backgroundColor: context.colors.surface,
-                          foregroundColor: context.colors.mutedText,
-                          side: BorderSide(
-                            color: dark
-                                ? context.colors.primarySoft
-                                : const Color(0xFFE2DCF3),
+                      FadeSlideIn(
+                        index: 1,
+                        child: OutlinedButton.icon(
+                          key: const ValueKey('home-search'),
+                          onPressed: _openAssistant,
+                          style: OutlinedButton.styleFrom(
+                            alignment: Alignment.centerLeft,
+                            minimumSize: const Size.fromHeight(46),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            backgroundColor: context.colors.surface,
+                            foregroundColor: context.colors.mutedText,
+                            side: BorderSide(
+                              color: dark
+                                  ? context.colors.primarySoft
+                                  : const Color(0xFFE2DCF3),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
                           ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
+                          icon: Icon(
+                            AppIcons.search,
+                            size: 19,
+                            color: context.colors.accentText,
                           ),
+                          label: const Text('Search services…'),
                         ),
-                        icon: Icon(
-                          AppIcons.search,
-                          size: 19,
-                          color: context.colors.accentText,
-                        ),
-                        label: const Text('Search services…'),
                       ),
                       const SizedBox(height: 14),
                       Semantics(
                         header: true,
-                        child: Text(
+                        child: WordReveal(
                           'Specialists',
+                          delay: const Duration(milliseconds: 200),
                           style: TextStyle(
                             color: context.colors.text,
                             fontSize: 15,
@@ -250,10 +307,9 @@ class _HomeHeader extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  WordReveal(
                     greeting,
                     maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       color: Color(0xFFD8D1F7),
                       fontSize: 13,
@@ -261,12 +317,14 @@ class _HomeHeader extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 3),
-                  Image.asset(
-                    'assets/brand/logo-full.png',
-                    key: const ValueKey('home-wordmark'),
-                    semanticLabel: 'ClicksOne',
-                    height: 34,
-                    alignment: Alignment.centerLeft,
+                  _SlideInFromLeft(
+                    child: Image.asset(
+                      'assets/brand/logo-full.png',
+                      key: const ValueKey('home-wordmark'),
+                      semanticLabel: 'ClicksOne',
+                      height: 34,
+                      alignment: Alignment.centerLeft,
+                    ),
                   ),
                 ],
               ),
@@ -289,7 +347,7 @@ class _HomeHeader extends StatelessWidget {
 class _SpecialistGrid extends StatelessWidget {
   const _SpecialistGrid({required this.onTap});
 
-  final ValueChanged<HomeSpecialist> onTap;
+  final void Function(HomeSpecialist specialist, BuildContext tile) onTap;
 
   Widget _row(
     BuildContext context,
@@ -297,19 +355,25 @@ class _SpecialistGrid extends StatelessWidget {
     int rowIndex,
   ) {
     final lastRow = specialists.length < 5;
-    return Padding(
-      key: ValueKey('specialist-row-$rowIndex'),
-      padding: EdgeInsets.symmetric(horizontal: lastRow ? 10 : 0),
-      child: Row(
-        children: [
-          for (final specialist in specialists)
-            Expanded(
-              child: _SpecialistTile(
-                specialist: specialist,
-                onTap: () => onTap(specialist),
+    return FadeSlideIn(
+      index: 3 + rowIndex,
+      child: Padding(
+        key: ValueKey('specialist-row-$rowIndex'),
+        padding: EdgeInsets.symmetric(horizontal: lastRow ? 10 : 0),
+        child: Row(
+          children: [
+            for (final (i, specialist) in specialists.indexed)
+              Expanded(
+                child: _TilePop(
+                  index: rowIndex * 5 + i,
+                  child: _SpecialistTile(
+                    specialist: specialist,
+                    onTap: (tile) => onTap(specialist, tile),
+                  ),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -331,7 +395,7 @@ class _SpecialistTile extends StatelessWidget {
   const _SpecialistTile({required this.specialist, required this.onTap});
 
   final HomeSpecialist specialist;
-  final VoidCallback onTap;
+  final ValueChanged<BuildContext> onTap;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -340,7 +404,7 @@ class _SpecialistTile extends StatelessWidget {
     hint: 'Open ${specialist.name} services',
     child: InkWell(
       key: ValueKey('home-specialist-${specialist.name}'),
-      onTap: onTap,
+      onTap: () => onTap(context),
       borderRadius: BorderRadius.circular(12),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -397,7 +461,9 @@ class _SpecialistPopup extends StatelessWidget {
 
   final HomeSpecialist specialist;
   final ServiceModel service;
-  final VoidCallback onOpenServices;
+
+  /// Gets the button, so the Service page can grow out of it.
+  final ValueChanged<BuildContext> onOpenServices;
 
   @override
   Widget build(BuildContext context) {
@@ -435,11 +501,14 @@ class _SpecialistPopup extends StatelessWidget {
               ),
               ClipRRect(
                 borderRadius: BorderRadius.circular(16),
+                // The character art is 2:3; show all of it, head to toe,
+                // as on the Services tab.
                 child: AspectRatio(
-                  aspectRatio: 0.78,
+                  aspectRatio: 2 / 3,
                   child: Image.asset(
                     service.characterImage!,
                     fit: BoxFit.cover,
+                    alignment: Alignment.topCenter,
                     semanticLabel: '${specialist.name} artwork',
                   ),
                 ),
@@ -453,15 +522,17 @@ class _SpecialistPopup extends StatelessWidget {
               const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,
-                child: FilledButton(
-                  key: ValueKey('view-${specialist.name}-services'),
-                  onPressed: onOpenServices,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: specialist.color,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 13),
+                child: Builder(
+                  builder: (button) => FilledButton(
+                    key: ValueKey('view-${specialist.name}-services'),
+                    onPressed: () => onOpenServices(button),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: specialist.color,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                    child: Text('View ${specialist.name} Services'),
                   ),
-                  child: Text('View ${specialist.name} Services'),
                 ),
               ),
             ],
@@ -635,4 +706,89 @@ class _AssistantSheetState extends State<_AssistantSheet> {
       ),
     );
   }
+}
+
+/// The logo glides in from the left as Home opens.
+class _SlideInFromLeft extends StatelessWidget {
+  const _SlideInFromLeft({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (AppMotion.reduced(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 700),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(-40 * (1 - t), 0),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// A specialist's portrait pops up out of nothing, one after another, with
+/// a little spin, when Home first opens.
+class _TilePop extends StatefulWidget {
+  const _TilePop({required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  State<_TilePop> createState() => _TilePopState();
+}
+
+class _TilePopState extends State<_TilePop>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 560),
+  );
+  Timer? _delay;
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (AppMotion.reduced(context)) {
+      _controller.value = 1;
+    } else {
+      _delay = Timer(
+        Duration(milliseconds: 260 + 45 * widget.index),
+        _controller.forward,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _delay?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    child: widget.child,
+    builder: (context, child) {
+      final t = Curves.easeOutBack.transform(_controller.value);
+      return Opacity(
+        opacity: _controller.value,
+        child: Transform.rotate(
+          angle: -0.5 * (1 - t),
+          child: Transform.scale(scale: 0.3 + 0.7 * t, child: child),
+        ),
+      );
+    },
+  );
 }

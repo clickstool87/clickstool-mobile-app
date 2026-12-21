@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+
+import '../../../core/theme/page_transitions.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/icons/app_icons.dart';
@@ -99,8 +101,9 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
 
   Future<void> _openConversation(Conversation conversation) async {
     await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ConversationDetailScreen(
+      expandRoute<void>(
+        context,
+        (_) => ConversationDetailScreen(
           conversation: conversation,
           repository: widget.repository,
         ),
@@ -219,7 +222,7 @@ class _MessagesHeader extends StatelessWidget {
           Row(
             children: [
               const Expanded(
-                child: Text(
+                child: WordReveal(
                   'Messages',
                   style: TextStyle(
                     color: Colors.white,

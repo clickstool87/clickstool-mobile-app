@@ -10,11 +10,16 @@ class AppBottomNavigation extends StatelessWidget {
   const AppBottomNavigation({
     required this.currentIndex,
     required this.onSelected,
+    this.position,
     super.key,
   });
 
   final int currentIndex;
   final ValueChanged<int> onSelected;
+
+  /// Where the purple dot is, between tabs while the screens slide (e.g.
+  /// 1.4 is part way from Services to Messages). The current tab by default.
+  final double? position;
 
   static const _items = [
     _NavigationItem(
@@ -55,21 +60,55 @@ class AppBottomNavigation extends StatelessWidget {
             ),
           ],
         ),
-        child: Row(
-          children: [
-            for (var index = 0; index < _items.length; index++)
-              Expanded(
-                child: _NavigationButton(
-                  key: ValueKey('nav-${_items[index].label.toLowerCase()}'),
-                  item: _items[index],
-                  selected: currentIndex == index,
-                  onPressed: () {
-                    selectHaptic();
-                    onSelected(index);
-                  },
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final slot = box.maxWidth / _items.length;
+            final at = position ?? currentIndex.toDouble();
+            // The dot stretches while it travels, like a drop of ink.
+            final travel = (at - at.roundToDouble()).abs() * 2;
+            final width = 5 + 22 * travel;
+            return Stack(
+              children: [
+                Row(
+                  children: [
+                    for (var index = 0; index < _items.length; index++)
+                      Expanded(
+                        child: _NavigationButton(
+                          key: ValueKey(
+                            'nav-${_items[index].label.toLowerCase()}',
+                          ),
+                          item: _items[index],
+                          selected: currentIndex == index,
+                          onPressed: () {
+                            selectHaptic();
+                            onSelected(index);
+                          },
+                        ),
+                      ),
+                  ],
                 ),
-              ),
-          ],
+                AnimatedPositioned(
+                  duration: position == null
+                      ? const Duration(milliseconds: 320)
+                      : Duration.zero,
+                  curve: Curves.easeOutCubic,
+                  left: slot * (at + 0.5) - width / 2,
+                  bottom: 8,
+                  child: IgnorePointer(
+                    child: Container(
+                      key: const ValueKey('nav-dot'),
+                      width: width,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: ClicksoneColors.purple,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            );
+          },
         ),
       ),
     );
@@ -142,16 +181,8 @@ class _NavigationButton extends StatelessWidget {
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: 3),
-                AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  width: selected ? 5 : 0,
-                  height: selected ? 5 : 0,
-                  decoration: const BoxDecoration(
-                    color: ClicksoneColors.purple,
-                    shape: BoxShape.circle,
-                  ),
-                ),
+                // Room for the sliding dot drawn by AppBottomNavigation.
+                const SizedBox(height: 8),
               ],
             ),
           ),

@@ -60,25 +60,31 @@ class ServiceHeader extends StatelessWidget {
                 const SizedBox(height: 14),
                 Row(
                   children: [
-                    Container(
-                      width: 52,
-                      height: 52,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: service.accentColor,
-                        borderRadius: BorderRadius.circular(14),
+                    _IconTileIn(
+                      child: Container(
+                        width: 52,
+                        height: 52,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: service.accentColor,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Icon(
+                          service.icon,
+                          color: Colors.white,
+                          size: 26,
+                        ),
                       ),
-                      child: Icon(service.icon, color: Colors.white, size: 26),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
+                          WordReveal(
                             service.title,
                             maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                            delay: const Duration(milliseconds: 160),
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 21,
@@ -142,4 +148,26 @@ class _BackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AppBackButton(onPressed: onTap);
+}
+
+/// The service's icon tile spins and springs into place as the page opens.
+class _IconTileIn extends StatelessWidget {
+  const _IconTileIn({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (AppMotion.reduced(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 700),
+      curve: Curves.easeOutBack,
+      child: child,
+      builder: (context, t, child) => Transform.rotate(
+        angle: -0.6 * (1 - t),
+        child: Transform.scale(scale: 0.4 + 0.6 * t, child: child),
+      ),
+    );
+  }
 }

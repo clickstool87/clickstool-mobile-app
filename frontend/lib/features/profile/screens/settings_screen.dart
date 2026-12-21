@@ -153,7 +153,7 @@ class SettingsScreen extends StatelessWidget {
                 children: [
                   HeaderBackButton(),
                   SizedBox(width: 14),
-                  Text(
+                  WordReveal(
                     'Settings',
                     style: TextStyle(
                       color: Colors.white,

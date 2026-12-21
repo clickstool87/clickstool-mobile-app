@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/motion.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/theme.dart';
@@ -263,7 +264,7 @@ class _SignUpHeader extends StatelessWidget {
               children: [
                 BrandMark(compact: true, emblem: true),
                 SizedBox(height: 14),
-                Text(
+                WordReveal(
                   'Create your account',
                   style: TextStyle(
                     color: Colors.white,
