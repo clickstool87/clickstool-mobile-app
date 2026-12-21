@@ -43,13 +43,15 @@ user's UID, with `name`, `email`, `role` ("csr" or "admin") and `active` (true).
 
 1. Firebase console > Project settings > General > Your apps > **Add app > Web**,
    name it "Clicksone CSR Dashboard" (no Hosting needed yet).
-2. Copy `frontend/csr_web.example.json` to `frontend/csr_web.json` (git ignores it)
-   and paste the web app's `apiKey` and `appId`.
+2. Done already: the web app "Clicksone CSR Dashboard" is registered and its
+   settings are in `frontend/csr_web.json` (in git, like `firebase_options.dart`;
+   these Firebase web settings are not secret, the Firestore rules protect the
+   data). For another Firebase project, copy `csr_web.example.json` instead.
 3. Authentication > Settings > Authorized domains: add the domain the
    dashboard will live on (localhost is there already).
 
-Without `csr_web.json` the dashboard opens in **DEMO MODE** with labelled
-sample data, so the screens can be seen without Firebase.
+Run without `--dart-define-from-file=csr_web.json` and the dashboard opens in
+**DEMO MODE** with labelled sample data.
 
 ## Run and build
 
