@@ -14,8 +14,8 @@ import '../widgets/messages_header.dart';
 import 'conversation_detail_screen.dart';
 import 'notifications_screen.dart';
 import '../../../shared/widgets/app_alert.dart';
-import '../../../shared/widgets/loading_dots.dart';
 import '../../../shared/widgets/keyboard.dart';
+import '../../../shared/widgets/motion.dart';
 
 class MessagesInboxScreen extends StatefulWidget {
   const MessagesInboxScreen({
@@ -151,7 +151,7 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
                     widget.repository != null &&
                         _remoteConversations == null &&
                         _error == null
-                    ? const LoadingView(label: 'Loading your chats')
+                    ? const SkeletonList(label: 'Loading your chats')
                     : _error != null
                     ? Center(
                         child: Padding(
@@ -173,9 +173,12 @@ class _MessagesInboxScreenState extends State<MessagesInboxScreen> {
                         ),
                         itemBuilder: (context, index) {
                           final conversation = conversations[index];
-                          return _ConversationRow(
-                            conversation: conversation,
-                            onTap: () => _openConversation(conversation),
+                          return FadeSlideIn(
+                            index: index,
+                            child: _ConversationRow(
+                              conversation: conversation,
+                              onTap: () => _openConversation(conversation),
+                            ),
                           );
                         },
                       ),
@@ -231,10 +234,17 @@ class _MessagesHeader extends StatelessWidget {
                   IconButton(
                     onPressed: onNotifications,
                     tooltip: 'Notifications',
-                    icon: const Icon(
-                      AppIcons.notifications,
-                      color: Colors.white,
-                      size: 24,
+                    // Rings once when a new notification arrives.
+                    icon: ValueListenableBuilder<List<AppNotification>>(
+                      valueListenable: notifications,
+                      builder: (context, _, _) => ShakeOnIncrease(
+                        trigger: notifications.unreadCount,
+                        child: const Icon(
+                          AppIcons.notifications,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
                     ),
                   ),
                   Positioned(

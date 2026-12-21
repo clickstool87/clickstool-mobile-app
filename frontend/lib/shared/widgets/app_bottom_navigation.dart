@@ -118,10 +118,20 @@ class _NavigationButton extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
-                  selected ? item.selectedIcon : item.icon,
-                  color: color,
-                  size: 23,
+                // The chosen tab's icon pops up a little.
+                AnimatedScale(
+                  scale: selected ? 1.12 : 1,
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeOutBack,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 180),
+                    child: Icon(
+                      selected ? item.selectedIcon : item.icon,
+                      key: ValueKey(selected),
+                      color: color,
+                      size: 23,
+                    ),
+                  ),
                 ),
                 const SizedBox(height: 3),
                 Text(

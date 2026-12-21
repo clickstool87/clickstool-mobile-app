@@ -13,6 +13,7 @@ import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/loading_dots.dart';
 import '../../../shared/widgets/keyboard.dart';
 import '../../../shared/widgets/press_feedback.dart';
+import '../../../shared/widgets/motion.dart';
 
 /// One message as the chat shows it.
 class ChatMessage {
@@ -101,10 +102,14 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
       _watchTyping();
     } else {
       _messages = [...demoChatMessages];
+      _firstSeen = _messages!.length;
     }
   }
 
   StreamSubscription<void>? _changes;
+
+  /// How many messages were there when the chat opened; newer ones pop in.
+  int _firstSeen = 1 << 30;
 
   // "Typing..." (Firestore chats only).
   StreamSubscription<DateTime?>? _typingSub;
@@ -169,6 +174,7 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
                   : null,
             ),
         ];
+        if (_firstSeen == 1 << 30) _firstSeen = _messages!.length;
       });
       _scrollToEnd();
     } on Exception catch (error) {
@@ -327,7 +333,15 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
       itemBuilder: (context, index) {
         if (index == 0) return const _DayChip(label: 'Today');
         if (index > messages.length) return const _TypingBubble();
-        return _Bubble(message: messages[index - 1]);
+        final bubble = _Bubble(message: messages[index - 1]);
+        // Messages that arrive while the chat is open pop in.
+        if (index - 1 < _firstSeen) return bubble;
+        return PopIn(
+          alignment: messages[index - 1].mine
+              ? Alignment.bottomRight
+              : Alignment.bottomLeft,
+          child: bubble,
+        );
       },
     );
   }

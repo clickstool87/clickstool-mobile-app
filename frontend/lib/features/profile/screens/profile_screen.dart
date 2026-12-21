@@ -19,6 +19,7 @@ import '../models/profile_service.dart';
 import 'about_credits_screen.dart';
 import 'settings_screen.dart';
 import '../../../shared/widgets/press_feedback.dart';
+import '../../../shared/widgets/motion.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
@@ -234,25 +235,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Center(child: LoadingDots(size: 9)),
           )
         else if (showSamples)
-          for (final service in demoProfileServices) ...[
-            ProfileServiceRow(service: service),
+          for (final (i, service) in demoProfileServices.indexed) ...[
+            FadeSlideIn(
+              index: i,
+              child: ProfileServiceRow(service: service),
+            ),
             const SizedBox(height: 12),
           ]
         else if (active!.isEmpty)
           _NoActiveServices()
         else
-          for (final order in active) ...[
-            ProfileServiceRow(
-              key: ValueKey('profile-order-${order.id}'),
-              serviceId: order.serviceId,
-              service: ProfileService(
-                name: order.serviceTitle,
-                price: '${order.packageName} · ${order.formattedPrice}',
-                status: order.status.label,
-                icon: '',
-                statusColor: order.status.color.toARGB32(),
+          for (final (i, order) in active.indexed) ...[
+            FadeSlideIn(
+              index: i,
+              child: ProfileServiceRow(
+                key: ValueKey('profile-order-${order.id}'),
+                serviceId: order.serviceId,
+                service: ProfileService(
+                  name: order.serviceTitle,
+                  price: '${order.packageName} · ${order.formattedPrice}',
+                  status: order.status.label,
+                  icon: '',
+                  statusColor: order.status.color.toARGB32(),
+                ),
+                onTap: () => _openOrder(context, order),
               ),
-              onTap: () => _openOrder(context, order),
             ),
             const SizedBox(height: 12),
           ],
@@ -328,105 +335,110 @@ class _ProfileHeader extends StatelessWidget {
       decoration: const BoxDecoration(
         gradient: ClicksoneColors.pageHeaderGradient,
       ),
-      child: Column(
-        children: [
-          Align(
-            alignment: Alignment.centerRight,
-            child: Tooltip(
-              message: 'Settings',
-              child: Material(
-                color: Colors.white.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(12),
-                child: InkWell(
+      child: ScrollFadeHeader(
+        child: Column(
+          children: [
+            Align(
+              alignment: Alignment.centerRight,
+              child: Tooltip(
+                message: 'Settings',
+                child: Material(
+                  color: Colors.white.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(12),
-                  onTap: withSelectHaptic(onSettings),
-                  child: const SizedBox(
-                    width: 40,
-                    height: 40,
-                    child: Icon(
-                      AppIcons.settings,
-                      color: Colors.white,
-                      size: 21,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: withSelectHaptic(onSettings),
+                    child: const SizedBox(
+                      width: 40,
+                      height: 40,
+                      child: Icon(
+                        AppIcons.settings,
+                        color: Colors.white,
+                        size: 21,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                width: 84,
-                height: 84,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: ClicksoneColors.purple,
-                  border: Border.all(color: const Color(0xFFF5D547), width: 3),
-                ),
-                child: Center(
-                  child: Text(
-                    profileInitials(name),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 32,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                right: -2,
-                bottom: 2,
-                child: Container(
-                  width: 26,
-                  height: 26,
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 84,
+                  height: 84,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF4FD1A5),
                     shape: BoxShape.circle,
+                    color: ClicksoneColors.purple,
                     border: Border.all(
-                      color: const Color(0xFF1B1245),
-                      width: 2,
+                      color: const Color(0xFFF5D547),
+                      width: 3,
                     ),
                   ),
-                  child: const Icon(
-                    AppIcons.check,
-                    color: Colors.white,
-                    size: 15,
+                  child: Center(
+                    child: Text(
+                      profileInitials(name),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 32,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
+                ),
+                Positioned(
+                  right: -2,
+                  bottom: 2,
+                  child: Container(
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF4FD1A5),
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: const Color(0xFF1B1245),
+                        width: 2,
+                      ),
+                    ),
+                    child: const Icon(
+                      AppIcons.check,
+                      color: Colors.white,
+                      size: 15,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              name,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 23,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              details,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFFD9D3E6), fontSize: 14),
+            ),
+            if (profile == null) ...[
+              const SizedBox(height: 6),
+              const Text(
+                'DEMO PROFILE',
+                style: TextStyle(
+                  color: Color(0xFFB8B0CC),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.7,
                 ),
               ),
             ],
-          ),
-          const SizedBox(height: 14),
-          Text(
-            name,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 23,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            details,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Color(0xFFD9D3E6), fontSize: 14),
-          ),
-          if (profile == null) ...[
-            const SizedBox(height: 6),
-            const Text(
-              'DEMO PROFILE',
-              style: TextStyle(
-                color: Color(0xFFB8B0CC),
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.7,
-              ),
-            ),
           ],
-        ],
+        ),
       ),
     );
   }

@@ -47,6 +47,12 @@ class OrderConfirmSheet extends StatefulWidget {
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
+    // Rises a little slower and settles softly.
+    sheetAnimationStyle: AnimationStyle(
+      duration: const Duration(milliseconds: 380),
+      reverseDuration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+    ),
     builder: (_) => OrderConfirmSheet(
       service: service,
       package: package,

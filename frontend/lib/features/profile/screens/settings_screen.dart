@@ -16,6 +16,7 @@ import '../../messages/widgets/messages_header.dart';
 import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/loading_dots.dart';
 import '../../../shared/widgets/press_feedback.dart';
+import '../../../shared/widgets/motion.dart';
 
 /// Full Settings page, opened from the gear on Profile.
 ///
@@ -167,7 +168,7 @@ class SettingsScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+                children: staggered([
                   _AccountCard(name: name, email: email),
                   const SizedBox(height: 24),
                   const _SectionTitle('Account'),
@@ -223,7 +224,7 @@ class SettingsScreen extends StatelessWidget {
                         ? null
                         : () => _confirmLogout(context),
                   ),
-                ],
+                ]),
               ),
             ),
           ],

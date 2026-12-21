@@ -5,6 +5,7 @@ import '../../../core/icons/app_icons.dart';
 import '../theme/service_colors.dart';
 import '../models/service_model.dart';
 import '../../../shared/widgets/app_back_button.dart';
+import '../../../shared/widgets/motion.dart';
 
 /// Dark header with the service's colour glow, back button, icon tile,
 /// title and rating.
@@ -51,80 +52,82 @@ class ServiceHeader extends StatelessWidget {
             20,
             24 + sheetOverlap,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _BackButton(onTap: onBack ?? () => Navigator.maybePop(context)),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Container(
-                    width: 52,
-                    height: 52,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: service.accentColor,
-                      borderRadius: BorderRadius.circular(14),
+          child: ScrollFadeHeader(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _BackButton(onTap: onBack ?? () => Navigator.maybePop(context)),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Container(
+                      width: 52,
+                      height: 52,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: service.accentColor,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(service.icon, color: Colors.white, size: 26),
                     ),
-                    child: Icon(service.icon, color: Colors.white, size: 26),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          service.title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 21,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        if (service.reviewCount > 0)
-                          Row(
-                            children: [
-                              const Icon(
-                                AppIcons.star,
-                                size: 16,
-                                color: ServiceColors.rating,
-                              ),
-                              const SizedBox(width: 3),
-                              Text(
-                                service.rating.toStringAsFixed(1),
-                                style: const TextStyle(
-                                  color: ServiceColors.rating,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Text(
-                                '(${service.reviewCount} reviews)',
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.7),
-                                  fontSize: 13,
-                                ),
-                              ),
-                            ],
-                          )
-                        else
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            'Meet ${service.characterName}',
-                            style: TextStyle(
-                              color: Colors.white.withValues(alpha: 0.7),
-                              fontSize: 13,
+                            service.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 21,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                      ],
+                          const SizedBox(height: 4),
+                          if (service.reviewCount > 0)
+                            Row(
+                              children: [
+                                const Icon(
+                                  AppIcons.star,
+                                  size: 16,
+                                  color: ServiceColors.rating,
+                                ),
+                                const SizedBox(width: 3),
+                                Text(
+                                  service.rating.toStringAsFixed(1),
+                                  style: const TextStyle(
+                                    color: ServiceColors.rating,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Text(
+                                  '(${service.reviewCount} reviews)',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.7),
+                                    fontSize: 13,
+                                  ),
+                                ),
+                              ],
+                            )
+                          else
+                            Text(
+                              'Meet ${service.characterName}',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.7),
+                                fontSize: 13,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

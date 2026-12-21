@@ -53,10 +53,19 @@ class DarkModeTile extends StatelessWidget {
                   color: colors.primarySoft,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(
-                  dark ? AppIcons.darkMode : AppIcons.lightMode,
-                  color: colors.primary,
-                  size: 22,
+                // Sun turns into moon (and back) with a quarter turn.
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 320),
+                  transitionBuilder: (child, animation) => RotationTransition(
+                    turns: Tween(begin: -0.25, end: 0.0).animate(animation),
+                    child: FadeTransition(opacity: animation, child: child),
+                  ),
+                  child: Icon(
+                    dark ? AppIcons.darkMode : AppIcons.lightMode,
+                    key: ValueKey(dark),
+                    color: colors.primary,
+                    size: 22,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),

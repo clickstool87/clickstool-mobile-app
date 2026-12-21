@@ -13,6 +13,7 @@ import '../widgets/portfolio_preview.dart';
 import '../widgets/service_header.dart';
 import '../widgets/tag_chip.dart';
 import '../../../shared/widgets/press_feedback.dart';
+import '../../../shared/widgets/motion.dart';
 
 /// Reusable Service screen. Pass any [ServiceModel] and the same layout
 /// shows that service's colours, tags, packages and prices.
@@ -116,10 +117,13 @@ class _ServiceDetailScreenState extends State<ServiceDetailScreen> {
                       const SizedBox(height: 12),
                       if (service.hasPackages) ...[
                         for (var i = 0; i < service.packages.length; i++) ...[
-                          PackageCard(
-                            package: service.packages[i],
-                            isSelected: i == _selectedPackage,
-                            onTap: () => setState(() => _selectedPackage = i),
+                          FadeSlideIn(
+                            index: i,
+                            child: PackageCard(
+                              package: service.packages[i],
+                              isSelected: i == _selectedPackage,
+                              onTap: () => setState(() => _selectedPackage = i),
+                            ),
                           ),
                           const SizedBox(height: 10),
                         ],

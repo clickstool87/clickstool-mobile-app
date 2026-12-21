@@ -9,6 +9,7 @@ import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/auth_field.dart';
 import '../../../shared/widgets/brand_mark.dart';
 import '../../../shared/widgets/gradient_button.dart';
+import '../../../shared/widgets/motion.dart';
 import '../../../shared/widgets/press_feedback.dart';
 import '../data/auth_repository.dart';
 import '../data/firebase_auth_repository.dart' show GoogleSignInCanceled;
@@ -48,10 +49,17 @@ class _SignInScreenState extends State<SignInScreen> {
   /// Sign In and Sign Up share this page: the tabs swap the fields in place.
   bool _signUpMode = false;
 
+  /// True after the first tab change: the purple pill then slides over
+  /// from the other tab instead of just appearing.
+  bool _tabSwitched = false;
+
   void _setSignUpMode(bool value) {
     if (_signUpMode == value) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _signUpMode = value);
+    setState(() {
+      _signUpMode = value;
+      _tabSwitched = true;
+    });
   }
 
   @override
@@ -225,38 +233,51 @@ class _SignInScreenState extends State<SignInScreen> {
                       onBack: () => Navigator.of(context).maybePop(),
                     ),
                     Expanded(
-                      child: _signUpMode
-                          ? SignUpForm(
-                              key: const ValueKey('sign-up-form'),
-                              authRepository: widget.authRepository,
-                              sessionStore: widget.sessionStore,
-                              onAuthenticated: widget.onAuthenticated,
-                              onReturnToSignIn: _backFromAuthFlow,
-                              onSignIn: () => _setSignUpMode(false),
-                              top: _AuthTabs(
-                                signUp: true,
-                                onChanged: _setSignUpMode,
+                      // The fields fade over while the tab pill slides.
+                      child: AnimatedSwitcher(
+                        duration: AppMotion.medium,
+                        switchInCurve: AppMotion.enter,
+                        switchOutCurve: AppMotion.exit,
+                        layoutBuilder: (current, previous) => Stack(
+                          alignment: Alignment.topCenter,
+                          children: [...previous, ?current],
+                        ),
+                        child: _signUpMode
+                            ? SignUpForm(
+                                key: const ValueKey('sign-up-form'),
+                                authRepository: widget.authRepository,
+                                sessionStore: widget.sessionStore,
+                                onAuthenticated: widget.onAuthenticated,
+                                onReturnToSignIn: _backFromAuthFlow,
+                                onSignIn: () => _setSignUpMode(false),
+                                top: _AuthTabs(
+                                  signUp: true,
+                                  slide: _tabSwitched,
+                                  onChanged: _setSignUpMode,
+                                ),
+                              )
+                            : _FormCard(
+                                key: const ValueKey('sign-in-form'),
+                                slideTabs: _tabSwitched,
+                                formKey: _formKey,
+                                emailController: _emailController,
+                                passwordController: _passwordController,
+                                passwordVisible: _passwordVisible,
+                                onTogglePassword: () {
+                                  setState(
+                                    () => _passwordVisible = !_passwordVisible,
+                                  );
+                                },
+                                emailValidator: _validateEmail,
+                                passwordValidator: _validatePassword,
+                                onSubmit: _submit,
+                                isSubmitting: _isSubmitting,
+                                onTabChanged: _setSignUpMode,
+                                onPending: _showPendingMessage,
+                                onGoogle: _signInWithGoogle,
+                                onForgotPassword: _openForgotPassword,
                               ),
-                            )
-                          : _FormCard(
-                              formKey: _formKey,
-                              emailController: _emailController,
-                              passwordController: _passwordController,
-                              passwordVisible: _passwordVisible,
-                              onTogglePassword: () {
-                                setState(
-                                  () => _passwordVisible = !_passwordVisible,
-                                );
-                              },
-                              emailValidator: _validateEmail,
-                              passwordValidator: _validatePassword,
-                              onSubmit: _submit,
-                              isSubmitting: _isSubmitting,
-                              onTabChanged: _setSignUpMode,
-                              onPending: _showPendingMessage,
-                              onGoogle: _signInWithGoogle,
-                              onForgotPassword: _openForgotPassword,
-                            ),
+                      ),
                     ),
                   ],
                 ),
@@ -343,8 +364,11 @@ class _FormCard extends StatelessWidget {
     required this.onPending,
     required this.onGoogle,
     required this.onForgotPassword,
+    this.slideTabs = false,
+    super.key,
   });
 
+  final bool slideTabs;
   final GlobalKey<FormState> formKey;
   final TextEditingController emailController;
   final TextEditingController passwordController;
@@ -378,7 +402,7 @@ class _FormCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _AuthTabs(signUp: false, onChanged: onTabChanged),
+            _AuthTabs(signUp: false, slide: slideTabs, onChanged: onTabChanged),
             const SizedBox(height: 20),
             AuthField(
               controller: emailController,
@@ -477,15 +501,24 @@ class _FormCard extends StatelessWidget {
 }
 
 class _AuthTabs extends StatelessWidget {
-  const _AuthTabs({required this.signUp, required this.onChanged});
+  const _AuthTabs({
+    required this.signUp,
+    required this.onChanged,
+    this.slide = false,
+  });
 
   final bool signUp;
+
+  /// Slide the pill in from the other tab (after a tab change).
+  final bool slide;
 
   /// Called with true for Sign Up, false for Sign In.
   final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
+    final end = signUp ? 1.0 : 0.0;
+    final start = slide && !AppMotion.reduced(context) ? 1 - end : end;
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
@@ -494,23 +527,54 @@ class _AuthTabs extends StatelessWidget {
             : const Color(0xFFF4F1FA),
         borderRadius: BorderRadius.circular(24),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _TabButton(
-              label: 'Sign In',
-              active: !signUp,
-              onPressed: () => onChanged(false),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: start, end: end),
+        duration: AppMotion.medium,
+        curve: AppMotion.enter,
+        builder: (context, t, _) => Stack(
+          children: [
+            Positioned.fill(
+              child: Align(
+                alignment: Alignment(-1 + 2 * t, 0),
+                child: FractionallySizedBox(
+                  widthFactor: 0.5,
+                  heightFactor: 1,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: ClicksoneColors.purple,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: ClicksoneColors.purple.withValues(alpha: 0.35),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-          Expanded(
-            child: _TabButton(
-              label: 'Sign Up',
-              active: signUp,
-              onPressed: () => onChanged(true),
+            Row(
+              children: [
+                Expanded(
+                  child: _TabButton(
+                    label: 'Sign In',
+                    selected: 1 - t,
+                    onPressed: () => onChanged(false),
+                  ),
+                ),
+                Expanded(
+                  child: _TabButton(
+                    label: 'Sign Up',
+                    selected: t,
+                    onPressed: () => onChanged(true),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -520,25 +584,28 @@ class _TabButton extends StatelessWidget {
   const _TabButton({
     required this.label,
     required this.onPressed,
-    this.active = false,
+    required this.selected,
   });
 
   final String label;
   final VoidCallback onPressed;
-  final bool active;
+
+  /// 1 under the pill, 0 away from it; the text colour follows.
+  final double selected;
 
   @override
   Widget build(BuildContext context) {
     return TextButton(
       onPressed: withSelectHaptic(onPressed),
       style: TextButton.styleFrom(
-        backgroundColor: active ? ClicksoneColors.purple : Colors.transparent,
-        foregroundColor: active ? Colors.white : context.colors.mutedText,
+        foregroundColor: Color.lerp(
+          context.colors.mutedText,
+          Colors.white,
+          selected,
+        ),
         minimumSize: const Size(0, 40),
         padding: EdgeInsets.zero,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        elevation: active ? 2 : 0,
-        shadowColor: ClicksoneColors.purple.withValues(alpha: 0.4),
       ),
       child: Text(
         label,
