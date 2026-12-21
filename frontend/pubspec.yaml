@@ -72,6 +72,7 @@ flutter:
     - assets/apex_home/vendor/
     - assets/brand/
     - assets/specialists/
+    - assets/character_videos/
 
   # Service icons: Phosphor Icons Fill, open source (MIT, see
   # assets/fonts/phosphor/LICENSE).

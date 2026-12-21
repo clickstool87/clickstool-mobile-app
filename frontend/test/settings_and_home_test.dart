@@ -11,6 +11,7 @@ import 'package:clicksone_app/core/session/session_store.dart';
 import 'package:clicksone_app/core/theme/dark_mode.dart';
 import 'package:clicksone_app/features/auth/screens/launch_screen.dart';
 import 'package:clicksone_app/features/home/screens/home_screen.dart';
+import 'package:clicksone_app/features/home/services/assistant_service.dart';
 import 'package:clicksone_app/features/profile/screens/profile_screen.dart';
 import 'package:clicksone_app/features/profile/screens/settings_screen.dart';
 
@@ -52,6 +53,21 @@ ApiClient fakeApi() => ApiClient(
 );
 
 void main() {
+  test('specialist video mapping keeps stable IDs and artwork fallbacks', () {
+    expect(
+      videoAssetFor(homeSpecialists.firstWhere((item) => item.name == 'Nova')),
+      'assets/character_videos/nova_center_popup.mp4',
+    );
+    expect(
+      videoAssetFor(homeSpecialists.firstWhere((item) => item.name == 'Icon')),
+      isNull,
+    );
+    expect(
+      videoAssetFor(homeSpecialists.firstWhere((item) => item.name == 'Knox')),
+      isNull,
+    );
+  });
+
   testWidgets('Profile gear opens full Settings; Logout returns to sign-in', (
     tester,
   ) async {

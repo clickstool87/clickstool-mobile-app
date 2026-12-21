@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
@@ -41,6 +42,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final AssistantService _assistant = const LocalAssistantService();
   String? _firstName;
   bool _assistantOpen = false;
+  bool _specialistDialogOpen = false;
 
   @override
   void initState() {
@@ -98,38 +100,45 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> _openSpecialist(HomeSpecialist specialist) async {
+    if (_specialistDialogOpen) return;
+    _specialistDialogOpen = true;
     final service = servicesData.firstWhere(
       (item) => item.characterName == specialist.name,
     );
-    await showGeneralDialog<void>(
-      context: context,
-      barrierDismissible: true,
-      barrierLabel: 'Close ${specialist.name} services',
-      barrierColor: Colors.transparent,
-      pageBuilder: (context, animation, secondaryAnimation) => Stack(
-        fit: StackFit.expand,
-        children: [
-          BackdropFilter(
-            filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-            child: ColoredBox(color: Colors.black.withValues(alpha: 0.26)),
-          ),
-          Center(
-            child: _SpecialistPopup(
-              specialist: specialist,
-              service: service,
-              onOpenServices: () {
-                Navigator.of(context).pop();
-                Navigator.of(this.context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => ServiceDetailScreen(service: service),
-                  ),
-                );
-              },
+    try {
+      await showGeneralDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        barrierLabel: 'Close ${specialist.name} services',
+        barrierColor: Colors.transparent,
+        pageBuilder: (context, animation, secondaryAnimation) => Stack(
+          fit: StackFit.expand,
+          children: [
+            BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+              child: ColoredBox(color: Colors.black.withValues(alpha: 0.26)),
             ),
-          ),
-        ],
-      ),
-    );
+            Center(
+              child: _SpecialistPopup(
+                specialist: specialist,
+                service: service,
+                videoAsset: videoAssetFor(specialist),
+                onOpenServices: () {
+                  Navigator.of(context).pop();
+                  Navigator.of(this.context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => ServiceDetailScreen(service: service),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      _specialistDialogOpen = false;
+    }
   }
 
   @override
@@ -388,16 +397,99 @@ class _SpecialistTile extends StatelessWidget {
   );
 }
 
-class _SpecialistPopup extends StatelessWidget {
+class _SpecialistPopup extends StatefulWidget {
   const _SpecialistPopup({
     required this.specialist,
     required this.service,
+    this.videoAsset,
     required this.onOpenServices,
   });
 
   final HomeSpecialist specialist;
   final ServiceModel service;
+  final String? videoAsset;
   final VoidCallback onOpenServices;
+
+  @override
+  State<_SpecialistPopup> createState() => _SpecialistPopupState();
+}
+
+class _SpecialistPopupState extends State<_SpecialistPopup> {
+  VideoPlayerController? _videoController;
+  bool _videoReady = false;
+  bool _videoFailed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final asset = widget.videoAsset;
+    if (asset != null) {
+      final controller = VideoPlayerController.asset(asset);
+      _videoController = controller;
+      _prepareVideo(controller);
+    }
+  }
+
+  Future<void> _prepareVideo(VideoPlayerController controller) async {
+    try {
+      await controller.initialize();
+      if (!mounted) return;
+      await controller.setLooping(false);
+      await controller.play();
+      if (mounted) setState(() => _videoReady = true);
+    } catch (_) {
+      if (mounted) setState(() => _videoFailed = true);
+    }
+  }
+
+  @override
+  void dispose() {
+    final controller = _videoController;
+    if (controller != null) {
+      controller.pause();
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  Widget _artwork() {
+    final controller = _videoController;
+    final videoAvailable = controller != null && _videoReady && !_videoFailed;
+    final aspectRatio = videoAvailable && controller.value.aspectRatio > 0
+        ? controller.value.aspectRatio
+        : 0.78;
+    final fallback = Image.asset(
+      widget.service.characterImage!,
+      fit: BoxFit.cover,
+      semanticLabel: '${widget.specialist.name} artwork',
+    );
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: 370),
+        child: AspectRatio(
+          aspectRatio: aspectRatio,
+          child: videoAvailable
+              ? VideoPlayer(controller)
+              : Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    fallback,
+                    if (controller != null && !_videoReady && !_videoFailed)
+                      const Center(
+                        child: SizedBox(
+                          width: 28,
+                          height: 28,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -412,10 +504,10 @@ class _SpecialistPopup extends StatelessWidget {
           decoration: BoxDecoration(
             color: const Color(0xFF1A0D24).withValues(alpha: 0.96),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: specialist.color, width: 1.5),
+            border: Border.all(color: widget.specialist.color, width: 1.5),
             boxShadow: [
               BoxShadow(
-                color: specialist.color.withValues(alpha: 0.35),
+                color: widget.specialist.color.withValues(alpha: 0.35),
                 blurRadius: 28,
                 spreadRadius: 2,
               ),
@@ -433,20 +525,10 @@ class _SpecialistPopup extends StatelessWidget {
                   icon: const Icon(Icons.close, color: Colors.white),
                 ),
               ),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: AspectRatio(
-                  aspectRatio: 0.78,
-                  child: Image.asset(
-                    service.characterImage!,
-                    fit: BoxFit.cover,
-                    semanticLabel: '${specialist.name} artwork',
-                  ),
-                ),
-              ),
+              _artwork(),
               const SizedBox(height: 8),
               Text(
-                service.title,
+                widget.service.title,
                 textAlign: TextAlign.center,
                 style: TextStyle(color: colors.mutedText, fontSize: 13),
               ),
@@ -454,14 +536,14 @@ class _SpecialistPopup extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: FilledButton(
-                  key: ValueKey('view-${specialist.name}-services'),
-                  onPressed: onOpenServices,
+                  key: ValueKey('view-${widget.specialist.name}-services'),
+                  onPressed: widget.onOpenServices,
                   style: FilledButton.styleFrom(
-                    backgroundColor: specialist.color,
+                    backgroundColor: widget.specialist.color,
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 13),
                   ),
-                  child: Text('View ${specialist.name} Services'),
+                  child: Text('View ${widget.specialist.name} Services'),
                 ),
               ),
             ],
