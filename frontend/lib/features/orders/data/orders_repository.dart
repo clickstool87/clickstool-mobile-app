@@ -92,9 +92,10 @@ class FirestoreOrdersRepository implements OrdersRepository {
       'conversationId': '',
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
-      // Paid in the app: the backend sets `paid` once RevenueCat confirms it.
+      // Paid in the app: Apple/Google charged it and RevenueCat checked the
+      // receipt before the purchase returned, so no server is needed.
       if (request.payment case final payment?) ...{
-        'paymentStatus': 'verifying',
+        'paymentStatus': 'paid',
         'paymentStore': payment.store,
         'paymentProductId': payment.productId,
         'paymentTransactionId': payment.transactionId,

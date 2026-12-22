@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../core/api/api_client.dart';
@@ -53,6 +54,10 @@ class _SessionGateState extends State<SessionGate> {
       await widget.sessionStore.clear();
       token = null;
     }
+    if (token != null && !await _stillSignedIn(token)) {
+      await widget.sessionStore.clear();
+      token = null;
+    }
     // Signed out of the app: don't keep a Firebase sign-in either.
     if (token == null) await FirebaseSetup.signOut();
     if (mounted) {
@@ -62,6 +67,20 @@ class _SessionGateState extends State<SessionGate> {
         _loading = false;
       });
     }
+  }
+
+  /// A Firebase session is kept while the same account is signed in to
+  /// Firebase. With Firebase running, older sessions from the Mac's API
+  /// can't be used on other phones, so they sign in again.
+  Future<bool> _stillSignedIn(String token) async {
+    if (!FirebaseSetup.ready) {
+      return !token.startsWith(FirebaseAuthRepository.tokenPrefix);
+    }
+    if (!token.startsWith(FirebaseAuthRepository.tokenPrefix)) return false;
+    final user = await FirebaseAuth.instance.authStateChanges().first;
+    return user != null &&
+        user.emailVerified &&
+        token == '${FirebaseAuthRepository.tokenPrefix}${user.uid}';
   }
 
   void _authenticated(AuthSession session) {
@@ -80,20 +99,25 @@ class _SessionGateState extends State<SessionGate> {
     if (mounted) setState(() => _token = null);
   }
 
-  /// Delete account: the API removes it everywhere, then this device signs
-  /// out. Errors go back to Settings, which shows them.
-  Future<void> _deleteAccount() async {
+  /// Delete account: removed everywhere (Firebase, or the API without it),
+  /// then this device signs out. Errors, including [PasswordNeeded], go
+  /// back to Settings, which handles them.
+  Future<void> _deleteAccount({String? password}) async {
     final token = _token;
     if (token == null) return;
-    await widget.api.deleteAccount(token);
+    final auth = _authRepository;
+    if (auth is FirebaseAuthRepository) {
+      await auth.deleteAccount(password: password);
+    } else {
+      await widget.api.deleteAccount(token);
+    }
     await _signOut();
   }
 
+  /// Firebase when it runs (any phone, no server needed); the API only for
+  /// local development without Firebase.
   AuthRepository get _authRepository => FirebaseSetup.ready
-      ? FirebaseAuthRepository(
-          api: widget.api,
-          identity: FirebaseAuthIdentityClient(),
-        )
+      ? FirebaseAuthRepository(identity: FirebaseAuthIdentityClient())
       : ApiAuthRepository(widget.api);
 
   @override

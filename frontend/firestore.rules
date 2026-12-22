@@ -134,7 +134,8 @@ service cloud.firestore {
         && request.resource.data.name is string
         && request.resource.data.name.size() <= 80
         && request.resource.data.updatedAt == request.time;
-      allow delete: if false;
+      // Delete Account: the client removes their own profile.
+      allow delete: if isSelf(uid);
 
       match /notifications/{notificationId} {
         allow read: if isSelf(uid) || isTeam();
@@ -169,10 +170,11 @@ service cloud.firestore {
              'paymentProductId', 'paymentTransactionId'])
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.status == 'pending'
-        // In-app purchase: the app can only say "verifying"; the backend
-        // (admin, after RevenueCat confirms) sets "paid" or "refunded".
+        // In-app purchase: saved as paid only with the store's transaction.
         && (!('paymentStatus' in request.resource.data)
-            || (request.resource.data.paymentStatus == 'verifying'
+            // "paid" straight from the app after the store confirmed the
+            // purchase (no server); "verifying" kept for older app builds.
+            || (request.resource.data.paymentStatus in ['paid', 'verifying']
                 && request.resource.data.paymentStore in ['app_store', 'play_store']
                 && request.resource.data.paymentProductId is string
                 && request.resource.data.paymentTransactionId is string
@@ -195,7 +197,8 @@ service cloud.firestore {
             && request.resource.data.status in ['pending', 'cancelled']
             && onlyChanged(['status', 'conversationId', 'updatedAt'])
             && request.resource.data.updatedAt == request.time);
-      allow delete: if false;
+      // Delete Account: the client removes their own orders.
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
     }
 
     match /conversations/{conversationId} {
@@ -219,7 +222,9 @@ service cloud.firestore {
             && resource.data.userId == request.auth.uid
             && onlyChanged(['customerTypingAt'])
             && request.resource.data.customerTypingAt == request.time);
-      allow delete: if false;
+      // Delete Account: the client removes their own chats (messages and
+      // attachments first, below).
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
 
       match /messages/{messageId} {
         allow read: if (signedIn()
@@ -237,7 +242,9 @@ service cloud.firestore {
           && ((conversation(conversationId).userId == request.auth.uid
                && request.resource.data.senderRole == 'customer')
               || (isTeam() && request.resource.data.senderRole == 'team'));
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if signedIn()
+          && conversation(conversationId).userId == request.auth.uid;
       }
 
       // Photo and file bytes, in pieces of up to ~700 KB (the Spark plan has
@@ -252,7 +259,9 @@ service cloud.firestore {
           && request.resource.data.data is bytes
           && request.resource.data.data.size() <= 750 * 1024
           && (conversation(conversationId).userId == request.auth.uid || isTeam());
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if signedIn()
+          && conversation(conversationId).userId == request.auth.uid;
       }
     }
   }

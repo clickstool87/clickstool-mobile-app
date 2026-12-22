@@ -4,6 +4,7 @@ import '../../../core/theme/page_transitions.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/firebase/cloud_user.dart';
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/app_alert.dart';
@@ -46,7 +47,7 @@ class ProfileScreen extends StatefulWidget {
   /// Defaults to [OrdersRepository.current].
   final OrdersRepository? ordersRepository;
   final Future<void> Function()? onSignOut;
-  final Future<void> Function()? onDeleteAccount;
+  final Future<void> Function({String? password})? onDeleteAccount;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -73,8 +74,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  /// Only the offline demo (no account) shows the sample profile. A signed-in
+  /// person always sees their own name, even while it loads.
+  Profile? get _shown {
+    final loaded = _profile;
+    if (loaded != null || widget.repository == null) return loaded;
+    final preview = cloudUserPreview();
+    return Profile(
+      id: 0,
+      name: preview?.name ?? '',
+      email: preview?.email ?? '',
+      location: '',
+      services: const [],
+    );
+  }
+
   void _openSettings(BuildContext context) {
-    final profile = _profile;
+    final profile = _shown;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SettingsScreen(
@@ -140,7 +156,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ),
       );
     }
-    final profile = _profile;
+    final profile = _shown;
     // White status bar icons over the dark header.
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -151,6 +167,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           slivers: [
             SliverToBoxAdapter(
               child: _ProfileHeader(
+                key: const ValueKey('profile-header'),
                 profile: profile,
                 onSettings: () => _openSettings(context),
               ),
@@ -323,7 +340,7 @@ class _NoActiveServices extends StatelessWidget {
 }
 
 class _ProfileHeader extends StatelessWidget {
-  const _ProfileHeader({required this.onSettings, this.profile});
+  const _ProfileHeader({required this.onSettings, this.profile, super.key});
 
   final VoidCallback onSettings;
   final Profile? profile;

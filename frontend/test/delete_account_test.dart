@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:clicksone_app/core/api/api_client.dart';
+import 'package:clicksone_app/core/firebase/cloud_account.dart';
 import 'package:clicksone_app/features/profile/screens/settings_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -28,7 +29,7 @@ void main() {
           name: 'Ayesha Khan',
           email: 'demo@clicksone.dev',
           onSignOut: () async {},
-          onDeleteAccount: () async => deleted++,
+          onDeleteAccount: ({String? password}) async => deleted++,
         ),
       ),
     );
@@ -56,7 +57,7 @@ void main() {
                   name: 'Ayesha Khan',
                   email: 'demo@clicksone.dev',
                   onSignOut: () async {},
-                  onDeleteAccount: () async => deleted++,
+                  onDeleteAccount: ({String? password}) async => deleted++,
                 ),
               ),
             ),
@@ -82,9 +83,10 @@ void main() {
           name: 'Ayesha Khan',
           email: 'demo@clicksone.dev',
           onSignOut: () async {},
-          onDeleteAccount: () async => throw const ApiException(
-            'Could not delete your account right now. Please try again.',
-          ),
+          onDeleteAccount: ({String? password}) async =>
+              throw const ApiException(
+                'Could not delete your account right now. Please try again.',
+              ),
         ),
       ),
     );
@@ -111,5 +113,34 @@ void main() {
     expect(sent.method, 'DELETE');
     expect(sent.url.path, '/api/v1/auth/account');
     expect(sent.headers['Authorization'], 'Bearer token-1');
+  });
+
+  testWidgets('When Firebase needs it, the password is asked, then the '
+      'account is deleted', (tester) async {
+    final passwords = <String?>[];
+    await tester.pumpWidget(
+      themed(
+        SettingsScreen(
+          name: 'Ayesha Khan',
+          email: 'demo@clicksone.dev',
+          onSignOut: () async {},
+          onDeleteAccount: ({String? password}) async {
+            passwords.add(password);
+            if (password == null) throw const PasswordNeeded();
+          },
+        ),
+      ),
+    );
+    await _openDelete(tester);
+    await tester.tap(find.byKey(const ValueKey('confirm-delete-account')));
+    await tester.pumpAndSettle();
+    expect(find.text('Enter your password'), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const ValueKey('delete-account-password')),
+      'secret-1',
+    );
+    await tester.tap(find.byKey(const ValueKey('delete-account-password-ok')));
+    await tester.pumpAndSettle();
+    expect(passwords, [null, 'secret-1']);
   });
 }

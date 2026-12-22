@@ -33,3 +33,17 @@ Future<void> saveClientProfile(FirebaseFirestore db) async {
     // Not needed for the app itself; the next sign-in tries again.
   }
 }
+
+/// The signed-in Firebase account's name and email, to show right away
+/// while the profile loads. Null when not signed in to Firebase.
+({String name, String email})? cloudUserPreview() {
+  if (!FirebaseSetup.ready) return null;
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null) return null;
+  final email = user.email ?? '';
+  final display = user.displayName?.trim() ?? '';
+  return (
+    name: display.isNotEmpty ? display : email.split('@').first,
+    email: email,
+  );
+}

@@ -97,7 +97,7 @@ class ServiceOrder {
     createdAt: createdAt,
     conversationId: conversationId,
     isDemo: isDemo,
-    paymentStatus: request.payment == null ? null : 'verifying',
+    paymentStatus: request.payment == null ? null : 'paid',
   );
 
   /// Reads a Firestore `orders` document. A server timestamp that has not
@@ -139,8 +139,9 @@ class ServiceOrder {
   /// Kept on this phone only (Firebase sign-in is not on yet).
   final bool isDemo;
 
-  /// In-app purchase: `verifying` until the store confirms the payment, then
-  /// `paid` (set by the backend) or `refunded`. Null when no payment was made.
+  /// In-app purchase: `paid` once the store confirmed it (the team may set
+  /// `refunded`); `verifying` on orders from older app builds. Null when no
+  /// payment was made.
   final String? paymentStatus;
 
   bool get isPaid => paymentStatus == 'paid';

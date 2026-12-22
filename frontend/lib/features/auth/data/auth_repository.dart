@@ -14,6 +14,10 @@ abstract interface class AuthRepository {
   Future<String> resendVerificationCode(String email);
 }
 
+/// Marks an [AuthRepository] whose new accounts verify their email by
+/// opening a link (Firebase), not by typing a 6-digit code.
+abstract interface class VerifiesByLink {}
+
 class ApiAuthRepository implements AuthRepository {
   const ApiAuthRepository(this.api);
 

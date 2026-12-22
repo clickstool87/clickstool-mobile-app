@@ -4,8 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:purchases_flutter/purchases_flutter.dart';
 
-/// What the store returned for a successful purchase. The backend marks the
-/// order Paid only after RevenueCat confirms this transaction (webhook).
+/// What the store returned for a successful purchase. RevenueCat has
+/// checked it with Apple or Google before this is returned, so the order is
+/// saved as Paid. The transaction id lets the team find it in RevenueCat.
 class PaymentReceipt {
   const PaymentReceipt({
     required this.productId,

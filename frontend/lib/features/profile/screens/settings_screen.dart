@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../core/firebase/cloud_account.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/icons/app_icons.dart';
@@ -48,7 +50,7 @@ class SettingsScreen extends StatelessWidget {
   final Future<void> Function()? onSignOut;
 
   /// Deletes the account everywhere, then signs out.
-  final Future<void> Function()? onDeleteAccount;
+  final Future<void> Function({String? password})? onDeleteAccount;
 
   NotificationsController get _notifications =>
       notifications ?? appNotifications;
@@ -174,15 +176,78 @@ class SettingsScreen extends StatelessWidget {
         child: LoadingView(label: 'Deleting your account'),
       ),
     );
-    try {
-      await onDeleteAccount!();
-    } on Exception catch (error) {
-      navigator.pop();
-      if (context.mounted) showAppAlert(context, friendlyError(error));
-      return;
+    String? password;
+    while (true) {
+      try {
+        await onDeleteAccount!(password: password);
+        break;
+      } on PasswordNeeded {
+        // Firebase wants the password again before deleting.
+        navigator.pop();
+        if (!context.mounted) return;
+        password = await _askPassword(context);
+        if (password == null || !context.mounted) return;
+        showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => const PopScope(
+            canPop: false,
+            child: LoadingView(label: 'Deleting your account'),
+          ),
+        );
+      } on Exception catch (error) {
+        navigator.pop();
+        if (context.mounted) showAppAlert(context, friendlyError(error));
+        return;
+      }
     }
     // Signed out: close Settings and the loading view.
     navigator.popUntil((route) => route.isFirst);
+  }
+
+  /// Asks for the password before deleting; null if the person cancels.
+  Future<String?> _askPassword(BuildContext context) {
+    final controller = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Enter your password'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('For your security, confirm it is you.'),
+            const SizedBox(height: 14),
+            TextField(
+              key: const ValueKey('delete-account-password'),
+              controller: controller,
+              obscureText: true,
+              autofocus: true,
+              decoration: const InputDecoration(hintText: 'Password'),
+              onSubmitted: (value) =>
+                  Navigator.pop(dialogContext, value.isEmpty ? null : value),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('delete-account-password-ok'),
+            style: FilledButton.styleFrom(
+              backgroundColor: context.colors.danger,
+            ),
+            onPressed: () => Navigator.pop(
+              dialogContext,
+              controller.text.isEmpty ? null : controller.text,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override

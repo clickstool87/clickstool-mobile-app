@@ -182,9 +182,11 @@ class _SignInScreenState extends State<SignInScreen> {
           authRepository: widget.authRepository!,
           sessionStore: widget.sessionStore,
           onAuthenticated: widget.onAuthenticated,
-          notice:
-              'Please verify your email first. Enter your code or tap '
-              'Resend code.',
+          notice: widget.authRepository is VerifiesByLink
+              ? 'Please verify your email first. Open the link we emailed '
+                    'you, or tap Resend link.'
+              : 'Please verify your email first. Enter your code or tap '
+                    'Resend code.',
           codeJustSent: false,
           onReturnToSignIn: _backFromAuthFlow,
         ),

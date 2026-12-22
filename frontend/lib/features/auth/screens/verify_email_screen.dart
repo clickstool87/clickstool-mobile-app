@@ -56,6 +56,9 @@ class VerifyEmailScreen extends StatefulWidget {
 }
 
 class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
+  /// Firebase verifies by link: no code to type.
+  bool get _byLink => widget.authRepository is VerifiesByLink;
+
   static const _resendCooldown = 60;
 
   final _formKey = GlobalKey<FormState>();
@@ -108,7 +111,7 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
 
   Future<void> _verify() async {
     FocusManager.instance.primaryFocus?.unfocus();
-    if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (!_byLink && !(_formKey.currentState?.validate() ?? false)) return;
     setState(() {
       _verifying = true;
       _feedback = null;
@@ -140,7 +143,12 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
       if (!mounted) return;
       _codeController.clear();
       _startCooldown();
-      _show('A new code has been sent to ${widget.email}.', error: false);
+      _show(
+        _byLink
+            ? 'A new link has been sent to ${widget.email}.'
+            : 'A new code has been sent to ${widget.email}.',
+        error: false,
+      );
     } on Exception catch (error) {
       if (mounted) _show(friendlyError(error), error: true);
     } finally {
@@ -171,11 +179,12 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final what = _byLink ? 'link' : 'code';
     final resendLabel = _resending
-        ? 'Sending code'
+        ? 'Sending $what'
         : _resendIn > 0
-        ? 'Resend code in ${_resendIn}s'
-        : 'Resend code';
+        ? 'Resend $what in ${_resendIn}s'
+        : 'Resend $what';
     // White status bar icons over the dark header.
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -221,7 +230,9 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Enter the 6-digit code we sent to',
+                              _byLink
+                                  ? 'Open the link we sent to'
+                                  : 'Enter the 6-digit code we sent to',
                               style: TextStyle(
                                 color: context.colors.mutedText,
                                 fontSize: 14,
@@ -237,22 +248,34 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
+                            if (_byLink) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                'Then come back and tap I have verified. '
+                                'Check your spam folder if you do not see it.',
+                                style: TextStyle(
+                                  color: context.colors.mutedText,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 18),
-                            AuthField(
-                              onEdit: () {
-                                // A wrong-code message goes once they edit.
-                                if (_feedback != null && _feedbackIsError) {
-                                  setState(() => _feedback = null);
-                                }
-                              },
-                              controller: _codeController,
-                              hintText: '6-digit code',
-                              prefixIcon: AppIcons.code,
-                              keyboardType: TextInputType.number,
-                              validator: _validateCode,
-                            ),
+                            if (!_byLink)
+                              AuthField(
+                                onEdit: () {
+                                  // A wrong-code message goes once they edit.
+                                  if (_feedback != null && _feedbackIsError) {
+                                    setState(() => _feedback = null);
+                                  }
+                                },
+                                controller: _codeController,
+                                hintText: '6-digit code',
+                                prefixIcon: AppIcons.code,
+                                keyboardType: TextInputType.number,
+                                validator: _validateCode,
+                              ),
                             if (_feedback != null) ...[
-                              const SizedBox(height: 12),
+                              SizedBox(height: _byLink ? 0 : 12),
                               AppAlertBanner(
                                 message: _feedback!,
                                 tone: _feedbackIsError
@@ -262,7 +285,11 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                             ],
                             const SizedBox(height: 18),
                             GradientButton(
-                              label: _verifying ? 'Verifying' : 'Verify',
+                              label: _verifying
+                                  ? 'Checking'
+                                  : _byLink
+                                  ? 'I have verified'
+                                  : 'Verify',
                               loading: _verifying,
                               onPressed: _verifying ? null : _verify,
                             ),

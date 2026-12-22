@@ -37,7 +37,7 @@ class MainShell extends StatefulWidget {
   final Future<void> Function()? onSignOut;
 
   /// Deletes the account everywhere and signs out (Settings).
-  final Future<void> Function()? onDeleteAccount;
+  final Future<void> Function({String? password})? onDeleteAccount;
 
   @override
   State<MainShell> createState() => _MainShellState();
