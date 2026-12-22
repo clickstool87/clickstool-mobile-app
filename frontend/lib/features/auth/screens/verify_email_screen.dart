@@ -239,6 +239,12 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
                             ),
                             const SizedBox(height: 18),
                             AuthField(
+                              onEdit: () {
+                                // A wrong-code message goes once they edit.
+                                if (_feedback != null && _feedbackIsError) {
+                                  setState(() => _feedback = null);
+                                }
+                              },
                               controller: _codeController,
                               hintText: '6-digit code',
                               prefixIcon: AppIcons.code,

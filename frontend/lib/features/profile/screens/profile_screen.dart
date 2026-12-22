@@ -31,6 +31,7 @@ class ProfileScreen extends StatefulWidget {
     this.messagesRepository,
     this.ordersRepository,
     this.onSignOut,
+    this.onDeleteAccount,
     super.key,
   });
 
@@ -45,6 +46,7 @@ class ProfileScreen extends StatefulWidget {
   /// Defaults to [OrdersRepository.current].
   final OrdersRepository? ordersRepository;
   final Future<void> Function()? onSignOut;
+  final Future<void> Function()? onDeleteAccount;
 
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
@@ -81,6 +83,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           authRepository: widget.authRepository,
           messagesRepository: widget.messagesRepository,
           onSignOut: widget.onSignOut,
+          onDeleteAccount: widget.onDeleteAccount,
         ),
       ),
     );
@@ -294,6 +297,7 @@ class _NoActiveServices extends StatelessWidget {
     decoration: BoxDecoration(
       color: context.colors.surface,
       borderRadius: BorderRadius.circular(16),
+      border: context.colors.edgeBorder,
     ),
     child: Column(
       children: [
@@ -468,7 +472,10 @@ class ProfileServiceRow extends StatelessWidget {
     final statusColor = Color(service.statusColor);
     return Material(
       color: context.colors.surface,
-      borderRadius: BorderRadius.circular(16),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: context.colors.edgeSide,
+      ),
       shadowColor: const Color(0xFF39206D).withValues(alpha: 0.12),
       elevation: 2,
       child: InkWell(

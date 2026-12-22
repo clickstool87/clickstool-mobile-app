@@ -79,5 +79,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Clicksone uses your photos so you can send pictures to the Clicks Team in chat.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Clicksone uses the camera so you can take a photo and send it to the Clicks Team in chat.</string>
 </dict>
 </plist>

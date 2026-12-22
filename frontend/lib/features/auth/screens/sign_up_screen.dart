@@ -234,8 +234,14 @@ class _SignUpFormState extends State<SignUpForm> {
     onSubmit: _submit,
     isSubmitting: _isSubmitting,
     feedback: _feedback,
+    onEdit: _clearFeedback,
     onSignIn: widget.onSignIn,
   );
+
+  /// Tapping or typing in a field hides the last sign-up message.
+  void _clearFeedback() {
+    if (_feedback != null) setState(() => _feedback = null);
+  }
 }
 
 class _SignUpHeader extends StatelessWidget {
@@ -305,6 +311,7 @@ class _SignUpCard extends StatelessWidget {
     required this.onSubmit,
     required this.isSubmitting,
     required this.feedback,
+    required this.onEdit,
     required this.onSignIn,
   });
 
@@ -325,6 +332,7 @@ class _SignUpCard extends StatelessWidget {
   final VoidCallback onSubmit;
   final bool isSubmitting;
   final String? feedback;
+  final VoidCallback onEdit;
   final VoidCallback onSignIn;
 
   @override
@@ -357,6 +365,7 @@ class _SignUpCard extends StatelessWidget {
               ),
           SizedBox(height: top == null ? 16 : 20),
           AuthField(
+            onEdit: onEdit,
             controller: nameController,
             hintText: 'Full name',
             prefixIcon: AppIcons.profileOutline,
@@ -364,6 +373,7 @@ class _SignUpCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           AuthField(
+            onEdit: onEdit,
             controller: emailController,
             hintText: 'Email address',
             prefixIcon: AppIcons.emailOutline,
@@ -372,6 +382,7 @@ class _SignUpCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           AuthField(
+            onEdit: onEdit,
             controller: passwordController,
             hintText: 'Password',
             prefixIcon: AppIcons.lockOutline,
@@ -382,6 +393,7 @@ class _SignUpCard extends StatelessWidget {
           PasswordStrengthIndicator(controller: passwordController),
           const SizedBox(height: 12),
           AuthField(
+            onEdit: onEdit,
             controller: confirmController,
             hintText: 'Confirm password',
             prefixIcon: AppIcons.lockOutline,

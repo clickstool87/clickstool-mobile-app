@@ -32,6 +32,7 @@ class SettingsScreen extends StatelessWidget {
     this.messagesRepository,
     this.notifications,
     this.onSignOut,
+    this.onDeleteAccount,
     super.key,
   });
 
@@ -45,6 +46,9 @@ class SettingsScreen extends StatelessWidget {
 
   /// Clears the session; the app then shows the signed-out screen.
   final Future<void> Function()? onSignOut;
+
+  /// Deletes the account everywhere, then signs out.
+  final Future<void> Function()? onDeleteAccount;
 
   NotificationsController get _notifications =>
       notifications ?? appNotifications;
@@ -130,6 +134,55 @@ class SettingsScreen extends StatelessWidget {
     // Close Settings (and anything above the app shell) first.
     Navigator.of(context).popUntil((route) => route.isFirst);
     await onSignOut!();
+  }
+
+  /// Asks "Are you sure?", then deletes the account. On success the app
+  /// signs out and shows the welcome screen.
+  Future<void> _confirmDeleteAccount(BuildContext context) async {
+    final colors = context.colors;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete your account?'),
+        content: const Text(
+          'Are you sure you want to delete your account? Your profile, '
+          'orders, chats and files will be deleted permanently. This cannot '
+          'be undone.',
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('cancel-delete-account'),
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm-delete-account'),
+            style: FilledButton.styleFrom(backgroundColor: colors.danger),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final navigator = Navigator.of(context);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: LoadingView(label: 'Deleting your account'),
+      ),
+    );
+    try {
+      await onDeleteAccount!();
+    } on Exception catch (error) {
+      navigator.pop();
+      if (context.mounted) showAppAlert(context, friendlyError(error));
+      return;
+    }
+    // Signed out: close Settings and the loading view.
+    navigator.popUntil((route) => route.isFirst);
   }
 
   @override
@@ -224,6 +277,17 @@ class SettingsScreen extends StatelessWidget {
                         ? null
                         : () => _confirmLogout(context),
                   ),
+                  if (onDeleteAccount != null) ...[
+                    const SizedBox(height: 10),
+                    _SettingsRow(
+                      key: const ValueKey('settings-delete-account'),
+                      icon: AppIcons.delete,
+                      title: 'Delete Account',
+                      subtitle: 'Permanently remove your account and data',
+                      destructive: true,
+                      onTap: () => _confirmDeleteAccount(context),
+                    ),
+                  ],
                 ]),
               ),
             ),
@@ -249,6 +313,7 @@ class _AccountCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(18),
+        border: colors.edgeBorder,
         boxShadow: [
           BoxShadow(
             color: colors.shadow,
@@ -334,7 +399,10 @@ class _SettingsRow extends StatelessWidget {
       opacity: enabled ? 1 : 0.5,
       child: Material(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: colors.edgeSide,
+        ),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
           onTap: withSelectHaptic(onTap),

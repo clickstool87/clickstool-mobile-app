@@ -24,6 +24,7 @@ class MainShell extends StatefulWidget {
     this.accessToken,
     this.authRepository,
     this.onSignOut,
+    this.onDeleteAccount,
     super.key,
   });
 
@@ -34,6 +35,9 @@ class MainShell extends StatefulWidget {
   /// Passed to Settings for Change Password and Logout.
   final AuthRepository? authRepository;
   final Future<void> Function()? onSignOut;
+
+  /// Deletes the account everywhere and signs out (Settings).
+  final Future<void> Function()? onDeleteAccount;
 
   @override
   State<MainShell> createState() => _MainShellState();
@@ -286,6 +290,7 @@ class _MainShellState extends State<MainShell>
         authRepository: widget.authRepository,
         messagesRepository: messages,
         onSignOut: widget.onSignOut,
+        onDeleteAccount: widget.onDeleteAccount,
       ),
     ];
     // Hidden tabs first, then the one leaving, then the one arriving on top.

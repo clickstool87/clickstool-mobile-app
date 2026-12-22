@@ -14,7 +14,16 @@ from ..core.config import get_settings
 from ..core.rate_limit import client_ip, enforce, limiter, too_many
 from ..core.security import create_access_token, hash_password, verify_password
 from ..db import get_db
-from ..models import EmailVerificationCode, MailOutbox, PasswordResetToken, User
+from ..models import (
+    Conversation,
+    ConversationMember,
+    EmailVerificationCode,
+    MailOutbox,
+    Message,
+    PasswordResetToken,
+    Service,
+    User,
+)
 from ..schemas.auth import (
     EmailVerificationRequest,
     EmailVerificationResend,
@@ -28,7 +37,8 @@ from ..schemas.auth import (
     TokenResponse,
     UserSummary,
 )
-from ..services import firebase
+from ..services import firebase, firestore_admin
+from .deps import get_current_user
 from ..services.mail import MailDeliveryError, send_mail
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -502,3 +512,67 @@ def latest_local_reset_token(
     if message is None or message.local_token is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No local reset email found")
     return {"token": message.local_token}
+
+
+def _erase_local_data(db: Session, user: User) -> None:
+    """Remove the person's data from the API's database. The row itself stays as an
+    empty placeholder (see [_retire]) so its id, and so any old sign-in token, can
+    never point at a new account."""
+    member_of = db.scalars(select(ConversationMember.conversation_id).where(ConversationMember.user_id == user.id)).all()
+    for conversation_id in set(member_of):
+        others = db.scalars(
+            select(User.role)
+            .join(ConversationMember, ConversationMember.user_id == User.id)
+            .where(ConversationMember.conversation_id == conversation_id, User.id != user.id)
+        ).all()
+        # The customer's own chats with the team or assistant go completely.
+        if all(role != "client" for role in others):
+            conversation = db.get(Conversation, conversation_id)
+            if conversation is not None:
+                db.delete(conversation)
+    db.flush()
+    for model, column in (
+        (Message, Message.sender_id),
+        (ConversationMember, ConversationMember.user_id),
+        (EmailVerificationCode, EmailVerificationCode.user_id),
+        (PasswordResetToken, PasswordResetToken.user_id),
+        (Service, Service.user_id),
+    ):
+        for row in db.scalars(select(model).where(column == user.id)).all():
+            db.delete(row)
+    for mail in db.scalars(select(MailOutbox).where(MailOutbox.recipient == user.email)).all():
+        db.delete(mail)
+    _retire(user)
+    user.name = "Deleted account"
+    user.location = ""
+
+
+@router.delete("/account", response_model=PasswordResetResponse)
+def delete_account(
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> PasswordResetResponse:
+    """Delete the signed-in customer's account everywhere: Firestore data, the
+    Firebase sign-in (so the email can be used for a new account) and the API's
+    own records. Firebase goes first: if it fails nothing is removed here and
+    the app can simply try again."""
+    _limit(f"delete-account:{user.id}", 5, 3600)
+    settings = get_settings()
+    if settings.firebase_enabled:
+        has_admin = bool(settings.firebase_credentials_file or settings.firebase_auth_emulator_host)
+        try:
+            uid = user.firebase_uid or (firebase.uid_for_email(user.email) if has_admin else None)
+            if uid:
+                if not has_admin:
+                    raise firebase.FirebaseError("No Firebase service account")
+                firestore_admin.delete_user_data(uid)
+                firebase.delete_account(uid)
+        except firebase.FirebaseError:
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail="Could not delete your account right now. Please try again.",
+            ) from None
+    _erase_local_data(db, user)
+    db.commit()
+    return PasswordResetResponse(message="Your account has been deleted.")

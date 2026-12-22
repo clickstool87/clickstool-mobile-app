@@ -80,6 +80,15 @@ class _SessionGateState extends State<SessionGate> {
     if (mounted) setState(() => _token = null);
   }
 
+  /// Delete account: the API removes it everywhere, then this device signs
+  /// out. Errors go back to Settings, which shows them.
+  Future<void> _deleteAccount() async {
+    final token = _token;
+    if (token == null) return;
+    await widget.api.deleteAccount(token);
+    await _signOut();
+  }
+
   AuthRepository get _authRepository => FirebaseSetup.ready
       ? FirebaseAuthRepository(
           api: widget.api,
@@ -99,6 +108,7 @@ class _SessionGateState extends State<SessionGate> {
         accessToken: _token!,
         authRepository: auth,
         onSignOut: _signOut,
+        onDeleteAccount: _deleteAccount,
       );
     }
     final welcome = LaunchScreen(

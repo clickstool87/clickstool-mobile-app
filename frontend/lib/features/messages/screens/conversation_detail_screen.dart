@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
+import '../data/chat_attachments.dart';
 import '../data/messages_repository.dart';
 import '../data/typing_status.dart';
 import '../models/conversation.dart';
+import '../widgets/chat_attachment_widgets.dart';
 import '../widgets/messages_header.dart';
 import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/loading_dots.dart';
@@ -22,11 +24,25 @@ class ChatMessage {
     required this.time,
     required this.mine,
     this.label,
+    this.attachment,
+    this.loadAttachment,
+    this.pending = false,
   });
 
   final String text;
   final String time;
   final bool mine;
+
+  /// A photo or file in this message, with how to get its bytes.
+  final MessageAttachment? attachment;
+  final AttachmentLoader? loadAttachment;
+
+  /// Still being sent.
+  final bool pending;
+
+  /// The text to show: none when it only names the attachment.
+  String get visibleText =>
+      attachment != null && text == attachment!.fallbackText ? '' : text;
 
   /// Sender name shown above the bubble, e.g. "Clicksone Assistant".
   final String? label;
@@ -158,6 +174,10 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
     try {
       final detail = await widget.repository!.detail(widget.conversation.id!);
       final me = widget.repository!.userId;
+      final files = widget.repository is AttachmentChat
+          ? widget.repository! as AttachmentChat
+          : null;
+      final conversationId = widget.conversation.id!;
       if (!mounted) return;
       setState(() {
         _error = null;
@@ -167,6 +187,10 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
               text: m.body,
               time: formatChatTime(m.createdAt),
               mine: m.senderId == me,
+              attachment: m.attachment,
+              loadAttachment: m.attachment == null || files == null
+                  ? null
+                  : () => files.attachmentBytes(conversationId, m.attachment!),
               label: m.isAssistant
                   ? (m.senderName.isEmpty
                         ? 'Clicksone Assistant'
@@ -208,6 +232,81 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
       if (mounted) showAppAlert(context, friendlyError(error));
     } finally {
       if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _attach() async {
+    final repository = widget.repository;
+    if (_live && repository is! AttachmentChat) {
+      showAppAlert(
+        context,
+        'Photos and files can be sent once you are signed in with your '
+        'Clicksone account.',
+        tone: AlertTone.info,
+      );
+      return;
+    }
+    final PickedAttachment? picked;
+    try {
+      picked = await pickChatAttachment(context);
+    } on AttachmentTooBig catch (error) {
+      if (mounted) showAppAlert(context, error.toString());
+      return;
+    } on Exception {
+      if (mounted) {
+        showAppAlert(
+          context,
+          'Could not open your photos or files. Check that Clicksone is '
+          'allowed to use them in Settings.',
+        );
+      }
+      return;
+    }
+    if (picked == null || !mounted) return;
+    final local = MessageAttachment(
+      id: 'local-${DateTime.now().microsecondsSinceEpoch}',
+      name: picked.name,
+      mime: picked.mime,
+      size: picked.bytes.length,
+      parts: 1,
+      isImage: picked.isImage,
+    );
+    final bytes = picked.bytes;
+    final preview = ChatMessage(
+      text: local.fallbackText,
+      time: formatChatTime(DateTime.now()),
+      mine: true,
+      attachment: local,
+      loadAttachment: () async => bytes,
+      pending: _live,
+    );
+    setState(() => _messages = [...?_messages, preview]);
+    _scrollToEnd();
+    if (!_live) return;
+    try {
+      await (repository! as AttachmentChat).sendAttachment(
+        widget.conversation.id!,
+        name: picked.name,
+        mime: picked.mime,
+        bytes: Uint8List.fromList(bytes),
+        isImage: picked.isImage,
+      );
+      await _load();
+    } on Exception catch (error) {
+      if (!mounted) return;
+      setState(
+        () => _messages = [
+          for (final m in _messages ?? <ChatMessage>[])
+            if (!identical(m, preview)) m,
+        ],
+      );
+      showAppAlert(
+        context,
+        error is AttachmentTooBig
+            ? error.toString()
+            : 'Could not send ${picked.isImage ? 'the photo' : picked.name}. '
+                  'Please try again.',
+      );
     }
   }
 
@@ -300,11 +399,7 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
               controller: _controller,
               sending: _sending,
               onSend: _send,
-              onAttach: () => showAppAlert(
-                context,
-                'Attachments are coming soon.',
-                tone: AlertTone.info,
-              ),
+              onAttach: _attach,
             ),
           ],
         ),
@@ -362,6 +457,7 @@ class _TypingBubble extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
           color: colors.surface,
+          border: colors.edgeBorder,
           borderRadius: const BorderRadius.only(
             topLeft: Radius.circular(18),
             topRight: Radius.circular(18),
@@ -419,6 +515,59 @@ class _Bubble extends StatelessWidget {
 
   final ChatMessage message;
 
+  Widget _content(AppColors colors) {
+    final text = message.visibleText;
+    final textWidget = Text(
+      text,
+      style: TextStyle(
+        color: message.mine ? Colors.white : colors.text,
+        fontSize: 13,
+        height: 1.35,
+      ),
+    );
+    final attachment = message.attachment;
+    final load = message.loadAttachment;
+    if (attachment == null) return textWidget;
+    final Widget file;
+    if (load == null) {
+      // An attachment this chat can't fetch (e.g. offline): just its name.
+      file = Text(
+        attachment.fallbackText,
+        style: TextStyle(
+          color: message.mine ? Colors.white : colors.text,
+          fontSize: 13,
+        ),
+      );
+    } else if (attachment.isImage) {
+      file = ChatPhoto(
+        key: ValueKey('photo-${attachment.id}'),
+        attachment: attachment,
+        load: load,
+        pending: message.pending,
+      );
+    } else {
+      file = ChatFileCard(
+        key: ValueKey('file-${attachment.id}'),
+        attachment: attachment,
+        load: load,
+        mine: message.mine,
+        pending: message.pending,
+      );
+    }
+    if (text.isEmpty) return file;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        file,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(6, 8, 6, 4),
+          child: textWidget,
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -451,7 +600,9 @@ class _Bubble extends StatelessWidget {
               maxWidth: MediaQuery.sizeOf(context).width * 0.74,
             ),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              padding: message.attachment?.isImage == true
+                  ? const EdgeInsets.all(4)
+                  : const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
               decoration: BoxDecoration(
                 gradient: mine
                     ? const LinearGradient(
@@ -459,6 +610,7 @@ class _Bubble extends StatelessWidget {
                       )
                     : null,
                 color: mine ? null : colors.surface,
+                border: mine ? null : colors.edgeBorder,
                 borderRadius: BorderRadius.only(
                   topLeft: radius,
                   topRight: radius,
@@ -475,14 +627,7 @@ class _Bubble extends StatelessWidget {
                   ),
                 ],
               ),
-              child: Text(
-                message.text,
-                style: TextStyle(
-                  color: mine ? Colors.white : colors.text,
-                  fontSize: 13,
-                  height: 1.35,
-                ),
-              ),
+              child: _content(colors),
             ),
           ),
           const SizedBox(height: 4),
@@ -524,6 +669,9 @@ class _Composer extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: colors.surface,
+        border: colors.isDark
+            ? Border(top: BorderSide(color: colors.edge))
+            : null,
         boxShadow: const [
           BoxShadow(
             color: Color(0x140F0B1D),

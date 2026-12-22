@@ -47,10 +47,14 @@ class Message {
     required this.createdAt,
     this.senderName = '',
     this.source = 'user',
+    this.attachment,
   });
 
   final String id;
   final String body;
+
+  /// A photo or file sent with the message, if any.
+  final MessageAttachment? attachment;
   final String senderId;
   final DateTime createdAt;
   final String senderName;
@@ -68,6 +72,64 @@ class Message {
     senderName: json['sender_name'] as String? ?? '',
     source: json['source'] as String? ?? 'user',
   );
+}
+
+/// A photo or file in a chat. The bytes are stored in Firestore in
+/// [parts] pieces under `conversations/{id}/attachments/{this.id}/parts`.
+class MessageAttachment {
+  const MessageAttachment({
+    required this.id,
+    required this.name,
+    required this.mime,
+    required this.size,
+    required this.parts,
+    required this.isImage,
+  });
+
+  final String id;
+  final String name;
+  final String mime;
+
+  /// Bytes.
+  final int size;
+  final int parts;
+  final bool isImage;
+
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'name': name,
+    'mime': mime,
+    'size': size,
+    'parts': parts,
+    'kind': isImage ? 'image' : 'file',
+  };
+
+  static MessageAttachment? fromMap(Object? value) {
+    if (value is! Map) return null;
+    final id = value['id'];
+    if (id is! String || id.isEmpty) return null;
+    return MessageAttachment(
+      id: id,
+      name: value['name'] as String? ?? 'File',
+      mime: value['mime'] as String? ?? 'application/octet-stream',
+      size: (value['size'] as num?)?.toInt() ?? 0,
+      parts: (value['parts'] as num?)?.toInt() ?? 1,
+      isImage: value['kind'] == 'image',
+    );
+  }
+
+  /// The text sent alongside, so chat lists and the team dashboard show
+  /// something readable.
+  String get fallbackText => isImage ? 'Photo' : 'File: $name';
+
+  /// "240 KB", "1.8 MB".
+  String get sizeLabel => formatFileSize(size);
+}
+
+String formatFileSize(int bytes) {
+  if (bytes < 1024) return '$bytes B';
+  if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} KB';
+  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }
 
 class ConversationDetail {

@@ -124,6 +124,12 @@ class ApiClient {
     return Message.fromJson(data as Map<String, dynamic>);
   }
 
+  /// Deletes the signed-in account everywhere (Firebase sign-in, Firestore
+  /// data and the API's records), so the email can be used again.
+  Future<void> deleteAccount(String token) async {
+    await _send('DELETE', '/api/v1/auth/account', token: token);
+  }
+
   Future<void> requestPasswordReset(String email) async {
     await _send(
       'POST',
@@ -159,6 +165,11 @@ class ApiClient {
           await _client
               .post(uri, headers: headers, body: jsonEncode(body ?? {}))
               .timeout(const Duration(seconds: 8)),
+        // Deleting an account removes a lot of data: allow longer.
+        'DELETE' =>
+          await _client
+              .delete(uri, headers: headers)
+              .timeout(const Duration(seconds: 45)),
         _ => throw const ApiException('Unsupported HTTP method'),
       };
       final decoded = response.body.isEmpty

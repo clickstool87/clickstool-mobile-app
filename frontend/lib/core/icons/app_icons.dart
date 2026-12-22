@@ -34,6 +34,7 @@ abstract final class AppIcons {
   static const attach = Icons.attach_file_rounded;
   static const sparkle = Icons.auto_awesome_rounded;
   static const logout = Icons.logout_rounded;
+  static const delete = Icons.delete_outline_rounded;
 
   // Forms and account.
   static const email = Icons.mail_rounded;

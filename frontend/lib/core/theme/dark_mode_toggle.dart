@@ -35,7 +35,10 @@ class DarkModeTile extends StatelessWidget {
     final dark = controller.isDark(context);
     return Material(
       color: colors.surface,
-      borderRadius: BorderRadius.circular(16),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: colors.edgeSide,
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
         onTap: () {

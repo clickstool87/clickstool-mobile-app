@@ -1,18 +1,75 @@
+import 'dart:typed_data';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../orders/models/service_order.dart' show dateFrom;
 import '../models/conversation.dart';
+import 'chat_attachments.dart';
 import 'messages_repository.dart';
 import 'typing_status.dart';
 
 /// Chats in Firestore: `conversations/{id}` with a `messages` subcollection.
 /// Each order has its own chat; the Clicksone team replies from the console
 /// (Spark plan, no server code). Structure: docs/FIREBASE_BACKEND.md.
-class FirestoreMessagesRepository implements MessagesRepository, TypingStatus {
-  FirestoreMessagesRepository(this.db, this.uid);
+class FirestoreMessagesRepository
+    implements MessagesRepository, TypingStatus, AttachmentChat {
+  FirestoreMessagesRepository(this.db, this.uid)
+    : _store = FirestoreAttachmentStore(db);
 
   final FirebaseFirestore db;
   final String uid;
+  final FirestoreAttachmentStore _store;
+
+  @override
+  Future<Message> sendAttachment(
+    String conversationId, {
+    required String name,
+    required String mime,
+    required Uint8List bytes,
+    required bool isImage,
+  }) async {
+    final (id, parts) = await _store.save(conversationId, uid, bytes);
+    final attachment = MessageAttachment(
+      id: id,
+      name: name.length > 120 ? name.substring(name.length - 120) : name,
+      mime: mime,
+      size: bytes.length,
+      parts: parts,
+      isImage: isImage,
+    );
+    final text = attachment.fallbackText;
+    final ref = _conversations.doc(conversationId);
+    final added = await ref.collection('messages').add({
+      'senderId': uid,
+      'senderRole': 'customer',
+      'text': text,
+      'attachment': attachment.toMap(),
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    await ref.update({
+      'lastMessage': isImage
+          ? 'Sent a photo'
+          : 'Sent a file: ${attachment.name}',
+      'lastMessageAt': FieldValue.serverTimestamp(),
+      'lastSenderRole': 'customer',
+      'unreadForUser': 0,
+      'unreadForTeam': FieldValue.increment(1),
+    });
+    return Message(
+      id: added.id,
+      body: text,
+      senderId: uid,
+      createdAt: DateTime.now(),
+      senderName: 'You',
+      attachment: attachment,
+    );
+  }
+
+  @override
+  Future<Uint8List> attachmentBytes(
+    String conversationId,
+    MessageAttachment attachment,
+  ) => _store.load(conversationId, attachment);
 
   CollectionReference<Map<String, dynamic>> get _conversations =>
       db.collection('conversations');
@@ -161,6 +218,7 @@ class FirestoreMessagesRepository implements MessagesRepository, TypingStatus {
       senderId: data['senderId'] as String? ?? '',
       createdAt: dateFrom(data['createdAt']) ?? DateTime.now(),
       senderName: fromTeam ? 'Clicks Team' : 'You',
+      attachment: MessageAttachment.fromMap(data['attachment']),
     );
   }
 }

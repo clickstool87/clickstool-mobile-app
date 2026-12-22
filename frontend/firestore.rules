@@ -41,6 +41,18 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/teamInvites/$(email)).data;
     }
 
+    // What a chat message says about a photo or file it carries.
+    function validAttachment(a) {
+      return a is map
+        && a.keys().hasOnly(['id', 'name', 'mime', 'size', 'parts', 'kind'])
+        && a.id is string && a.id.size() > 0 && a.id.size() <= 40
+        && a.name is string && a.name.size() <= 200
+        && a.mime is string && a.mime.size() <= 120
+        && a.size is int && a.size > 0 && a.size <= 5 * 1024 * 1024
+        && a.parts is int && a.parts >= 1 && a.parts <= 8
+        && a.kind in ['image', 'file'];
+    }
+
     function validTeamMember(data) {
       return data.keys().hasOnly(['email', 'name', 'role', 'active', 'invitedBy', 'updatedAt'])
         && data.role in ['csr', 'admin']
@@ -214,7 +226,9 @@ service cloud.firestore {
             && conversation(conversationId).userId == request.auth.uid)
           || isTeam();
         allow create: if signedIn()
-          && request.resource.data.keys().hasOnly(['senderId', 'senderRole', 'text', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['senderId', 'senderRole', 'text', 'attachment', 'createdAt'])
+          && (!('attachment' in request.resource.data)
+              || validAttachment(request.resource.data.attachment))
           && request.resource.data.senderId == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
@@ -223,6 +237,21 @@ service cloud.firestore {
           && ((conversation(conversationId).userId == request.auth.uid
                && request.resource.data.senderRole == 'customer')
               || (isTeam() && request.resource.data.senderRole == 'team'));
+        allow update, delete: if false;
+      }
+
+      // Photo and file bytes, in pieces of up to ~700 KB (the Spark plan has
+      // no Cloud Storage). Only the chat's customer and the team can see them.
+      match /attachments/{attachmentId}/parts/{part} {
+        allow read: if (signedIn()
+            && conversation(conversationId).userId == request.auth.uid)
+          || isTeam();
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['senderId', 'data'])
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.data is bytes
+          && request.resource.data.data.size() <= 750 * 1024
+          && (conversation(conversationId).userId == request.auth.uid || isTeam());
         allow update, delete: if false;
       }
     }

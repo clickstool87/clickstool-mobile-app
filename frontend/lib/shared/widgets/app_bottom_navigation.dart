@@ -56,6 +56,9 @@ class AppBottomNavigation extends StatelessWidget {
         height: 78,
         decoration: BoxDecoration(
           color: context.colors.surface,
+          border: context.colors.isDark
+              ? Border(top: BorderSide(color: context.colors.edge))
+              : null,
           boxShadow: const [
             BoxShadow(
               color: Color(0x140F0B1D),

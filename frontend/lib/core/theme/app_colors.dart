@@ -70,6 +70,16 @@ class AppColors extends ThemeExtension<AppColors> {
   /// it can be read on dark cards; in light mode it is the brand purple.
   Color get accentText => isDark ? const Color(0xFFB9A6FF) : primary;
 
+  /// A faint outline for cards in dark mode, where shadows can't be seen.
+  /// Nothing in light mode (its cards use shadows, as in Figma).
+  Color get edge => isDark ? const Color(0x1AFFFFFF) : const Color(0x00FFFFFF);
+
+  /// [edge] as a side for `RoundedRectangleBorder` / `Border`.
+  BorderSide get edgeSide => isDark ? BorderSide(color: edge) : BorderSide.none;
+
+  /// [edge] as a box border; null in light mode, so layouts don't move.
+  Border? get edgeBorder => isDark ? Border.all(color: edge) : null;
+
   /// Status bar icons that stay readable on [background].
   SystemUiOverlayStyle get statusBar =>
       isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
@@ -95,25 +105,26 @@ class AppColors extends ThemeExtension<AppColors> {
     shadow: Color(0x1A261264),
   );
 
-  /// Dark mode: the same brand purple on the app's dark navy.
+  /// Dark mode: a deep, near-black navy with cards that stand out from
+  /// it, brighter text and a slightly brighter brand purple.
   static const dark = AppColors(
     brightness: Brightness.dark,
-    background: Color(0xFF0E0C18),
-    surface: Color(0xFF181428),
-    surfaceMuted: Color(0xFF221D38),
-    field: Color(0xFF1F1A33),
-    border: Color(0xFF2E2848),
-    text: Color(0xFFF2EFFA),
-    mutedText: Color(0xFF9D97B0),
-    primary: Color(0xFF7A4BFF),
-    primarySoft: Color(0xFF2A2150),
+    background: Color(0xFF09080F),
+    surface: Color(0xFF17141F),
+    surfaceMuted: Color(0xFF221E30),
+    field: Color(0xFF1C1928),
+    border: Color(0xFF2E2942),
+    text: Color(0xFFF6F4FB),
+    mutedText: Color(0xFFABA5BE),
+    primary: Color(0xFF7F55FF),
+    primarySoft: Color(0xFF2B2153),
     onPrimary: Colors.white,
     header: Color(0xFF100D20),
     onHeader: Colors.white,
     success: Color(0xFF4CD39A),
     warning: Color(0xFFFFB648),
     danger: Color(0xFFFF6B6F),
-    shadow: Color(0x66000000),
+    shadow: Color(0x99000000),
   );
 
   @override

@@ -165,3 +165,76 @@ def invite_team_member(email: str, *, name: str, role: str, invited_by: str) -> 
         response.raise_for_status()
     except httpx.HTTPError as error:
         raise FirebaseError(f"Firestore update failed: {type(error).__name__}") from None
+
+
+def _base_name() -> str:
+    """"projects/<p>/databases/(default)/documents", the root of every document name."""
+    return _documents().removeprefix(f"{FIRESTORE}/")
+
+
+def _check(response: httpx.Response, *, missing_ok: bool = False) -> None:
+    if missing_ok and response.status_code == 404:
+        return
+    response.raise_for_status()
+
+
+def _names_where(collection: str, field: str, value: str) -> list[str]:
+    """Names of the documents in [collection] whose [field] equals [value]."""
+    query = {
+        "structuredQuery": {
+            "from": [{"collectionId": collection}],
+            "where": {
+                "fieldFilter": {
+                    "field": {"fieldPath": field},
+                    "op": "EQUAL",
+                    "value": {"stringValue": value},
+                }
+            },
+            "select": {"fields": [{"fieldPath": "__name__"}]},
+        }
+    }
+    response = httpx.post(f"{_documents()}:runQuery", json=query, headers=firebase._admin_headers(), timeout=20)
+    _check(response)
+    return [row["document"]["name"] for row in response.json() if "document" in row]
+
+
+def _delete_tree(name: str) -> None:
+    """Delete a document and everything under it (Firestore keeps subcollections
+    when a document is deleted, so they are deleted first). Documents that only
+    exist as a parent of a subcollection are found with showMissing."""
+    headers = firebase._admin_headers()
+    url = f"{FIRESTORE}/{name}"
+    response = httpx.post(f"{url}:listCollectionIds", json={"pageSize": 100}, headers=headers, timeout=20)
+    _check(response, missing_ok=True)
+    collections = response.json().get("collectionIds", []) if response.status_code != 404 else []
+    for collection in collections:
+        page = None
+        while True:
+            params = {"pageSize": 300, "showMissing": "true", "mask.fieldPaths": "__name__"}
+            if page:
+                params["pageToken"] = page
+            listed = httpx.get(f"{url}/{collection}", params=params, headers=headers, timeout=20)
+            _check(listed)
+            body = listed.json()
+            for document in body.get("documents", []):
+                _delete_tree(document["name"])
+            page = body.get("nextPageToken")
+            if not page:
+                break
+    _check(httpx.delete(url, headers=headers, timeout=20), missing_ok=True)
+
+
+def delete_user_data(uid: str) -> int:
+    """Delete everything in Firestore that belongs to this customer: their
+    profile and notifications, orders, chats (messages and attachments) and any
+    team access. Returns how many top-level documents were removed."""
+    try:
+        base = _base_name()
+        roots = [f"{base}/users/{uid}", f"{base}/team/{uid}"]
+        roots += _names_where("orders", "userId", uid)
+        roots += _names_where("conversations", "userId", uid)
+        for name in roots:
+            _delete_tree(name)
+        return len(roots)
+    except (httpx.HTTPError, ValueError, KeyError) as error:
+        raise FirebaseError(f"Firestore delete failed: {type(error).__name__}") from None
