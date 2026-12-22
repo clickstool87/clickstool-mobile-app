@@ -70,6 +70,10 @@ class FakeIdentity implements FirebaseIdentityClient {
   String? get currentEmail => signedIn;
 
   @override
+  FirebaseAccount? get currentAccount =>
+      signedIn == null ? null : _account(signedIn!);
+
+  @override
   Future<void> sendVerificationEmail() async => calls.add('sendVerification');
 
   @override
@@ -235,5 +239,13 @@ void main() {
     expect((await db.collection('conversations').get()).docs.single.id, 'c2');
     expect((await chat.collection('messages').get()).docs, isEmpty);
     expect((await chat.collection('attachments/a1/parts').get()).docs, isEmpty);
+  });
+
+  test('Once the link is opened, the app signs straight in', () async {
+    await repo.signUp('New', 'new@example.com', 'Pass!2345');
+    expect(await repo.sessionIfVerified(), isNull);
+    identity.openLink('new@example.com');
+    final session = await repo.sessionIfVerified();
+    expect(session?.accessToken, 'firebase:uid-new@example.com');
   });
 }

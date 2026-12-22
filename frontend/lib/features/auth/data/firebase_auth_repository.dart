@@ -52,6 +52,9 @@ abstract interface class FirebaseIdentityClient {
   /// The email of the account signed in to Firebase, if any.
   String? get currentEmail;
 
+  /// The account signed in to Firebase, if any.
+  FirebaseAccount? get currentAccount;
+
   Future<void> sendPasswordReset(String email);
 
   Future<void> signOut();
@@ -162,6 +165,12 @@ class FirebaseAuthIdentityClient implements FirebaseIdentityClient {
 
   @override
   String? get currentEmail => _auth.currentUser?.email;
+
+  @override
+  FirebaseAccount? get currentAccount {
+    final user = _auth.currentUser;
+    return user == null ? null : _account(user);
+  }
 
   @override
   Future<void> sendPasswordReset(String email) =>
@@ -300,6 +309,15 @@ class FirebaseAuthRepository implements AuthRepository, VerifiesByLink {
     // The app session starts at Sign In, with the password.
     await identity.signOut();
     return 'Email verified. You can now sign in.';
+  }
+
+  /// Checks Firebase quietly; once the link was opened, signs the person
+  /// straight in (no need to type the password again).
+  @override
+  Future<AuthSession?> sessionIfVerified() async {
+    if (!await identity.reloadVerified()) return null;
+    final account = identity.currentAccount;
+    return account == null ? null : _session(account);
   }
 
   @override

@@ -16,7 +16,11 @@ abstract interface class AuthRepository {
 
 /// Marks an [AuthRepository] whose new accounts verify their email by
 /// opening a link (Firebase), not by typing a 6-digit code.
-abstract interface class VerifiesByLink {}
+abstract interface class VerifiesByLink {
+  /// Once the link was opened: a session for the account, so the app can go
+  /// straight in. Null while the email is still unverified.
+  Future<AuthSession?> sessionIfVerified();
+}
 
 class ApiAuthRepository implements AuthRepository {
   const ApiAuthRepository(this.api);

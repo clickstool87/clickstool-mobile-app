@@ -55,7 +55,8 @@ class VerifyEmailScreen extends StatefulWidget {
   State<VerifyEmailScreen> createState() => _VerifyEmailScreenState();
 }
 
-class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
+class _VerifyEmailScreenState extends State<VerifyEmailScreen>
+    with WidgetsBindingObserver {
   /// Firebase verifies by link: no code to type.
   bool get _byLink => widget.authRepository is VerifiesByLink;
 
@@ -76,10 +77,73 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
     _feedback = widget.notice;
     _feedbackIsError = widget.noticeIsError;
     if (widget.codeJustSent) _startCooldown();
+    if (_byLink) {
+      // Notices the opened link by itself: every few seconds, and as soon as
+      // the person comes back to the app from their email.
+      WidgetsBinding.instance.addObserver(this);
+      _linkCheck = Timer.periodic(
+        const Duration(seconds: 4),
+        (_) => _checkLink(),
+      );
+    }
+  }
+
+  Timer? _linkCheck;
+  bool _checking = false;
+  bool _done = false;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkLink();
+  }
+
+  /// Signs in and opens the app once the email is verified. [loud] shows a
+  /// message when it is not verified yet (the button), quiet otherwise.
+  Future<void> _checkLink({bool loud = false}) async {
+    final repository = widget.authRepository;
+    if (_checking || _done || repository is! VerifiesByLink) return;
+    _checking = true;
+    try {
+      final session = await (repository as VerifiesByLink).sessionIfVerified();
+      if (!mounted) return;
+      if (session == null) {
+        if (loud) {
+          _show(
+            'Not verified yet. Open the link we sent to ${widget.email}, '
+            'then come back here.',
+            error: true,
+          );
+        }
+        return;
+      }
+      _done = true;
+      _linkCheck?.cancel();
+      await widget.sessionStore?.saveToken(session.accessToken);
+      if (!mounted) return;
+      await showSuccess(
+        context,
+        title: 'Email verified',
+        message: 'Welcome to Clicksone.',
+      );
+      if (!mounted) return;
+      final onAuthenticated = widget.onAuthenticated;
+      if (onAuthenticated == null) {
+        _returnToSignIn('Email verified. You can now sign in.');
+        return;
+      }
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      onAuthenticated(session);
+    } on Exception catch (error) {
+      if (loud && mounted) _show(friendlyError(error), error: true);
+    } finally {
+      _checking = false;
+    }
   }
 
   @override
   void dispose() {
+    _linkCheck?.cancel();
+    if (_byLink) WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _codeController.dispose();
     super.dispose();
@@ -110,6 +174,12 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen> {
   }
 
   Future<void> _verify() async {
+    if (_byLink) {
+      setState(() => _verifying = true);
+      await _checkLink(loud: true);
+      if (mounted) setState(() => _verifying = false);
+      return;
+    }
     FocusManager.instance.primaryFocus?.unfocus();
     if (!_byLink && !(_formKey.currentState?.validate() ?? false)) return;
     setState(() {
