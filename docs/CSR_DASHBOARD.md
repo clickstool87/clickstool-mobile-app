@@ -79,6 +79,10 @@ flutter run -d chrome -t lib/main_csr.dart --dart-define-from-file=csr_web.json
 flutter build web -t lib/main_csr.dart --dart-define-from-file=csr_web.json --output build/csr_web
 ```
 
+Vercel builds and publishes the dashboard by itself from the `main` branch on
+GitHub (settings in `vercel.json` at the repository root): every push to `main`
+updates https://clicksone-csr.vercel.app.
+
 `build/csr_web` is a static site: put it on Firebase Hosting (free on Spark)
 or any web host, e.g. at `team.clicksone.com`, and link it from the website
 footer ("Team login").

@@ -58,8 +58,19 @@ class _SessionGateState extends State<SessionGate> {
       await widget.sessionStore.clear();
       token = null;
     }
-    // Signed out of the app: don't keep a Firebase sign-in either.
-    if (token == null) await FirebaseSetup.signOut();
+    // Signed out of the app: don't keep a Firebase sign-in either. A
+    // sign-up left unverified (the app was closed on Verify) is cancelled,
+    // so its email is not kept.
+    if (token == null) {
+      if (FirebaseSetup.ready) {
+        try {
+          await FirebaseAuthIdentityClient().deleteUnverified();
+        } on Exception {
+          // Offline: Sign Up frees the email later with the password.
+        }
+      }
+      await FirebaseSetup.signOut();
+    }
     if (mounted) {
       setState(() {
         _token = token;

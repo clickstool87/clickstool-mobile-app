@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../../features/messages/data/chat_attachments.dart';
 import 'csr_models.dart';
 
 /// Everything the CSR dashboard reads and changes. The live version works on
@@ -22,6 +24,27 @@ abstract class CsrRepository {
 
   /// Replies in a chat as "Clicks Team" and tells the client.
   Future<void> reply(CsrConversation conversation, String text);
+
+  /// Sends a photo or file in a chat as "Clicks Team" and tells the client.
+  Future<void> sendAttachment(
+    CsrConversation conversation, {
+    required String name,
+    required String mime,
+    required Uint8List bytes,
+    required bool isImage,
+  });
+
+  /// The bytes of a photo or file in a chat.
+  Future<Uint8List> attachmentBytes(
+    String conversationId,
+    MessageAttachment attachment,
+  );
+
+  /// The signed-in team member's id, for their own reactions.
+  String get memberId;
+
+  /// Sets this team member's reaction on a message; null removes it.
+  Future<void> react(String conversationId, String messageId, String? emoji);
 
   /// The team has read the chat.
   Future<void> markRead(String conversationId);
@@ -170,12 +193,69 @@ class FirestoreCsrRepository implements CsrRepository {
   Future<void> reply(CsrConversation conversation, String text) async {
     final body = text.trim();
     if (body.isEmpty) return;
+    await _post(conversation, text: body, preview: body);
+  }
+
+  late final _files = FirestoreAttachmentStore(db);
+
+  @override
+  Future<void> sendAttachment(
+    CsrConversation conversation, {
+    required String name,
+    required String mime,
+    required Uint8List bytes,
+    required bool isImage,
+  }) async {
+    final (id, parts) = await _files.save(conversation.id, member.uid, bytes);
+    final attachment = MessageAttachment(
+      id: id,
+      name: name.length > 120 ? name.substring(name.length - 120) : name,
+      mime: mime,
+      size: bytes.length,
+      parts: parts,
+      isImage: isImage,
+    );
+    await _post(
+      conversation,
+      text: attachment.fallbackText,
+      attachment: attachment,
+      preview: isImage ? 'Sent a photo' : 'Sent a file: ${attachment.name}',
+    );
+  }
+
+  @override
+  Future<Uint8List> attachmentBytes(
+    String conversationId,
+    MessageAttachment attachment,
+  ) => _files.load(conversationId, attachment);
+
+  @override
+  String get memberId => member.uid;
+
+  @override
+  Future<void> react(String conversationId, String messageId, String? emoji) =>
+      db
+          .collection('conversations')
+          .doc(conversationId)
+          .collection('messages')
+          .doc(messageId)
+          .update({'reactions.${member.uid}': emoji ?? FieldValue.delete()});
+
+  /// Adds a team message, updates the chat and notifies the client.
+  Future<void> _post(
+    CsrConversation conversation, {
+    required String text,
+    required String preview,
+    MessageAttachment? attachment,
+  }) async {
+    final body = preview;
     final ref = db.collection('conversations').doc(conversation.id);
     final batch = db.batch()
       ..set(ref.collection('messages').doc(), {
         'senderId': member.uid,
         'senderRole': 'team',
-        'text': body,
+        'text': text,
+        'attachment': ?attachment?.toMap(),
         'createdAt': FieldValue.serverTimestamp(),
       })
       ..update(ref, {

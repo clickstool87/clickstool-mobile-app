@@ -131,6 +131,8 @@ class _ApexSceneState extends State<ApexScene> with WidgetsBindingObserver {
           if (data['type'] == 'ready') {
             widget.controller._markReady();
             setState(() => _ready = true);
+            // Opened while hidden (another tab): stay paused.
+            _sendRunning(force: true);
             widget.onReady?.call();
           } else if (data['type'] == 'activity') {
             widget.onActivity?.call(data);
@@ -154,15 +156,51 @@ class _ApexSceneState extends State<ApexScene> with WidgetsBindingObserver {
       widget.controller._attach(web);
       setState(() => _web = web);
       await web.loadRequest(
-        Uri.parse('http://127.0.0.1:${server.port}/index.html?embed=1'),
+        Uri.parse(
+          'http://127.0.0.1:${server.port}/index.html?embed=1'
+          // Android phones vary a lot: a lighter scene keeps the app smooth.
+          '${Platform.isAndroid ? '&lite=1' : ''}',
+        ),
       );
     } catch (_) {
       if (mounted) setState(() => _failed = true);
     }
   }
 
+  /// Whether Home (and so this scene) can be seen: false on another tab,
+  /// under another screen (both turn tickers off) or with the app away.
+  bool _visible = true;
+  bool _foreground = true;
+  bool? _sent;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _visible = TickerMode.valuesOf(context).enabled;
+    _sendRunning();
+  }
+
+  /// Draws the 3D scene only while it is on screen; hidden, it draws no
+  /// frames, so the phone's GPU is free for the screen in front.
+  void _sendRunning({bool force = false}) {
+    final web = _web;
+    final running = _visible && _foreground;
+    if (web == null || !_ready || (!force && _sent == running)) return;
+    _sent = running;
+    unawaited(
+      web
+          .runJavaScript(
+            "window.Apex && Apex.${running ? 'resume' : 'pause'} && "
+            "Apex.${running ? 'resume' : 'pause'}()",
+          )
+          .catchError((Object _) {}),
+    );
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    _sendRunning();
     final web = _web;
     if (web == null) return;
     // Android WebView suspends its compositor when the host Activity is

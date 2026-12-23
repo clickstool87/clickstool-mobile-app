@@ -214,28 +214,34 @@ class _ServicesScreenState extends State<ServicesScreen>
               ..rotateY(-0.62 * offset.clamp(-1.0, 1.0))
               ..rotateZ(0.04 * offset.clamp(-1.0, 1.0));
 
-            return Opacity(
-              opacity: opacity,
-              child: Transform.translate(
-                offset: Offset(
-                  -18 * offset.clamp(-1.0, 1.0),
-                  lift + 26 * distance,
-                ),
-                child: Transform(
-                  transform: turn,
-                  alignment: Alignment.center,
-                  child: Transform.scale(scale: scale, child: child),
-                ),
+            final moved = Transform.translate(
+              offset: Offset(
+                -18 * offset.clamp(-1.0, 1.0),
+                lift + 26 * distance,
+              ),
+              child: Transform(
+                transform: turn,
+                alignment: Alignment.center,
+                child: Transform.scale(scale: scale, child: child),
               ),
             );
+            // The centre card needs no see-through layer (cheaper on phones).
+            return opacity > 0.99
+                ? moved
+                : Opacity(opacity: opacity, child: moved);
           },
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-            child: Builder(
-              builder: (card) => CharacterCard(
-                service: service,
-                focused: page == _page,
-                onTap: () => page == _page ? _open(service, card) : _goTo(page),
+          // Drawn once and reused while the cards float and turn, instead
+          // of redrawing the picture, glow and shadows every frame.
+          child: RepaintBoundary(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              child: Builder(
+                builder: (card) => CharacterCard(
+                  service: service,
+                  focused: page == _page,
+                  onTap: () =>
+                      page == _page ? _open(service, card) : _goTo(page),
+                ),
               ),
             ),
           ),

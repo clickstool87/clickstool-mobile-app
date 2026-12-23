@@ -1,4 +1,10 @@
+import '../../features/messages/models/conversation.dart'
+    show MessageAttachment;
+import '../../features/messages/data/message_reactions.dart';
 import '../../features/orders/models/service_order.dart';
+
+export '../../features/messages/models/conversation.dart'
+    show MessageAttachment;
 
 export '../../features/orders/models/service_order.dart'
     show OrderStatus, ServiceOrder, dateFrom, formatOrderDate;
@@ -103,6 +109,8 @@ class CsrMessage {
     required this.text,
     required this.fromTeam,
     required this.at,
+    this.attachment,
+    this.reactions = const {},
   });
 
   factory CsrMessage.fromMap(String id, Map<String, dynamic> data) =>
@@ -111,12 +119,24 @@ class CsrMessage {
         text: data['text'] as String? ?? '',
         fromTeam: data['senderRole'] == 'team',
         at: dateFrom(data['createdAt']) ?? DateTime.now(),
+        attachment: MessageAttachment.fromMap(data['attachment']),
+        reactions: reactionsFrom(data['reactions']),
       );
 
   final String id;
   final String text;
   final bool fromTeam;
   final DateTime at;
+
+  /// A photo or file sent in this message.
+  final MessageAttachment? attachment;
+
+  /// Emoji reactions by user id: the client's and each team member's.
+  final Map<String, String> reactions;
+
+  /// The text to show: none when it only names the attachment.
+  String get visibleText =>
+      attachment != null && text == attachment!.fallbackText ? '' : text;
 }
 
 /// "Just now", "5 min", "3 h", "2 d" or the date.

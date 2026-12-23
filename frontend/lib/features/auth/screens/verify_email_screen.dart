@@ -142,6 +142,12 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen>
 
   @override
   void dispose() {
+    // Left without verifying: the sign-up is cancelled and the email is
+    // not kept, so it can be used to sign up again.
+    final repository = widget.authRepository;
+    if (!_done && repository is VerifiesByLink) {
+      (repository as VerifiesByLink).discardUnverified();
+    }
     _linkCheck?.cancel();
     if (_byLink) WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
@@ -322,7 +328,9 @@ class _VerifyEmailScreenState extends State<VerifyEmailScreen>
                               const SizedBox(height: 10),
                               Text(
                                 'Then come back and tap I have verified. '
-                                'Check your spam folder if you do not see it.',
+                                'Check your spam folder if you do not see it. '
+                                'If you leave this page before verifying, '
+                                'the sign-up is cancelled.',
                                 style: TextStyle(
                                   color: context.colors.mutedText,
                                   fontSize: 13,

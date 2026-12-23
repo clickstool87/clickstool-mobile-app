@@ -3,14 +3,20 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart' show ImagePicker, ImageSource;
+import 'package:gal/gal.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:image_picker/image_picker.dart'
+    show ImagePicker, ImageSource, XFile;
 import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:share_plus/share_plus.dart' hide XFile;
+import 'package:share_plus/share_plus.dart' as share show XFile;
 
 import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/loading_dots.dart';
 import '../data/chat_attachments.dart';
 import '../models/conversation.dart';
+import 'attachment_download.dart';
+import 'message_reactions.dart';
 
 /// A photo or file the user picked, ready to send.
 class PickedAttachment {
@@ -29,9 +35,37 @@ class PickedAttachment {
 
 enum _Source { gallery, camera, file }
 
-/// Asks where to pick from, then returns what was picked (null if the user
-/// backs out). Throws [AttachmentTooBig] for files over the limit.
-Future<PickedAttachment?> pickChatAttachment(BuildContext context) async {
+/// Most photos and files one message can carry.
+const maxPickedAttachments = 10;
+
+/// What the user picked: the files that can be sent, and the names of any
+/// that were over the size limit and left out.
+class PickedFiles {
+  const PickedFiles(this.files, {this.tooBig = const []});
+
+  final List<PickedAttachment> files;
+  final List<String> tooBig;
+
+  bool get isEmpty => files.isEmpty && tooBig.isEmpty;
+
+  /// "IMG_1.jpg and 1 more are over 5 MB and were left out."
+  String? get tooBigMessage {
+    if (tooBig.isEmpty) return null;
+    final first = tooBig.first;
+    final more = tooBig.length > 1 ? ' and ${tooBig.length - 1} more' : '';
+    return '$first$more ${tooBig.length > 1 ? 'are' : 'is'} over '
+        '${formatFileSize(maxAttachmentBytes)} and '
+        '${tooBig.length > 1 ? 'were' : 'was'} left out.';
+  }
+}
+
+/// Asks where to pick from, then returns what was picked: several photos
+/// or files at once (up to [limit]). Nothing is sent yet: the chat shows
+/// them for a check first. Empty when the user backs out.
+Future<PickedFiles> pickChatAttachments(
+  BuildContext context, {
+  int limit = maxPickedAttachments,
+}) async {
   final source = await showModalBottomSheet<_Source>(
     context: context,
     showDragHandle: true,
@@ -45,20 +79,22 @@ Future<PickedAttachment?> pickChatAttachment(BuildContext context) async {
             _SourceTile(
               key: const ValueKey('attach-gallery'),
               icon: Icons.photo_library_outlined,
-              title: 'Photo library',
+              title: kIsWeb ? 'Photos' : 'Photo library',
+              subtitle: 'Choose one or more, up to $limit',
               onTap: () => Navigator.pop(context, _Source.gallery),
             ),
-            _SourceTile(
-              key: const ValueKey('attach-camera'),
-              icon: Icons.photo_camera_outlined,
-              title: 'Camera',
-              onTap: () => Navigator.pop(context, _Source.camera),
-            ),
+            if (!kIsWeb)
+              _SourceTile(
+                key: const ValueKey('attach-camera'),
+                icon: Icons.photo_camera_outlined,
+                title: 'Camera',
+                onTap: () => Navigator.pop(context, _Source.camera),
+              ),
             _SourceTile(
               key: const ValueKey('attach-file'),
               icon: Icons.insert_drive_file_outlined,
-              title: 'File',
-              subtitle: 'PDF, documents and more, up to 5 MB',
+              title: 'Files',
+              subtitle: 'PDF, documents and more, up to 5 MB each',
               onTap: () => Navigator.pop(context, _Source.file),
             ),
           ],
@@ -66,14 +102,13 @@ Future<PickedAttachment?> pickChatAttachment(BuildContext context) async {
       ),
     ),
   );
+  if (limit < 1) return const PickedFiles([]);
   switch (source) {
     case null:
-      return null;
-    case _Source.gallery || _Source.camera:
+      return const PickedFiles([]);
+    case _Source.camera:
       final image = await ImagePicker().pickImage(
-        source: source == _Source.camera
-            ? ImageSource.camera
-            : ImageSource.gallery,
+        source: ImageSource.camera,
         // Phone photos are large: a 1600px JPEG is plenty for a chat.
         maxWidth: 1600,
         maxHeight: 1600,
@@ -81,34 +116,216 @@ Future<PickedAttachment?> pickChatAttachment(BuildContext context) async {
         // No location or camera details go to the team with the photo.
         requestFullMetadata: false,
       );
-      if (image == null) return null;
-      final bytes = await image.readAsBytes();
-      if (bytes.length > maxAttachmentBytes) {
-        throw AttachmentTooBig(bytes.length);
+      if (image == null) return const PickedFiles([]);
+      return _photos([image]);
+    case _Source.gallery:
+      final images = limit == 1
+          ? [
+              ?await ImagePicker().pickImage(
+                source: ImageSource.gallery,
+                maxWidth: 1600,
+                maxHeight: 1600,
+                imageQuality: 75,
+                requestFullMetadata: false,
+              ),
+            ]
+          : await ImagePicker().pickMultiImage(
+              limit: limit,
+              maxWidth: 1600,
+              maxHeight: 1600,
+              imageQuality: 75,
+              requestFullMetadata: false,
+            );
+      return _photos(images.take(limit).toList());
+    case _Source.file:
+      final result = await FilePicker.pickFiles(
+        allowMultiple: true,
+        withData: true,
+      );
+      final files = <PickedAttachment>[];
+      final tooBig = <String>[];
+      for (final file in result?.files ?? const <PlatformFile>[]) {
+        if (files.length >= limit) break;
+        final bytes = file.bytes;
+        if (file.size > maxAttachmentBytes ||
+            (bytes != null && bytes.length > maxAttachmentBytes)) {
+          tooBig.add(file.name);
+          continue;
+        }
+        if (bytes == null) continue;
+        final mime = mimeFor(file.name);
+        files.add(
+          PickedAttachment(
+            name: file.name,
+            mime: mime,
+            bytes: bytes,
+            isImage: mime.startsWith('image/'),
+          ),
+        );
       }
-      final ext = image.name.contains('.')
-          ? image.name.split('.').last.toLowerCase()
-          : 'jpg';
-      return PickedAttachment(
-        name: 'Photo ${photoStamp(DateTime.now())}.$ext',
+      return PickedFiles(files, tooBig: tooBig);
+  }
+}
+
+Future<PickedFiles> _photos(List<XFile> images) async {
+  final files = <PickedAttachment>[];
+  final tooBig = <String>[];
+  final stamp = photoStamp(DateTime.now());
+  for (final image in images) {
+    final bytes = await image.readAsBytes();
+    if (bytes.length > maxAttachmentBytes) {
+      tooBig.add(image.name);
+      continue;
+    }
+    final ext = image.name.contains('.')
+        ? image.name.split('.').last.toLowerCase()
+        : 'jpg';
+    final number = images.length > 1 ? ' (${files.length + 1})' : '';
+    files.add(
+      PickedAttachment(
+        name: 'Photo $stamp$number.$ext',
         mime: mimeFor(image.name, fallback: 'image/jpeg'),
         bytes: bytes,
         isImage: true,
-      );
-    case _Source.file:
-      final result = await FilePicker.pickFiles(withData: true);
-      final file = result?.files.singleOrNull;
-      if (file == null) return null;
-      if (file.size > maxAttachmentBytes) throw AttachmentTooBig(file.size);
-      final bytes = file.bytes;
-      if (bytes == null) return null;
-      final mime = mimeFor(file.name);
-      return PickedAttachment(
-        name: file.name,
-        mime: mime,
-        bytes: bytes,
-        isImage: mime.startsWith('image/'),
-      );
+      ),
+    );
+  }
+  return PickedFiles(files, tooBig: tooBig);
+}
+
+/// The photos and files picked but not sent yet, above the message box:
+/// each can be removed (x) before tapping Send, and more can be added.
+class AttachmentTray extends StatelessWidget {
+  const AttachmentTray({
+    required this.files,
+    required this.onRemove,
+    this.onAdd,
+    this.dark = false,
+    super.key,
+  });
+
+  final List<PickedAttachment> files;
+  final ValueChanged<int> onRemove;
+
+  /// Shows a + tile to pick more; null hides it (the limit is reached).
+  final VoidCallback? onAdd;
+
+  /// Light text for a dark composer.
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return SizedBox(
+      key: const ValueKey('attachment-tray'),
+      height: 92,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.only(top: 8, right: 8),
+        itemCount: files.length + (onAdd == null ? 0 : 1),
+        separatorBuilder: (_, _) => const SizedBox(width: 10),
+        itemBuilder: (context, i) {
+          if (i == files.length) {
+            return Tooltip(
+              message: 'Add more',
+              child: InkWell(
+                key: const ValueKey('attachment-tray-add'),
+                onTap: onAdd,
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  width: 76,
+                  height: 76,
+                  decoration: BoxDecoration(
+                    color: colors.primarySoft,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(Icons.add, color: colors.accentText),
+                ),
+              ),
+            );
+          }
+          final file = files[i];
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  key: ValueKey('attachment-tray-item-$i'),
+                  width: 76,
+                  height: 76,
+                  color: colors.primarySoft,
+                  child: file.isImage
+                      ? Image.memory(
+                          file.bytes,
+                          fit: BoxFit.cover,
+                          cacheWidth: 228,
+                          semanticLabel: 'Photo to send',
+                          errorBuilder: (_, _, _) => _FileTile(file: file),
+                        )
+                      : _FileTile(file: file),
+                ),
+              ),
+              Positioned(
+                top: -6,
+                right: -6,
+                child: Semantics(
+                  button: true,
+                  label: 'Remove ${file.name}',
+                  child: InkWell(
+                    key: ValueKey('attachment-tray-remove-$i'),
+                    onTap: () => onRemove(i),
+                    customBorder: const CircleBorder(),
+                    child: Container(
+                      width: 24,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF15111F),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 1.5),
+                      ),
+                      child: const Icon(
+                        Icons.close,
+                        color: Colors.white,
+                        size: 14,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _FileTile extends StatelessWidget {
+  const _FileTile({required this.file});
+
+  final PickedAttachment file;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Padding(
+      padding: const EdgeInsets.all(6),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(_iconFor(file.mime), color: colors.accentText, size: 24),
+          const SizedBox(height: 4),
+          Text(
+            file.name,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: colors.text, fontSize: 9, height: 1.15),
+          ),
+        ],
+      ),
+    );
   }
 }
 
@@ -213,11 +430,16 @@ class ChatPhoto extends StatefulWidget {
     required this.attachment,
     required this.load,
     this.pending = false,
+    this.onLongPress,
     super.key,
   });
 
   final MessageAttachment attachment;
   final AttachmentLoader load;
+
+  /// Replaces the save menu on long press (the chat's reaction menu,
+  /// which offers saving too).
+  final VoidCallback? onLongPress;
 
   /// Still uploading.
   final bool pending;
@@ -262,6 +484,14 @@ class _ChatPhotoState extends State<ChatPhoto> {
               fit: StackFit.expand,
               children: [
                 GestureDetector(
+                  onLongPress: widget.pending
+                      ? null
+                      : widget.onLongPress ??
+                            () => showAttachmentActions(
+                              context,
+                              widget.attachment,
+                              bytes,
+                            ),
                   onTap: widget.pending
                       ? null
                       : () => Navigator.of(context).push(
@@ -284,7 +514,18 @@ class _ChatPhotoState extends State<ChatPhoto> {
                     ),
                   ),
                 ),
-                if (widget.pending) const _Uploading(),
+                if (widget.pending)
+                  const _Uploading()
+                else
+                  Positioned(
+                    right: 8,
+                    bottom: 8,
+                    child: _SaveBadge(
+                      key: ValueKey('save-${widget.attachment.id}'),
+                      onTap: () =>
+                          saveAttachment(context, widget.attachment, bytes),
+                    ),
+                  ),
               ],
             );
           },
@@ -292,6 +533,30 @@ class _ChatPhotoState extends State<ChatPhoto> {
       ),
     );
   }
+}
+
+/// The small download button on a photo in a chat.
+class _SaveBadge extends StatelessWidget {
+  const _SaveBadge({required this.onTap, super.key});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: kIsWeb ? 'Download' : 'Save to Photos',
+    child: Material(
+      color: Colors.black.withValues(alpha: 0.55),
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: const Padding(
+          padding: EdgeInsets.all(7),
+          child: Icon(Icons.download_rounded, color: Colors.white, size: 18),
+        ),
+      ),
+    ),
+  );
 }
 
 class _Uploading extends StatelessWidget {
@@ -346,10 +611,17 @@ class _PhotoViewer extends StatelessWidget {
       title: Text(attachment.name, style: const TextStyle(fontSize: 15)),
       actions: [
         IconButton(
-          tooltip: 'Share or save',
-          icon: const Icon(Icons.ios_share),
-          onPressed: () => shareAttachment(context, attachment, bytes),
+          key: const ValueKey('viewer-save'),
+          tooltip: kIsWeb ? 'Download' : 'Save to Photos',
+          icon: const Icon(Icons.download_rounded),
+          onPressed: () => saveAttachment(context, attachment, bytes),
         ),
+        if (!kIsWeb)
+          IconButton(
+            tooltip: 'More',
+            icon: const Icon(Icons.more_horiz),
+            onPressed: () => showAttachmentActions(context, attachment, bytes),
+          ),
       ],
     ),
     body: InteractiveViewer(
@@ -366,8 +638,12 @@ class ChatFileCard extends StatefulWidget {
     required this.load,
     required this.mine,
     this.pending = false,
+    this.onLongPress,
     super.key,
   });
+
+  /// Replaces the save menu on long press (the chat's reaction menu).
+  final VoidCallback? onLongPress;
 
   final MessageAttachment attachment;
   final AttachmentLoader load;
@@ -381,12 +657,18 @@ class ChatFileCard extends StatefulWidget {
 class _ChatFileCardState extends State<ChatFileCard> {
   bool _opening = false;
 
+  /// Web: downloads straight away. Phone: offers Download, Open or Share.
   Future<void> _open() async {
     if (_opening || widget.pending) return;
     setState(() => _opening = true);
     try {
       final bytes = await widget.load();
-      if (mounted) await shareAttachment(context, widget.attachment, bytes);
+      if (!mounted) return;
+      if (kIsWeb) {
+        await saveAttachment(context, widget.attachment, bytes);
+      } else {
+        await showAttachmentActions(context, widget.attachment, bytes);
+      }
     } on Object {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -406,6 +688,7 @@ class _ChatFileCardState extends State<ChatFileCard> {
     final busy = _opening || widget.pending;
     return InkWell(
       onTap: _open,
+      onLongPress: widget.pending ? null : (widget.onLongPress ?? _open),
       borderRadius: BorderRadius.circular(12),
       child: Semantics(
         button: true,
@@ -456,7 +739,8 @@ class _ChatFileCardState extends State<ChatFileCard> {
                     Text(
                       widget.pending
                           ? 'Sending...'
-                          : '${widget.attachment.sizeLabel} · Tap to open',
+                          : '${widget.attachment.sizeLabel} · '
+                                '${kIsWeb ? 'Click to download' : 'Tap to download'}',
                       style: TextStyle(color: muted, fontSize: 11),
                     ),
                   ],
@@ -487,6 +771,11 @@ Future<void> shareAttachment(
   MessageAttachment attachment,
   Uint8List bytes,
 ) async {
+  if (kIsWeb) {
+    // The dashboard: straight to the browser's Downloads.
+    final safe = attachment.name.replaceAll(RegExp(r'[/\\:]'), '_');
+    return downloadBytes(bytes, safe, attachment.mime);
+  }
   final box = context.findRenderObject() as RenderBox?;
   final origin = box == null || !box.hasSize
       ? null
@@ -497,8 +786,159 @@ Future<void> shareAttachment(
   await file.writeAsBytes(bytes, flush: true);
   await SharePlus.instance.share(
     ShareParams(
-      files: [XFile(file.path, mimeType: attachment.mime, name: safe)],
+      files: [share.XFile(file.path, mimeType: attachment.mime, name: safe)],
       sharePositionOrigin: origin,
     ),
   );
+}
+
+/// Saves a chat photo or file on this device and says where it went:
+/// the browser's Downloads (dashboard), the phone's Photos (a photo) or a
+/// folder the person picks, such as Downloads (a file).
+Future<void> saveAttachment(
+  BuildContext context,
+  MessageAttachment attachment,
+  Uint8List bytes, {
+  bool asFile = false,
+}) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  void say(String text) =>
+      messenger?.showSnackBar(SnackBar(content: Text(text)));
+  final safe = attachment.name.replaceAll(RegExp(r'[/\\:]'), '_');
+  try {
+    if (kIsWeb) {
+      await downloadBytes(bytes, safe, attachment.mime);
+      say('Downloaded $safe');
+    } else if (attachment.isImage && !asFile) {
+      final name = safe.contains('.')
+          ? safe.substring(0, safe.lastIndexOf('.'))
+          : safe;
+      await Gal.putImageBytes(bytes, name: name);
+      say('Saved to Photos');
+    } else {
+      final path = await FilePicker.saveFile(
+        dialogTitle: 'Save $safe',
+        fileName: safe,
+        bytes: bytes,
+      );
+      if (path != null) say('Saved $safe');
+    }
+  } on GalException catch (error) {
+    say(
+      error.type == GalExceptionType.permissionDenied
+          ? 'Allow Clicksone to add photos in Settings, then try again.'
+          : 'Could not save the photo. Please try again.',
+    );
+  } on Object {
+    say('Could not save $safe. Please try again.');
+  }
+}
+
+/// The menu for a photo or file in a chat (long press, or tap on a file):
+/// save it, or open it in another app.
+Future<void> showAttachmentActions(
+  BuildContext context,
+  MessageAttachment attachment,
+  Uint8List bytes,
+) async {
+  if (kIsWeb) return saveAttachment(context, attachment, bytes);
+  final choice = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    backgroundColor: context.colors.surface,
+    builder: (sheet) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (attachment.isImage)
+              _SourceTile(
+                key: const ValueKey('attachment-save-photos'),
+                icon: Icons.download_rounded,
+                title: 'Save to Photos',
+                onTap: () => Navigator.pop(sheet, 'photos'),
+              ),
+            _SourceTile(
+              key: const ValueKey('attachment-save-files'),
+              icon: Icons.folder_outlined,
+              title: attachment.isImage ? 'Save to Files' : 'Download',
+              subtitle: 'Choose a folder, such as Downloads',
+              onTap: () => Navigator.pop(sheet, 'files'),
+            ),
+            _SourceTile(
+              key: const ValueKey('attachment-share'),
+              icon: Icons.ios_share,
+              title: 'Open or share',
+              onTap: () => Navigator.pop(sheet, 'share'),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+  if (choice == null || !context.mounted) return;
+  if (choice == 'share') {
+    try {
+      await shareAttachment(context, attachment, bytes);
+    } on Object {
+      if (context.mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(content: Text('Could not open the file. Try again.')),
+        );
+      }
+    }
+    return;
+  }
+  await saveAttachment(context, attachment, bytes, asFile: choice == 'files');
+}
+
+/// The save and open choices for a photo or file, for the reaction menu.
+List<ReactionMenuAction> attachmentMenuActions(
+  BuildContext context,
+  MessageAttachment attachment,
+  AttachmentLoader load,
+) {
+  Future<void> run(Future<void> Function(Uint8List bytes) action) async {
+    try {
+      final bytes = await load();
+      await action(bytes);
+    } on Object {
+      if (context.mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(content: Text('Could not open it. Please try again.')),
+        );
+      }
+    }
+  }
+
+  if (kIsWeb) {
+    return [
+      ReactionMenuAction(
+        icon: Icons.download_rounded,
+        label: 'Download',
+        onTap: () => run((bytes) => saveAttachment(context, attachment, bytes)),
+      ),
+    ];
+  }
+  return [
+    if (attachment.isImage)
+      ReactionMenuAction(
+        icon: Icons.download_rounded,
+        label: 'Save to Photos',
+        onTap: () => run((bytes) => saveAttachment(context, attachment, bytes)),
+      ),
+    ReactionMenuAction(
+      icon: Icons.folder_outlined,
+      label: attachment.isImage ? 'Save to Files' : 'Download',
+      onTap: () => run(
+        (bytes) => saveAttachment(context, attachment, bytes, asFile: true),
+      ),
+    ),
+    ReactionMenuAction(
+      icon: Icons.ios_share,
+      label: 'Open or share',
+      onTap: () => run((bytes) => shareAttachment(context, attachment, bytes)),
+    ),
+  ];
 }

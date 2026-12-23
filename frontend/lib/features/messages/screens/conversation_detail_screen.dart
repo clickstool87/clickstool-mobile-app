@@ -6,10 +6,12 @@ import 'package:flutter/services.dart';
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../data/chat_attachments.dart';
+import '../data/message_reactions.dart';
 import '../data/messages_repository.dart';
 import '../data/typing_status.dart';
 import '../models/conversation.dart';
 import '../widgets/chat_attachment_widgets.dart';
+import '../widgets/message_reactions.dart';
 import '../widgets/messages_header.dart';
 import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/loading_dots.dart';
@@ -27,7 +29,15 @@ class ChatMessage {
     this.attachment,
     this.loadAttachment,
     this.pending = false,
+    this.id,
+    this.reactions = const {},
   });
+
+  /// The message's id in the chat, when it has one (for reactions).
+  final String? id;
+
+  /// Emoji reactions by user id.
+  final Map<String, String> reactions;
 
   final String text;
   final String time;
@@ -46,6 +56,18 @@ class ChatMessage {
 
   /// Sender name shown above the bubble, e.g. "Clicksone Assistant".
   final String? label;
+
+  ChatMessage copyWith({Map<String, String>? reactions}) => ChatMessage(
+    id: id,
+    text: text,
+    time: time,
+    mine: mine,
+    label: label,
+    attachment: attachment,
+    loadAttachment: loadAttachment,
+    pending: pending,
+    reactions: reactions ?? this.reactions,
+  );
 }
 
 /// Sample thread shown until the conversation comes from the backend.
@@ -184,6 +206,8 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
         _messages = [
           for (final m in detail.messages)
             ChatMessage(
+              id: m.id,
+              reactions: m.reactions,
               text: m.body,
               time: formatChatTime(m.createdAt),
               mine: m.senderId == me,
@@ -206,10 +230,19 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
     }
   }
 
+  /// Photos and files picked but not sent: shown above the message box
+  /// so a wrong pick can be removed before Send.
+  final _staged = <PickedAttachment>[];
+
+  /// Sends what was picked (each as its own message) and then the text.
   Future<void> _send() async {
     final body = _controller.text.trim();
-    if (body.isEmpty || _sending) return;
+    if ((body.isEmpty && _staged.isEmpty) || _sending) return;
+    final files = [..._staged];
     _controller.clear();
+    setState(_staged.clear);
+    if (files.isNotEmpty) await _sendFiles(files);
+    if (body.isEmpty) return;
     if (!_live) {
       setState(() {
         _messages = [
@@ -235,6 +268,7 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
     }
   }
 
+  /// Opens the picker; the picked photos and files wait in the tray.
   Future<void> _attach() async {
     final repository = widget.repository;
     if (_live && repository is! AttachmentChat) {
@@ -246,12 +280,11 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
       );
       return;
     }
-    final PickedAttachment? picked;
+    final room = maxPickedAttachments - _staged.length;
+    if (room <= 0) return;
+    final PickedFiles picked;
     try {
-      picked = await pickChatAttachment(context);
-    } on AttachmentTooBig catch (error) {
-      if (mounted) showAppAlert(context, error.toString());
-      return;
+      picked = await pickChatAttachments(context, limit: room);
     } on Exception {
       if (mounted) {
         showAppAlert(
@@ -262,51 +295,96 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
       }
       return;
     }
-    if (picked == null || !mounted) return;
-    final local = MessageAttachment(
-      id: 'local-${DateTime.now().microsecondsSinceEpoch}',
-      name: picked.name,
-      mime: picked.mime,
-      size: picked.bytes.length,
-      parts: 1,
-      isImage: picked.isImage,
-    );
-    final bytes = picked.bytes;
-    final preview = ChatMessage(
-      text: local.fallbackText,
-      time: formatChatTime(DateTime.now()),
-      mine: true,
-      attachment: local,
-      loadAttachment: () async => bytes,
-      pending: _live,
-    );
-    setState(() => _messages = [...?_messages, preview]);
+    if (!mounted) return;
+    final tooBig = picked.tooBigMessage;
+    if (tooBig != null) showAppAlert(context, tooBig);
+    if (picked.files.isEmpty) return;
+    setState(() => _staged.addAll(picked.files.take(room)));
+  }
+
+  Future<void> _sendFiles(List<PickedAttachment> files) async {
+    final repository = widget.repository;
+    final previews = [
+      for (final (i, picked) in files.indexed)
+        ChatMessage(
+          text: picked.isImage ? 'Photo' : 'File: ${picked.name}',
+          time: formatChatTime(DateTime.now()),
+          mine: true,
+          attachment: MessageAttachment(
+            id: 'local-${DateTime.now().microsecondsSinceEpoch}-$i',
+            name: picked.name,
+            mime: picked.mime,
+            size: picked.bytes.length,
+            parts: 1,
+            isImage: picked.isImage,
+          ),
+          loadAttachment: () async => picked.bytes,
+          pending: _live,
+        ),
+    ];
+    setState(() => _messages = [...?_messages, ...previews]);
     _scrollToEnd();
     if (!_live) return;
+    setState(() => _sending = true);
+    final failed = <PickedAttachment>[];
+    for (final picked in files) {
+      try {
+        await (repository! as AttachmentChat).sendAttachment(
+          widget.conversation.id!,
+          name: picked.name,
+          mime: picked.mime,
+          bytes: Uint8List.fromList(picked.bytes),
+          isImage: picked.isImage,
+        );
+      } on Exception {
+        failed.add(picked);
+      }
+    }
+    await _load();
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (failed.isEmpty) return;
+    // Kept in the tray so they can be sent again.
+    setState(() => _staged.insertAll(0, failed));
+    showAppAlert(
+      context,
+      failed.length == 1
+          ? 'Could not send ${failed.first.isImage ? 'the photo' : failed.first.name}. '
+                'Tap Send to try again.'
+          : 'Could not send ${failed.length} files. Tap Send to try again.',
+    );
+  }
+
+  /// Who "I" am for reactions: the signed-in user, or "me" in the demo.
+  String get _myId => widget.repository?.userId ?? 'me';
+
+  /// Sets or removes my reaction; shown at once, then saved.
+  Future<void> _react(int index, String? emoji) async {
+    final messages = _messages;
+    if (messages == null || index >= messages.length) return;
+    final old = messages[index];
+    final reactions = {...old.reactions};
+    if (emoji == null) {
+      reactions.remove(_myId);
+    } else {
+      reactions[_myId] = emoji;
+    }
+    setState(() {
+      _messages = [...messages]..[index] = old.copyWith(reactions: reactions);
+    });
+    final repository = widget.repository;
+    final id = old.id;
+    if (!_live || repository is! ReactsToMessages || id == null) return;
     try {
-      await (repository! as AttachmentChat).sendAttachment(
+      await (repository as ReactsToMessages).react(
         widget.conversation.id!,
-        name: picked.name,
-        mime: picked.mime,
-        bytes: Uint8List.fromList(bytes),
-        isImage: picked.isImage,
+        id,
+        emoji,
       );
-      await _load();
-    } on Exception catch (error) {
+    } on Exception {
       if (!mounted) return;
-      setState(
-        () => _messages = [
-          for (final m in _messages ?? <ChatMessage>[])
-            if (!identical(m, preview)) m,
-        ],
-      );
-      showAppAlert(
-        context,
-        error is AttachmentTooBig
-            ? error.toString()
-            : 'Could not send ${picked.isImage ? 'the photo' : picked.name}. '
-                  'Please try again.',
-      );
+      showAppAlert(context, 'Could not add the reaction. Please try again.');
+      await _load();
     }
   }
 
@@ -400,6 +478,8 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
               sending: _sending,
               onSend: _send,
               onAttach: _attach,
+              staged: _staged,
+              onRemoveStaged: (i) => setState(() => _staged.removeAt(i)),
             ),
           ],
         ),
@@ -428,7 +508,13 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
       itemBuilder: (context, index) {
         if (index == 0) return const _DayChip(label: 'Today');
         if (index > messages.length) return const _TypingBubble();
-        final bubble = _Bubble(message: messages[index - 1]);
+        final message = messages[index - 1];
+        final canReact = !message.pending && (!_live || message.id != null);
+        final bubble = _Bubble(
+          message: message,
+          myId: _myId,
+          onReact: canReact ? (emoji) => _react(index - 1, emoji) : null,
+        );
         // Messages that arrive while the chat is open pop in.
         if (index - 1 < _firstSeen) return bubble;
         return PopIn(
@@ -511,11 +597,32 @@ class _DayChip extends StatelessWidget {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message});
+  const _Bubble({required this.message, required this.myId, this.onReact});
 
   final ChatMessage message;
+  final String myId;
 
-  Widget _content(AppColors colors) {
+  /// Sets my reaction (null removes it); null when this message can't
+  /// get reactions yet (still sending).
+  final ValueChanged<String?>? onReact;
+
+  void _openMenu(BuildContext anchor) {
+    final react = onReact;
+    if (react == null) return;
+    final attachment = message.attachment;
+    final load = message.loadAttachment;
+    HapticFeedback.selectionClick();
+    showReactionMenu(
+      anchor,
+      current: message.reactions[myId],
+      onPick: react,
+      actions: attachment == null || load == null
+          ? const []
+          : attachmentMenuActions(anchor, attachment, load),
+    );
+  }
+
+  Widget _content(AppColors colors, VoidCallback? onLongPress) {
     final text = message.visibleText;
     final textWidget = Text(
       text,
@@ -544,6 +651,7 @@ class _Bubble extends StatelessWidget {
         attachment: attachment,
         load: load,
         pending: message.pending,
+        onLongPress: onLongPress,
       );
     } else {
       file = ChatFileCard(
@@ -552,6 +660,7 @@ class _Bubble extends StatelessWidget {
         load: load,
         mine: message.mine,
         pending: message.pending,
+        onLongPress: onLongPress,
       );
     }
     if (text.isEmpty) return file;
@@ -595,41 +704,70 @@ class _Bubble extends StatelessWidget {
             ),
             const SizedBox(height: 4),
           ],
-          ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: MediaQuery.sizeOf(context).width * 0.74,
-            ),
-            child: Container(
-              padding: message.attachment?.isImage == true
-                  ? const EdgeInsets.all(4)
-                  : const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              decoration: BoxDecoration(
-                gradient: mine
-                    ? const LinearGradient(
-                        colors: [Color(0xFF6732FF), Color(0xFF8A5CFF)],
-                      )
-                    : null,
-                color: mine ? null : colors.surface,
-                border: mine ? null : colors.edgeBorder,
-                borderRadius: BorderRadius.only(
-                  topLeft: radius,
-                  topRight: radius,
-                  bottomLeft: mine ? radius : tail,
-                  bottomRight: mine ? tail : radius,
+          Builder(
+            builder: (anchor) => GestureDetector(
+              key: message.id == null ? null : ValueKey('bubble-${message.id}'),
+              onLongPress: onReact == null ? null : () => _openMenu(anchor),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: MediaQuery.sizeOf(context).width * 0.74,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(
-                      0xFF39206D,
-                    ).withValues(alpha: colors.isDark ? 0.0 : 0.06),
-                    blurRadius: 10,
-                    offset: const Offset(0, 3),
+                child: Container(
+                  padding: message.attachment?.isImage == true
+                      ? const EdgeInsets.all(4)
+                      : const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 11,
+                        ),
+                  decoration: BoxDecoration(
+                    gradient: mine
+                        ? const LinearGradient(
+                            colors: [Color(0xFF6732FF), Color(0xFF8A5CFF)],
+                          )
+                        : null,
+                    color: mine ? null : colors.surface,
+                    border: mine ? null : colors.edgeBorder,
+                    borderRadius: BorderRadius.only(
+                      topLeft: radius,
+                      topRight: radius,
+                      bottomLeft: mine ? radius : tail,
+                      bottomRight: mine ? tail : radius,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(
+                          0xFF39206D,
+                        ).withValues(alpha: colors.isDark ? 0.0 : 0.06),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
                   ),
-                ],
+                  child: _content(
+                    colors,
+                    onReact == null ? null : () => _openMenu(anchor),
+                  ),
+                ),
               ),
-              child: _content(colors),
             ),
           ),
+          if (message.reactions.isNotEmpty)
+            Transform.translate(
+              offset: const Offset(0, -6),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Builder(
+                  builder: (anchor) => ReactionChips(
+                    key: message.id == null
+                        ? null
+                        : ValueKey('reactions-${message.id}'),
+                    reactions: message.reactions,
+                    myId: myId,
+                    onTap: onReact == null ? null : () => _openMenu(anchor),
+                  ),
+                ),
+              ),
+            ),
           const SizedBox(height: 4),
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -656,12 +794,18 @@ class _Composer extends StatelessWidget {
     required this.sending,
     required this.onSend,
     required this.onAttach,
+    this.staged = const [],
+    this.onRemoveStaged,
   });
 
   final TextEditingController controller;
   final bool sending;
   final VoidCallback onSend;
   final VoidCallback onAttach;
+
+  /// Picked photos and files waiting for Send.
+  final List<PickedAttachment> staged;
+  final ValueChanged<int>? onRemoveStaged;
 
   @override
   Widget build(BuildContext context) {
@@ -687,93 +831,110 @@ class _Composer extends StatelessWidget {
           // The attach and send buttons count as part of the field, so
           // sending keeps the keyboard open; a tap on the messages closes it.
           child: TextFieldTapRegion(
-            child: Row(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                IconButton(
-                  tooltip: 'Attach file',
-                  onPressed: withSelectHaptic(onAttach),
-                  style: IconButton.styleFrom(
-                    backgroundColor: colors.primarySoft,
+                if (staged.isNotEmpty) ...[
+                  AttachmentTray(
+                    files: staged,
+                    onRemove: (i) => onRemoveStaged?.call(i),
+                    onAdd: staged.length < maxPickedAttachments
+                        ? onAttach
+                        : null,
                   ),
-                  icon: Icon(
-                    AppIcons.attach,
-                    color: colors.accentText,
-                    size: 20,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: TextField(
-                    key: const ValueKey('chat-input'),
-                    controller: controller,
-                    onTapOutside: dismissKeyboard,
-                    minLines: 1,
-                    maxLines: 4,
-                    textCapitalization: TextCapitalization.sentences,
-                    textInputAction: TextInputAction.send,
-                    onSubmitted: (_) => onSend(),
-                    style: TextStyle(color: colors.text, fontSize: 13),
-                    decoration: InputDecoration(
-                      hintText: 'Type a message...',
-                      hintStyle: TextStyle(
-                        color: colors.mutedText,
-                        fontSize: 13,
+                  const SizedBox(height: 8),
+                ],
+                Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'Attach file',
+                      onPressed: withSelectHaptic(onAttach),
+                      style: IconButton.styleFrom(
+                        backgroundColor: colors.primarySoft,
                       ),
-                      filled: true,
-                      fillColor: colors.field,
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide.none,
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide.none,
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide(color: colors.primary),
+                      icon: Icon(
+                        AppIcons.attach,
+                        color: colors.accentText,
+                        size: 20,
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Material(
-                  shape: const CircleBorder(),
-                  clipBehavior: Clip.antiAlias,
-                  child: Ink(
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        colors: [Color(0xFF6732FF), Color(0xFF762BFF)],
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey('chat-input'),
+                        controller: controller,
+                        onTapOutside: dismissKeyboard,
+                        minLines: 1,
+                        maxLines: 4,
+                        textCapitalization: TextCapitalization.sentences,
+                        textInputAction: TextInputAction.send,
+                        onSubmitted: (_) => onSend(),
+                        style: TextStyle(color: colors.text, fontSize: 13),
+                        decoration: InputDecoration(
+                          hintText: staged.isEmpty
+                              ? 'Type a message...'
+                              : 'Add a message or tap Send',
+                          hintStyle: TextStyle(
+                            color: colors.mutedText,
+                            fontSize: 13,
+                          ),
+                          filled: true,
+                          fillColor: colors.field,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide.none,
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide.none,
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(24),
+                            borderSide: BorderSide(color: colors.primary),
+                          ),
+                        ),
                       ),
                     ),
-                    child: InkWell(
-                      key: const ValueKey('chat-send'),
-                      onTap: sending ? null : withTapHaptic(onSend),
-                      child: SizedBox(
-                        width: 44,
-                        height: 44,
-                        child: sending
-                            ? const Center(
-                                child: LoadingDots(
-                                  color: Colors.white,
-                                  size: 5,
-                                  semanticLabel: 'Sending',
-                                ),
-                              )
-                            : const Icon(
-                                AppIcons.send,
-                                color: Colors.white,
-                                size: 19,
-                              ),
+                    const SizedBox(width: 8),
+                    Material(
+                      shape: const CircleBorder(),
+                      clipBehavior: Clip.antiAlias,
+                      child: Ink(
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            colors: [Color(0xFF6732FF), Color(0xFF762BFF)],
+                          ),
+                        ),
+                        child: InkWell(
+                          key: const ValueKey('chat-send'),
+                          onTap: sending ? null : withTapHaptic(onSend),
+                          child: SizedBox(
+                            width: 44,
+                            height: 44,
+                            child: sending
+                                ? const Center(
+                                    child: LoadingDots(
+                                      color: Colors.white,
+                                      size: 5,
+                                      semanticLabel: 'Sending',
+                                    ),
+                                  )
+                                : const Icon(
+                                    AppIcons.send,
+                                    color: Colors.white,
+                                    size: 19,
+                                  ),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ],
             ),

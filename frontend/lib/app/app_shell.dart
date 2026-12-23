@@ -13,6 +13,7 @@ import '../features/messages/models/app_notification.dart';
 import '../features/messages/screens/messages_inbox_screen.dart';
 import '../features/profile/data/profile_repository.dart';
 import '../features/profile/screens/profile_screen.dart';
+import '../features/services/data/services_data.dart';
 import '../features/services/screens/services_screen.dart';
 import '../shared/widgets/app_bottom_navigation.dart';
 import '../shared/widgets/press_feedback.dart';
@@ -71,6 +72,21 @@ class _MainShellState extends State<MainShell>
     // Firebase; otherwise the labelled sample ones stay.
     FirestoreNotifications.start(appNotifications);
     _watchUnread();
+    // Decode the 14 character pictures shortly after start, so Services
+    // opens at once instead of decoding them while the tab slides in.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future<void>.delayed(const Duration(milliseconds: 800), () {
+        if (!mounted) return;
+        for (final service in servicesData) {
+          final image = service.characterImage;
+          if (image != null) {
+            unawaited(
+              precacheImage(AssetImage(image), context).catchError((_) {}),
+            );
+          }
+        }
+      });
+    });
   }
 
   @override

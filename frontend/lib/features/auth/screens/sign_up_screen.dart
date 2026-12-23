@@ -17,6 +17,7 @@ import '../validation/password_validator.dart';
 import '../widgets/password_strength_indicator.dart';
 import 'sign_in_screen.dart';
 import 'verify_email_screen.dart';
+import '../validation/email_validator.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({
@@ -150,14 +151,8 @@ class _SignUpFormState extends State<SignUpForm> {
     return null;
   }
 
-  String? _validateEmail(String? value) {
-    final email = value?.trim() ?? '';
-    if (email.isEmpty) return 'Email is required';
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-      return 'Enter a valid email address';
-    }
-    return null;
-  }
+  String? _validateEmail(String? value) =>
+      validateEmailAddress(value, strict: true);
 
   String? _validatePassword(String? value) {
     if (value == null || value.isEmpty) return 'Password is required';

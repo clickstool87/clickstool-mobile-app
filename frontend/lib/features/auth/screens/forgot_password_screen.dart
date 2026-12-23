@@ -9,6 +9,7 @@ import '../../../shared/widgets/auth_page_header.dart';
 import '../../../shared/widgets/gradient_button.dart';
 import '../../../shared/widgets/success_check.dart';
 import '../data/auth_repository.dart';
+import '../validation/email_validator.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({
@@ -38,14 +39,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     super.dispose();
   }
 
-  String? _validateEmail(String? value) {
-    final email = value?.trim() ?? '';
-    if (email.isEmpty) return 'Email is required';
-    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
-      return 'Enter a valid email address';
-    }
-    return null;
-  }
+  String? _validateEmail(String? value) => validateEmailAddress(value);
 
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;

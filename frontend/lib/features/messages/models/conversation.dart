@@ -48,10 +48,14 @@ class Message {
     this.senderName = '',
     this.source = 'user',
     this.attachment,
+    this.reactions = const {},
   });
 
   final String id;
   final String body;
+
+  /// Emoji reactions by user id (one each).
+  final Map<String, String> reactions;
 
   /// A photo or file sent with the message, if any.
   final MessageAttachment? attachment;

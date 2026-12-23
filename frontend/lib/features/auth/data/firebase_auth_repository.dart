@@ -62,6 +62,10 @@ abstract interface class FirebaseIdentityClient {
   /// Deletes the signed-in account and its data. Throws [PasswordNeeded]
   /// when Firebase wants a fresh sign-in and no [password] was given.
   Future<void> deleteAccount({String? password});
+
+  /// Removes the signed-in account if its email is still unverified, so
+  /// the address is free for a new Sign Up. Signs out either way.
+  Future<void> deleteUnverified();
 }
 
 class FirebaseAuthIdentityClient implements FirebaseIdentityClient {
@@ -206,6 +210,21 @@ class FirebaseAuthIdentityClient implements FirebaseIdentityClient {
     if (_googleReady != null) await GoogleSignIn.instance.signOut();
   }
 
+  @override
+  Future<void> deleteUnverified() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    try {
+      await user.reload();
+      final current = _auth.currentUser;
+      // Nothing is stored for an unverified account, only the login.
+      if (current != null && !current.emailVerified) await current.delete();
+    } on FirebaseAuthException {
+      // e.g. requires-recent-login: Sign Up frees it with the password.
+    }
+    await _auth.signOut();
+  }
+
   static Future<bool> _signedInRecently(User user) async {
     final at = (await user.getIdTokenResult()).authTime;
     return at != null &&
@@ -246,14 +265,27 @@ class FirebaseAuthRepository implements AuthRepository, VerifiesByLink {
     firebase: true,
   );
 
+  /// A discard still running (Verify was just left); Sign Up waits for it.
+  static Future<void>? _discarding;
+
+  /// An email is only kept once it is verified: an unverified sign-up for
+  /// the same address is replaced by this one.
   @override
   Future<SignUpResult> signUp(
     String name,
     String email,
     String password,
   ) async {
+    await _discarding;
     try {
-      final account = await identity.createAccount(name, email, password);
+      FirebaseAccount account;
+      try {
+        account = await identity.createAccount(name, email, password);
+      } on FirebaseAuthException catch (error) {
+        if (error.code != 'email-already-in-use') rethrow;
+        await _freeUnverified(email, password);
+        account = await identity.createAccount(name, email, password);
+      }
       return SignUpResult(
         user: AuthUser(id: 0, email: account.email, name: name),
         message: 'We sent a verification link to ${account.email}.',
@@ -262,6 +294,33 @@ class FirebaseAuthRepository implements AuthRepository, VerifiesByLink {
       throw ApiException(_message(error));
     }
   }
+
+  /// The address already has an account. Unverified with this password:
+  /// remove it so Sign Up can start again. Otherwise explain what to do.
+  Future<void> _freeUnverified(String email, String password) async {
+    final FirebaseAccount existing;
+    try {
+      existing = await identity.signIn(email, password);
+    } on FirebaseAuthException {
+      throw const ApiException(
+        'This email is already registered. Sign in, or use Forgot '
+        'password if it is yours.',
+      );
+    }
+    if (existing.verified) {
+      await identity.signOut();
+      throw const ApiException(
+        'An account with this email already exists. Please sign in.',
+      );
+    }
+    await identity.deleteUnverified();
+  }
+
+  /// Leaving Verify without opening the link cancels the sign-up: the
+  /// unverified account is removed so the email can be used again.
+  @override
+  Future<void> discardUnverified() =>
+      _discarding = identity.deleteUnverified().catchError((Object _) {});
 
   @override
   Future<AuthSession> signIn(String email, String password) async {

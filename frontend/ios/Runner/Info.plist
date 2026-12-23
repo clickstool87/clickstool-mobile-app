@@ -81,6 +81,8 @@
 	</array>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Clicksone uses your photos so you can send pictures to the Clicks Team in chat.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Clicksone saves photos from your chats to your library when you tap Save to Photos.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Clicksone uses the camera so you can take a photo and send it to the Clicks Team in chat.</string>
 </dict>

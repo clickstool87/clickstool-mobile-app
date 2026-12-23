@@ -20,6 +20,10 @@ abstract interface class VerifiesByLink {
   /// Once the link was opened: a session for the account, so the app can go
   /// straight in. Null while the email is still unverified.
   Future<AuthSession?> sessionIfVerified();
+
+  /// Cancels a sign-up whose email was not verified, so the address is
+  /// not kept and can sign up again.
+  Future<void> discardUnverified();
 }
 
 class ApiAuthRepository implements AuthRepository {

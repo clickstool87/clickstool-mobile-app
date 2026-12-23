@@ -5,6 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../orders/models/service_order.dart' show dateFrom;
 import '../models/conversation.dart';
 import 'chat_attachments.dart';
+import 'message_reactions.dart';
 import 'messages_repository.dart';
 import 'typing_status.dart';
 
@@ -12,7 +13,11 @@ import 'typing_status.dart';
 /// Each order has its own chat; the Clicksone team replies from the console
 /// (Spark plan, no server code). Structure: docs/FIREBASE_BACKEND.md.
 class FirestoreMessagesRepository
-    implements MessagesRepository, TypingStatus, AttachmentChat {
+    implements
+        MessagesRepository,
+        TypingStatus,
+        AttachmentChat,
+        ReactsToMessages {
   FirestoreMessagesRepository(this.db, this.uid)
     : _store = FirestoreAttachmentStore(db);
 
@@ -140,6 +145,14 @@ class FirestoreMessagesRepository
   }
 
   @override
+  Future<void> react(String conversationId, String messageId, String? emoji) =>
+      _conversations
+          .doc(conversationId)
+          .collection('messages')
+          .doc(messageId)
+          .update({'reactions.$uid': emoji ?? FieldValue.delete()});
+
+  @override
   Stream<void> get changes =>
       _conversations.where('userId', isEqualTo: uid).snapshots().map((_) {});
 
@@ -219,6 +232,7 @@ class FirestoreMessagesRepository
       createdAt: dateFrom(data['createdAt']) ?? DateTime.now(),
       senderName: fromTeam ? 'Clicks Team' : 'You',
       attachment: MessageAttachment.fromMap(data['attachment']),
+      reactions: reactionsFrom(data['reactions']),
     );
   }
 }

@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
+import '../../features/messages/widgets/chat_attachment_widgets.dart';
+import '../../features/messages/widgets/message_reactions.dart';
 import '../data/csr_models.dart';
 import '../data/csr_repository.dart';
 import 'csr_shell.dart';
@@ -226,6 +229,13 @@ class _ThreadState extends State<_Thread> {
   );
   bool _sending = false;
 
+  /// Photos and files picked but not sent: shown above the reply box so a
+  /// wrong pick can be removed before Send.
+  final _staged = <PickedAttachment>[];
+
+  /// Photos and files being uploaded, shown at the end of the chat.
+  final _uploading = <PickedAttachment>[];
+
   @override
   void initState() {
     super.initState();
@@ -251,22 +261,87 @@ class _ThreadState extends State<_Thread> {
     super.dispose();
   }
 
+  /// Sends the picked photos and files (one message each), then the text.
   Future<void> _send() async {
     final text = _text.text.trim();
-    if (text.isEmpty || _sending) return;
-    setState(() => _sending = true);
-    try {
-      await widget.repository.reply(widget.chat, text);
-      _text.clear();
-    } on Exception {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not send. Please try again.')),
+    if ((text.isEmpty && _staged.isEmpty) || _sending) return;
+    final files = [..._staged];
+    setState(() {
+      _sending = true;
+      _staged.clear();
+      _uploading.addAll(files);
+    });
+    _toBottom();
+    final failed = <PickedAttachment>[];
+    for (final file in files) {
+      try {
+        await widget.repository.sendAttachment(
+          widget.chat,
+          name: file.name,
+          mime: file.mime,
+          bytes: Uint8List.fromList(file.bytes),
+          isImage: file.isImage,
         );
+      } on Exception {
+        failed.add(file);
       }
-    } finally {
-      if (mounted) setState(() => _sending = false);
+      if (mounted) setState(() => _uploading.remove(file));
     }
+    var textFailed = false;
+    if (text.isNotEmpty) {
+      try {
+        await widget.repository.reply(widget.chat, text);
+        _text.clear();
+      } on Exception {
+        textFailed = true;
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      _staged.insertAll(0, failed);
+    });
+    if (failed.isNotEmpty || textFailed) {
+      _say(
+        failed.isEmpty
+            ? 'Could not send. Please try again.'
+            : 'Could not send ${failed.length == 1 ? failed.first.name : '${failed.length} files'}. '
+                  'They are still above the reply box: click Send to try again.',
+      );
+    }
+  }
+
+  Future<void> _attach() async {
+    final room = maxPickedAttachments - _staged.length;
+    if (room <= 0 || _sending) return;
+    final PickedFiles picked;
+    try {
+      picked = await pickChatAttachments(context, limit: room);
+    } on Exception {
+      _say('Could not open your files. Please try again.');
+      return;
+    }
+    if (!mounted) return;
+    final tooBig = picked.tooBigMessage;
+    if (tooBig != null) _say(tooBig);
+    if (picked.files.isNotEmpty) {
+      setState(() => _staged.addAll(picked.files.take(room)));
+    }
+  }
+
+  Future<void> _react(String messageId, String? emoji) async {
+    try {
+      await widget.repository.react(widget.chat.id, messageId, emoji);
+    } on Exception {
+      _say('Could not add the reaction. Please try again.');
+    }
+  }
+
+  void _say(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   void _toBottom() {
@@ -341,9 +416,32 @@ class _ThreadState extends State<_Thread> {
               return ListView.builder(
                 controller: _scroll,
                 padding: const EdgeInsets.all(20),
-                itemCount: messages.length + (widget.chat.clientTyping ? 1 : 0),
+                itemCount:
+                    messages.length +
+                    _uploading.length +
+                    (widget.chat.clientTyping ? 1 : 0),
                 itemBuilder: (context, i) {
-                  if (i == messages.length) {
+                  if (i >= messages.length &&
+                      i < messages.length + _uploading.length) {
+                    final file = _uploading[i - messages.length];
+                    final local = MessageAttachment(
+                      id: 'local-${file.hashCode}',
+                      name: file.name,
+                      mime: file.mime,
+                      size: file.bytes.length,
+                      parts: 1,
+                      isImage: file.isImage,
+                    );
+                    return _Bubble(
+                      text: '',
+                      fromTeam: true,
+                      time: 'Sending',
+                      attachment: local,
+                      load: () async => file.bytes,
+                      pending: true,
+                    );
+                  }
+                  if (i == messages.length + _uploading.length) {
                     return const _Bubble(
                       text: 'Typing...',
                       fromTeam: false,
@@ -352,10 +450,22 @@ class _ThreadState extends State<_Thread> {
                     );
                   }
                   final message = messages[i];
+                  final attachment = message.attachment;
                   return _Bubble(
-                    text: message.text,
+                    key: ValueKey('csr-message-${message.id}'),
+                    text: message.visibleText,
                     fromTeam: message.fromTeam,
                     time: timeAgo(message.at),
+                    reactions: message.reactions,
+                    myId: widget.repository.memberId,
+                    onReact: (emoji) => _react(message.id, emoji),
+                    attachment: attachment,
+                    load: attachment == null
+                        ? null
+                        : () => widget.repository.attachmentBytes(
+                            widget.chat.id,
+                            attachment,
+                          ),
                   );
                 },
               );
@@ -365,29 +475,68 @@ class _ThreadState extends State<_Thread> {
         Container(
           color: Colors.white,
           padding: const EdgeInsets.fromLTRB(16, 10, 12, 14),
-          child: Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
-              Expanded(
-                child: TextField(
-                  key: const ValueKey('reply-field'),
-                  controller: _text,
-                  minLines: 1,
-                  maxLines: 4,
-                  textInputAction: TextInputAction.send,
-                  onChanged: (_) =>
-                      unawaited(widget.repository.typing(widget.chat.id)),
-                  onSubmitted: (_) => _send(),
-                  decoration: const InputDecoration(
-                    hintText: 'Reply as Clicks Team…',
+              if (_staged.isNotEmpty) ...[
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: AttachmentTray(
+                    files: _staged,
+                    onRemove: (i) => setState(() => _staged.removeAt(i)),
+                    onAdd: _staged.length < maxPickedAttachments && !_sending
+                        ? _attach
+                        : null,
                   ),
                 ),
-              ),
-              const SizedBox(width: 10),
-              IconButton.filled(
-                key: const ValueKey('reply-send'),
-                tooltip: 'Send',
-                onPressed: _sending ? null : _send,
-                icon: const Icon(Icons.send),
+                const SizedBox(height: 8),
+              ],
+              Row(
+                children: [
+                  IconButton(
+                    key: const ValueKey('reply-attach'),
+                    tooltip: 'Attach photos or files',
+                    onPressed: _sending ? null : _attach,
+                    icon: const Icon(
+                      Icons.attach_file,
+                      color: ClicksoneColors.purple,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: TextField(
+                      key: const ValueKey('reply-field'),
+                      controller: _text,
+                      minLines: 1,
+                      maxLines: 4,
+                      textInputAction: TextInputAction.send,
+                      onChanged: (_) =>
+                          unawaited(widget.repository.typing(widget.chat.id)),
+                      onSubmitted: (_) => _send(),
+                      decoration: InputDecoration(
+                        hintText: _staged.isEmpty
+                            ? 'Reply as Clicks Team…'
+                            : 'Add a message or click Send',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  IconButton.filled(
+                    key: const ValueKey('reply-send'),
+                    tooltip: 'Send',
+                    onPressed: _sending ? null : _send,
+                    icon: _sending
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.send),
+                  ),
+                ],
               ),
             ],
           ),
@@ -403,68 +552,197 @@ class _Bubble extends StatelessWidget {
     required this.fromTeam,
     required this.time,
     this.faded = false,
+    this.attachment,
+    this.load,
+    this.pending = false,
+    this.reactions = const {},
+    this.myId,
+    this.onReact,
+    super.key,
   });
+
+  /// Emoji reactions by user id, and this team member's id.
+  final Map<String, String> reactions;
+  final String? myId;
+
+  /// Sets this team member's reaction (null removes it).
+  final ValueChanged<String?>? onReact;
+
+  void _openMenu(BuildContext anchor) {
+    final react = onReact;
+    if (react == null) return;
+    final file = attachment;
+    final loader = load;
+    showReactionMenu(
+      anchor,
+      current: reactions[myId],
+      onPick: react,
+      actions: file == null || loader == null
+          ? const []
+          : attachmentMenuActions(anchor, file, loader),
+    );
+  }
 
   final String text;
   final bool fromTeam;
   final String time;
   final bool faded;
 
+  /// A photo or file in the message, and how to get its bytes.
+  final MessageAttachment? attachment;
+  final AttachmentLoader? load;
+
+  /// Still uploading.
+  final bool pending;
+
+  Widget? _attachmentView(VoidCallback? onLongPress) {
+    final file = attachment;
+    final loader = load;
+    if (file == null) return null;
+    if (loader == null) {
+      return Text(
+        file.fallbackText,
+        style: TextStyle(color: fromTeam ? Colors.white : ClicksoneColors.text),
+      );
+    }
+    return file.isImage
+        ? ChatPhoto(
+            key: ValueKey('csr-photo-${file.id}'),
+            attachment: file,
+            load: loader,
+            pending: pending,
+            onLongPress: onLongPress,
+          )
+        : ChatFileCard(
+            key: ValueKey('csr-file-${file.id}'),
+            attachment: file,
+            load: loader,
+            mine: fromTeam,
+            pending: pending,
+            onLongPress: onLongPress,
+          );
+  }
+
   @override
-  Widget build(BuildContext context) => Align(
-    alignment: fromTeam ? Alignment.centerRight : Alignment.centerLeft,
-    child: TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-      builder: (context, t, child) => Opacity(
-        opacity: t,
-        child: Transform.translate(
-          offset: Offset(0, 8 * (1 - t)),
-          child: child,
-        ),
-      ),
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 460),
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
-        decoration: BoxDecoration(
-          color: fromTeam ? ClicksoneColors.purple : Colors.white,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(fromTeam ? 16 : 4),
-            bottomRight: Radius.circular(fromTeam ? 4 : 16),
-          ),
-          border: fromTeam ? null : Border.all(color: const Color(0xFFEDE8F8)),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Text(
-              text,
-              style: TextStyle(
-                color: fromTeam
-                    ? Colors.white
-                    : (faded
-                          ? ClicksoneColors.mutedText
-                          : ClicksoneColors.text),
-                fontStyle: faded ? FontStyle.italic : null,
-              ),
+  Widget build(BuildContext context) {
+    final bubble = Builder(
+      builder: (anchor) => GestureDetector(
+        onLongPress: onReact == null ? null : () => _openMenu(anchor),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 460),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+          decoration: BoxDecoration(
+            color: fromTeam ? ClicksoneColors.purple : Colors.white,
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(16),
+              topRight: const Radius.circular(16),
+              bottomLeft: Radius.circular(fromTeam ? 16 : 4),
+              bottomRight: Radius.circular(fromTeam ? 4 : 16),
             ),
-            if (time.isNotEmpty)
-              Text(
-                fromTeam ? 'Clicks Team · $time' : time,
-                style: TextStyle(
-                  fontSize: 10,
-                  color: fromTeam
-                      ? Colors.white.withValues(alpha: 0.7)
-                      : ClicksoneColors.mutedText,
-                ),
+            border: fromTeam
+                ? null
+                : Border.all(color: const Color(0xFFEDE8F8)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              ?_attachmentView(
+                onReact == null ? null : () => _openMenu(anchor),
               ),
-          ],
+              if (attachment != null && text.isNotEmpty)
+                const SizedBox(height: 6),
+              if (text.isNotEmpty || attachment == null)
+                Text(
+                  text,
+                  style: TextStyle(
+                    color: fromTeam
+                        ? Colors.white
+                        : (faded
+                              ? ClicksoneColors.mutedText
+                              : ClicksoneColors.text),
+                    fontStyle: faded ? FontStyle.italic : null,
+                  ),
+                ),
+              if (time.isNotEmpty)
+                Text(
+                  fromTeam ? 'Clicks Team · $time' : time,
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: fromTeam
+                        ? Colors.white.withValues(alpha: 0.7)
+                        : ClicksoneColors.mutedText,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+    // A small react button beside each message, for mouse users.
+    final reactButton = onReact == null
+        ? null
+        : Builder(
+            builder: (anchor) => IconButton(
+              key: key is ValueKey<String>
+                  ? ValueKey('react-${(key! as ValueKey<String>).value}')
+                  : null,
+              tooltip: 'React',
+              visualDensity: VisualDensity.compact,
+              iconSize: 18,
+              color: ClicksoneColors.mutedText,
+              onPressed: () => _openMenu(anchor),
+              icon: const Icon(Icons.add_reaction_outlined),
+            ),
+          );
+    return Align(
+      alignment: fromTeam ? Alignment.centerRight : Alignment.centerLeft,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        builder: (context, t, child) => Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, 8 * (1 - t)),
+            child: child,
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Column(
+            crossAxisAlignment: fromTeam
+                ? CrossAxisAlignment.end
+                : CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (fromTeam) ?reactButton,
+                  Flexible(child: bubble),
+                  if (!fromTeam) ?reactButton,
+                ],
+              ),
+              if (reactions.isNotEmpty)
+                Transform.translate(
+                  offset: const Offset(0, -4),
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      left: fromTeam ? 0 : 10,
+                      right: fromTeam ? 10 : 0,
+                    ),
+                    child: Builder(
+                      builder: (anchor) => ReactionChips(
+                        reactions: reactions,
+                        myId: myId,
+                        onTap: onReact == null ? null : () => _openMenu(anchor),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

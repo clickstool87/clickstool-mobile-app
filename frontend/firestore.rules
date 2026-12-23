@@ -242,7 +242,17 @@ service cloud.firestore {
           && ((conversation(conversationId).userId == request.auth.uid
                && request.resource.data.senderRole == 'customer')
               || (isTeam() && request.resource.data.senderRole == 'team'));
-        allow update: if false;
+        // Emoji reactions: the chat's client or a team member may set or
+        // remove only their own one, from the fixed set.
+        allow update: if signedIn()
+          && (conversation(conversationId).userId == request.auth.uid || isTeam())
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reactions'])
+          && request.resource.data.reactions is map
+          && request.resource.data.reactions.diff(resource.data.get('reactions', {}))
+               .affectedKeys().hasOnly([request.auth.uid])
+          && (!(request.auth.uid in request.resource.data.reactions)
+              || request.resource.data.reactions[request.auth.uid]
+                   in ['👍', '✅', '❌', '😊', '🙏', '👏']);
         allow delete: if signedIn()
           && conversation(conversationId).userId == request.auth.uid;
       }

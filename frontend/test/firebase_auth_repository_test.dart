@@ -99,6 +99,16 @@ class FakeIdentity implements FirebaseIdentityClient {
     accounts.remove(signedIn);
     signedIn = null;
   }
+
+  @override
+  Future<void> deleteUnverified() async {
+    calls.add('deleteUnverified');
+    final email = signedIn;
+    if (email != null && accounts[email]?.verified == false) {
+      accounts.remove(email);
+    }
+    signedIn = null;
+  }
 }
 
 void main() {
@@ -158,6 +168,7 @@ void main() {
         ),
       ),
     );
+    identity.openLink('new@example.com');
     await expectLater(
       repo.signUp('Again', 'new@example.com', 'Pass!2345'),
       throwsA(
@@ -168,6 +179,49 @@ void main() {
         ),
       ),
     );
+  });
+
+  test(
+    'An unverified email is not kept: signing up again with it works',
+    () async {
+      await repo.signUp('Typo', 'fake@example.com', 'Pass!2345');
+      expect(identity.accounts['fake@example.com']?.verified, isFalse);
+
+      // Same password: the old unverified sign-up is replaced.
+      final again = await repo.signUp('Real', 'fake@example.com', 'Pass!2345');
+      expect(again.user.name, 'Real');
+      expect(identity.accounts['fake@example.com']?.name, 'Real');
+      expect(identity.calls, contains('deleteUnverified'));
+    },
+  );
+
+  test('Leaving Verify cancels the sign-up and frees the email', () async {
+    await repo.signUp('Typo', 'fake@example.com', 'Pass!2345');
+    await repo.discardUnverified();
+    expect(identity.accounts.containsKey('fake@example.com'), isFalse);
+
+    // Any password works now, as for a new email.
+    await repo.signUp('Real', 'fake@example.com', 'Other!2345');
+    expect(identity.accounts['fake@example.com']?.password, 'Other!2345');
+  });
+
+  test('A verified account is never removed by discard or sign up', () async {
+    await repo.signUp('New', 'new@example.com', 'Pass!2345');
+    identity.openLink('new@example.com');
+    await repo.discardUnverified();
+    expect(identity.accounts.containsKey('new@example.com'), isTrue);
+
+    await expectLater(
+      repo.signUp('Other', 'new@example.com', 'Wrong!2345'),
+      throwsA(
+        isA<ApiException>().having(
+          (e) => e.message,
+          'message',
+          contains('Forgot password'),
+        ),
+      ),
+    );
+    expect(identity.accounts['new@example.com']?.name, 'New');
   });
 
   test('Google sign-in gives a Firebase session', () async {

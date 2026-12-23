@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'csr_models.dart';
 import 'csr_repository.dart';
@@ -15,6 +16,7 @@ class DemoCsrRepository implements CsrRepository {
   final _conversations = <CsrConversation>[];
   final _messages = <String, List<CsrMessage>>{};
   final _clients = <String, CsrClient>{};
+  final _files = <String, Uint8List>{};
   final _team = <TeamEntry>[
     const TeamEntry(
       id: 'demo-csr',
@@ -75,13 +77,87 @@ class DemoCsrRepository implements CsrRepository {
   }
 
   @override
-  Future<void> reply(CsrConversation conversation, String text) async {
+  Future<void> sendAttachment(
+    CsrConversation conversation, {
+    required String name,
+    required String mime,
+    required Uint8List bytes,
+    required bool isImage,
+  }) async {
+    final id = 'demo-file-${_files.length}';
+    _files[id] = bytes;
+    final attachment = MessageAttachment(
+      id: id,
+      name: name,
+      mime: mime,
+      size: bytes.length,
+      parts: 1,
+      isImage: isImage,
+    );
+    await reply(
+      conversation,
+      attachment.fallbackText,
+      attachment: attachment,
+      preview: isImage ? 'Sent a photo' : 'Sent a file: $name',
+    );
+  }
+
+  @override
+  String get memberId => 'demo-csr';
+
+  @override
+  Future<void> react(
+    String conversationId,
+    String messageId,
+    String? emoji,
+  ) async {
+    final list = _messages[conversationId];
+    if (list == null) return;
+    final i = list.indexWhere((m) => m.id == messageId);
+    if (i < 0) return;
+    final old = list[i];
+    final reactions = {...old.reactions};
+    if (emoji == null) {
+      reactions.remove(memberId);
+    } else {
+      reactions[memberId] = emoji;
+    }
+    list[i] = CsrMessage(
+      id: old.id,
+      text: old.text,
+      fromTeam: old.fromTeam,
+      at: old.at,
+      attachment: old.attachment,
+      reactions: reactions,
+    );
+    _changed.add(null);
+  }
+
+  @override
+  Future<Uint8List> attachmentBytes(
+    String conversationId,
+    MessageAttachment attachment,
+  ) async => _files[attachment.id] ?? (throw StateError('No such file'));
+
+  @override
+  Future<void> reply(
+    CsrConversation conversation,
+    String text, {
+    MessageAttachment? attachment,
+    String? preview,
+  }) async {
     final body = text.trim();
     if (body.isEmpty) return;
     final list = _messages.putIfAbsent(conversation.id, () => []);
     final now = DateTime.now();
     list.add(
-      CsrMessage(id: 'm${list.length}', text: body, fromTeam: true, at: now),
+      CsrMessage(
+        id: 'm${list.length}',
+        text: body,
+        fromTeam: true,
+        at: now,
+        attachment: attachment,
+      ),
     );
     _replace(
       conversation.id,
@@ -90,7 +166,7 @@ class DemoCsrRepository implements CsrRepository {
         userId: old.userId,
         title: old.title,
         orderId: old.orderId,
-        lastMessage: body,
+        lastMessage: preview ?? body,
         lastMessageAt: now,
         lastFromTeam: true,
       ),

@@ -136,7 +136,7 @@ void main() {
     expect(find.byType(ChatPhoto), findsOneWidget);
     expect(find.byType(Image), findsOneWidget);
     expect(find.text('brief.pdf'), findsOneWidget);
-    expect(find.text('2 KB · Tap to open'), findsOneWidget);
+    expect(find.text('2 KB · Tap to download'), findsOneWidget);
     // The "File: ..." / "Photo" text is for chat lists, not the bubble.
     expect(find.text('File: brief.pdf'), findsNothing);
     expect(find.text('Photo'), findsNothing);

@@ -198,18 +198,22 @@ const SPEC = [['Icon','Branding','branding','#f97316'],['Nexa','UI/UX','uiux','#
 $('avatars').innerHTML = SPEC.map(([n,r,k,c]) => `<div class="av" style="--c:${c}"><img src="av-${k}.jpg" alt="" loading="lazy"><b>${n}</b>${r}</div>`).join('');
 
 // ---------- renderer, camera ----------
+// lite=1 (the app sets it on Android): lower resolution, no antialiasing and
+// cheaper shadows, so mid-range phones keep the rest of the app smooth.
+const LITE = /[?&]lite=1/.test(location.search);
+const MAX_DPR = LITE ? 1.5 : 2;
 const canvas = $('cv'), worldEl = $('world');
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+  renderer = new THREE.WebGLRenderer({canvas, antialias:!LITE, powerPreference:'high-performance'});
 } catch (error) {
   $('loading').textContent = 'The base could not load in this browser.';
   toApp({type: 'error'});
   throw error;
 }
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_DPR)); renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = LITE ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const FOV = 30, VIEW = 12.5;
 const cam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 1200);
@@ -574,7 +578,7 @@ instanced(new THREE.IcosahedronGeometry(0.035, 0), new THREE.MeshStandardMateria
 
 // ---------- sky, light, weather ----------
 const hemi = new THREE.HemisphereLight(0xcfe6ff, 0x5a4a32, 0.6); scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.castShadow = true; sun.shadow.mapSize.set(LITE ? 1024 : 2048, LITE ? 1024 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
 Object.assign(sun.shadow.camera, {left:-11, right:11, top:11, bottom:-11, near:1, far:70}); scene.add(sun); scene.add(sun.target);
 const rim = new THREE.DirectionalLight(0xbfd4ff, 0.5); scene.add(rim); scene.add(rim.target);
 const sunDir = new THREE.Vector3(-8, 10, 6);
@@ -828,6 +832,8 @@ function toSched(rows){   // accepts [{time:'07:00', activity:'breakfast_loop', 
     if (!/^\d\d:\d\d$/.test(t || '') || !M || !M.clips[clip] || (rest && !M.clips[rest])) continue; const [h, m] = t.split(':').map(Number); out.push({t, m: h*60 + m, clip, rest: rest || null, label: label || null}); }
   return out.sort((a, b) => a.m - b.m); }
 window.Apex = {
+  pause: () => apexPause(),
+  resume: () => apexResume(),
   openAI: () => openAI(),                                                     // app's search bar tapped
   thinking: () => { if (aiState){ aiState = 'thinking'; aiRun('thinking'); } }, // app sent the question to your AI backend
   answer: () => { if (aiState){ aiState = 'answer'; aiRun('answer'); } },       // answer arrived: Apex presents it
@@ -1143,11 +1149,16 @@ function apexExtras(name, dt, t){
 
 // ---------- loop ----------
 const clock = new THREE.Clock(), tmp = new THREE.Vector3();
-let perfT = 0, perfN = 0, perfLast = performance.now(), dprNow = Math.min(devicePixelRatio, 2);
+let perfT = 0, perfN = 0, perfLast = performance.now(), dprNow = Math.min(devicePixelRatio, MAX_DPR);
 function perfGuard(){ const now = performance.now(); perfN++; if (now - perfLast < 2000) return; const fps = perfN * 1000 / (now - perfLast); perfN = 0; perfLast = now;
   if (fps < 45 && dprNow > 1){ dprNow = Math.max(1, dprNow - 0.25); renderer.setPixelRatio(dprNow); resize(); if (dprNow <= 1.25 && sun.shadow.mapSize.x > 1024){ sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map = null; } } }
-  else if (fps > 58 && dprNow < Math.min(devicePixelRatio, 2) - 0.01) { dprNow = Math.min(Math.min(devicePixelRatio, 2), dprNow + 0.25); renderer.setPixelRatio(dprNow); resize(); } }
-function tick(){ perfGuard(); try { tickBody(); } catch (e) { console.error(e); requestAnimationFrame(tick); } }   // one bad frame never stops the scene
+  else if (fps > 58 && dprNow < Math.min(devicePixelRatio, MAX_DPR) - 0.01) { dprNow = Math.min(Math.min(devicePixelRatio, MAX_DPR), dprNow + 0.25); renderer.setPixelRatio(dprNow); resize(); } }
+// Paused while the app shows another tab or screen: no frames are drawn, so
+// the phone's GPU is free for the rest of the app.
+let apexPaused = false, apexTicking = false, apexStarted = false;
+function tick(){ if (apexPaused){ apexTicking = false; return; } apexTicking = true; apexStarted = true; perfGuard(); try { tickBody(); } catch (e) { console.error(e); requestAnimationFrame(tick); } }
+function apexPause(){ apexPaused = true; }
+function apexResume(){ if (!apexPaused) return; apexPaused = false; clock.getDelta(); perfLast = performance.now(); perfN = 0; if (apexStarted && !apexTicking) requestAnimationFrame(tick); }   // one bad frame never stops the scene
 function tickBody(){
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   ambient(dt, t);
