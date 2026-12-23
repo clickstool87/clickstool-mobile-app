@@ -62,30 +62,20 @@ class _GateState extends State<_Gate> {
 
   Future<void> _start() async {
     CsrMember? member;
-    var joined = false;
     try {
-      // Opened from an invite email: sign in and join the team.
-      member = await widget.auth.completeInviteLink(Uri.base);
-      joined = member != null;
+      // Opened from the emailed sign-in link.
+      member = await widget.auth.completeSignInLink(Uri.base);
     } on Object catch (error) {
       _startError = csrSignInError(error);
     }
+    // Signed in before on this browser: straight to the dashboard.
     member ??= await widget.auth.current();
+    if (member != null) _startError = null;
     if (!mounted) return;
     setState(() {
       _member = member;
       _checking = false;
     });
-    if (joined) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        showDialog<void>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => _ChoosePasswordDialog(auth: widget.auth),
-        );
-      });
-    }
   }
 
   Future<void> _signOut() async {
@@ -140,70 +130,43 @@ class CsrLoginScreen extends StatefulWidget {
 }
 
 class _CsrLoginScreenState extends State<CsrLoginScreen> {
-  final _email = TextEditingController();
-  final _password = TextEditingController();
   bool _busy = false;
-  bool _hidden = true;
   late String? _error = widget.initialError;
-
-  @override
-  void dispose() {
-    _email.dispose();
-    _password.dispose();
-    super.dispose();
-  }
-
   String? _info;
 
-  Future<void> _forgot() async {
-    final email = _email.text.trim();
-    if (email.isEmpty) {
-      setState(
-        () => _error = 'Type your email first, then tap Forgot password.',
-      );
-      return;
-    }
-    try {
-      await widget.auth.resetPassword(email);
-      setState(() {
-        _error = null;
-        _info =
-            'If $email has an account, a link to choose a new password '
-            'is on its way.';
-      });
-    } on Object catch (error) {
-      setState(() => _error = csrSignInError(error));
-    }
-  }
-
-  Future<void> _setUp() async {
-    final message = await showDialog<String>(
-      context: context,
-      builder: (_) => _SetUpDialog(auth: widget.auth, email: _email.text),
-    );
-    if (message != null && mounted) {
-      setState(() {
-        _error = null;
-        _info = message;
-      });
-    }
-  }
-
-  Future<void> _submit() async {
+  Future<void> _google() async {
     if (_busy) return;
-    if (!widget.demo &&
-        (_email.text.trim().isEmpty || _password.text.isEmpty)) {
-      setState(() => _error = 'Enter your email and password.');
-      return;
-    }
     setState(() {
       _busy = true;
       _error = null;
       _info = null;
     });
     try {
-      final member = await widget.auth.signIn(_email.text, _password.text);
+      final member = await widget.auth.signInWithGoogle();
       widget.onSignedIn(member);
+    } on Object catch (error) {
+      if (mounted) setState(() => _error = csrSignInError(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _emailLink() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _info = null;
+    });
+    try {
+      await widget.auth.sendSignInLink();
+      if (mounted) {
+        setState(
+          () => _info =
+              'A sign-in link is on its way to the Clicksone Gmail. Open it '
+              'in this browser and the dashboard opens.',
+        );
+      }
     } on Object catch (error) {
       if (mounted) setState(() => _error = csrSignInError(error));
     } finally {
@@ -219,123 +182,95 @@ class _CsrLoginScreenState extends State<CsrLoginScreen> {
         padding: const EdgeInsets.all(28),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 400),
-          child: AutofillGroup(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (!wide) ...[
-                  const _Logo(dark: false),
-                  const SizedBox(height: 28),
-                ],
-                const Text(
-                  'Team sign in',
-                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!wide) ...[
+                const _Logo(dark: false),
+                const SizedBox(height: 28),
+              ],
+              const Text(
+                'Team sign in',
+                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Sign in once with the Clicksone Gmail. This browser stays '
+                'signed in, so next time the dashboard opens straight away.',
+                style: TextStyle(color: ClicksoneColors.mutedText),
+              ),
+              if (widget.demo) ...[
+                const SizedBox(height: 16),
+                const _DemoNote(
+                  'DEMO MODE: Firebase web sign-in is not connected yet. '
+                  'This opens sample data only.',
                 ),
-                const SizedBox(height: 6),
-                const Text(
-                  'For Clicksone customer support. Only accounts with CSR '
-                  'access can sign in.',
-                  style: TextStyle(color: ClicksoneColors.mutedText),
-                ),
-                if (widget.demo) ...[
-                  const SizedBox(height: 16),
-                  const _DemoNote(
-                    'DEMO MODE: Firebase web sign-in is not connected yet. '
-                    'This opens sample data only.',
-                  ),
-                ],
-                const SizedBox(height: 24),
-                TextField(
-                  key: const ValueKey('csr-email'),
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  autofillHints: const [AutofillHints.email],
-                  decoration: const InputDecoration(
-                    labelText: 'Work email',
-                    prefixIcon: Icon(Icons.mail_outline),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  key: const ValueKey('csr-password'),
-                  controller: _password,
-                  obscureText: _hidden,
-                  autofillHints: const [AutofillHints.password],
-                  onSubmitted: (_) => _submit(),
-                  decoration: InputDecoration(
-                    labelText: 'Password',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    suffixIcon: IconButton(
-                      tooltip: _hidden ? 'Show password' : 'Hide password',
-                      icon: Icon(
-                        _hidden ? Icons.visibility_off : Icons.visibility,
-                      ),
-                      onPressed: () => setState(() => _hidden = !_hidden),
+              ],
+              const SizedBox(height: 28),
+              SizedBox(
+                height: 52,
+                child: FilledButton.icon(
+                  key: const ValueKey('csr-sign-in'),
+                  onPressed: _busy ? null : _google,
+                  style: FilledButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    key: const ValueKey('csr-forgot'),
-                    onPressed: _forgot,
-                    child: const Text('Forgot password?'),
+                  icon: _busy
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text(
+                          'G',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 18,
+                          ),
+                        ),
+                  label: Text(
+                    widget.demo ? 'Open demo' : 'Continue with Google',
                   ),
                 ),
-                if (_info != null)
-                  Text(
-                    _info!,
-                    key: const ValueKey('csr-info'),
-                    style: const TextStyle(color: Color(0xFF2F7D57)),
-                  ),
-                if (_error != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    _error!,
-                    key: const ValueKey('csr-error'),
-                    style: const TextStyle(color: Color(0xFFD64545)),
-                  ),
-                ],
-                const SizedBox(height: 22),
+              ),
+              if (!widget.demo) ...[
+                const SizedBox(height: 12),
                 SizedBox(
                   height: 50,
-                  child: FilledButton(
-                    key: const ValueKey('csr-sign-in'),
-                    onPressed: _busy ? null : _submit,
-                    style: FilledButton.styleFrom(
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('csr-email-link'),
+                    onPressed: _busy ? null : _emailLink,
+                    style: OutlinedButton.styleFrom(
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(14),
                       ),
                     ),
-                    child: _busy
-                        ? const SizedBox.square(
-                            dimension: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2.4,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Text(widget.demo ? 'Open demo' : 'Sign in'),
+                    icon: const Icon(Icons.mail_outline),
+                    label: const Text('Email me a sign-in link'),
                   ),
                 ),
-                const SizedBox(height: 18),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    const Text(
-                      'New CSR? ',
-                      style: TextStyle(color: ClicksoneColors.mutedText),
-                    ),
-                    TextButton(
-                      key: const ValueKey('csr-set-up'),
-                      onPressed: _setUp,
-                      child: const Text('Set up your account'),
-                    ),
-                  ],
+              ],
+              if (_info != null) ...[
+                const SizedBox(height: 16),
+                Text(
+                  _info!,
+                  key: const ValueKey('csr-info'),
+                  style: const TextStyle(color: Color(0xFF2F7D57)),
                 ),
               ],
-            ),
+              if (_error != null) ...[
+                const SizedBox(height: 16),
+                Text(
+                  _error!,
+                  key: const ValueKey('csr-error'),
+                  style: const TextStyle(color: Color(0xFFD64545)),
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -449,212 +384,5 @@ class _DemoNote extends StatelessWidget {
         fontWeight: FontWeight.w600,
       ),
     ),
-  );
-}
-
-/// For someone an admin added who has no Clicksone account yet: choose a
-/// password, then verify the email from the link we send.
-class _SetUpDialog extends StatefulWidget {
-  const _SetUpDialog({required this.auth, required this.email});
-
-  final CsrAuth auth;
-  final String email;
-
-  @override
-  State<_SetUpDialog> createState() => _SetUpDialogState();
-}
-
-class _SetUpDialogState extends State<_SetUpDialog> {
-  late final _email = TextEditingController(text: widget.email);
-  final _password = TextEditingController();
-  final _again = TextEditingController();
-  bool _busy = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _email.dispose();
-    _password.dispose();
-    _again.dispose();
-    super.dispose();
-  }
-
-  Future<void> _create() async {
-    if (_email.text.trim().isEmpty) {
-      setState(() => _error = 'Enter the email your admin added.');
-      return;
-    }
-    if (_password.text.length < 8) {
-      setState(() => _error = 'Use at least 8 characters for the password.');
-      return;
-    }
-    if (_password.text != _again.text) {
-      setState(() => _error = 'The two passwords do not match.');
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      final message = await widget.auth.setUpAccount(
-        _email.text,
-        _password.text,
-      );
-      if (mounted) Navigator.pop(context, message);
-    } on Object catch (error) {
-      if (mounted) setState(() => _error = csrSignInError(error));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Set up your CSR account'),
-    content: SizedBox(
-      width: 380,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'Use the email your admin added. Already use the Clicksone app '
-            'with it? Then just sign in, no need to set up.',
-            style: TextStyle(color: ClicksoneColors.mutedText),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            key: const ValueKey('setup-email'),
-            controller: _email,
-            keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(labelText: 'Email'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('setup-password'),
-            controller: _password,
-            obscureText: true,
-            decoration: const InputDecoration(labelText: 'New password'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('setup-again'),
-            controller: _again,
-            obscureText: true,
-            onSubmitted: (_) => _create(),
-            decoration: const InputDecoration(labelText: 'Password again'),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            Text(_error!, style: const TextStyle(color: Color(0xFFD64545))),
-          ],
-        ],
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: _busy ? null : () => Navigator.pop(context),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        key: const ValueKey('setup-create'),
-        onPressed: _busy ? null : _create,
-        child: const Text('Create account'),
-      ),
-    ],
-  );
-}
-
-/// Right after joining from an invite email: pick the password for signing
-/// in next time.
-class _ChoosePasswordDialog extends StatefulWidget {
-  const _ChoosePasswordDialog({required this.auth});
-
-  final CsrAuth auth;
-
-  @override
-  State<_ChoosePasswordDialog> createState() => _ChoosePasswordDialogState();
-}
-
-class _ChoosePasswordDialogState extends State<_ChoosePasswordDialog> {
-  final _password = TextEditingController();
-  final _again = TextEditingController();
-  bool _busy = false;
-  String? _error;
-
-  @override
-  void dispose() {
-    _password.dispose();
-    _again.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    if (_password.text.length < 8) {
-      setState(() => _error = 'Use at least 8 characters.');
-      return;
-    }
-    if (_password.text != _again.text) {
-      setState(() => _error = 'The two passwords do not match.');
-      return;
-    }
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await widget.auth.choosePassword(_password.text);
-      if (mounted) Navigator.pop(context);
-    } on Object catch (error) {
-      if (mounted) setState(() => _error = csrSignInError(error));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Welcome to the team'),
-    content: SizedBox(
-      width: 380,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
-            'Choose a password. Next time, sign in with your email and this '
-            'password.',
-            style: TextStyle(color: ClicksoneColors.mutedText),
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            key: const ValueKey('choose-password'),
-            controller: _password,
-            obscureText: true,
-            decoration: const InputDecoration(labelText: 'New password'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('choose-again'),
-            controller: _again,
-            obscureText: true,
-            onSubmitted: (_) => _save(),
-            decoration: const InputDecoration(labelText: 'Password again'),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 12),
-            Text(_error!, style: const TextStyle(color: Color(0xFFD64545))),
-          ],
-        ],
-      ),
-    ),
-    actions: [
-      FilledButton(
-        key: const ValueKey('choose-save'),
-        onPressed: _busy ? null : _save,
-        child: const Text('Save password'),
-      ),
-    ],
   );
 }

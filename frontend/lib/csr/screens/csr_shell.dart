@@ -10,7 +10,6 @@ import 'csr_widgets.dart';
 import 'inbox_page.dart';
 import 'orders_page.dart';
 import 'overview_page.dart';
-import 'team_page.dart';
 
 /// Everything the pages share: live orders, chats and clients.
 class CsrData {
@@ -71,8 +70,7 @@ enum CsrPage {
   overview('Overview', Icons.dashboard_outlined, Icons.dashboard),
   inbox('Inbox', Icons.chat_bubble_outline, Icons.chat_bubble),
   orders('Orders', Icons.receipt_long_outlined, Icons.receipt_long),
-  clients('Clients', Icons.people_outline, Icons.people),
-  team('Team', Icons.admin_panel_settings_outlined, Icons.admin_panel_settings);
+  clients('Clients', Icons.people_outline, Icons.people);
 
   const CsrPage(this.label, this.icon, this.selectedIcon);
 
@@ -210,10 +208,6 @@ class _CsrShellState extends State<CsrShell> {
       onOpenChat: (id) => _go(CsrPage.inbox, chat: id),
       onOpenClient: (uid) => _go(CsrPage.clients, client: uid),
     ),
-    CsrPage.team => TeamPage(
-      repository: widget.repository,
-      member: widget.member,
-    ),
     CsrPage.clients => ClientsPage(
       data: data,
       selected: _openClient,
@@ -223,7 +217,6 @@ class _CsrShellState extends State<CsrShell> {
     ),
   };
 
-  /// Everyone sees Team: admins manage it, CSRs see who is active.
   List<CsrPage> get _pages => CsrPage.values;
 
   Widget _badge(CsrPage page, Widget icon) {
@@ -411,7 +404,7 @@ class _TopBar extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 Text(
-                  member.role == 'admin' ? 'Admin' : 'Customer support',
+                  'Customer support',
                   style: const TextStyle(
                     color: ClicksoneColors.mutedText,
                     fontSize: 12,

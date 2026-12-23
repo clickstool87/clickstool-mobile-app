@@ -17,45 +17,26 @@ Prices and packages are not editable here yet.
 
 The code is in `frontend/lib/csr/` and starts from `frontend/lib/main_csr.dart`.
 
-## Team page: admins add CSRs (easiest way)
+## Signing in: one Clicksone account for the whole team
 
-An **admin** opens **Team**, types an email, picks CSR or Admin and taps
-**Add**:
+There is one login, the Clicksone admin Gmail `clickstool87@gmail.com`. Every
+CSR uses it; replies go to clients as "Clicks Team", so any CSR who is free
+can answer any chat.
 
-* The email already has a Clicksone account: access is on at once; they sign
-  in with their Clicksone password.
-* No account yet: an **invite** is saved (`teamInvites/{email}`) and, when
-  "Email link" sign-in is on in Firebase Authentication, an invite email is
-  sent. Opening its link signs them in, turns the invite into access and asks
-  them to choose a password. Without the email: they open the dashboard and
-  tap **New CSR? Set up your account**, verify their email, then sign in.
+On the sign-in page:
 
-Each person has an on/off switch (admins cannot switch themselves off).
-CSRs who are not admins see Team as a read-only list of active members.
+* **Continue with Google**: pick the Clicksone Gmail.
+* **Email me a sign-in link**: a link goes to the Clicksone Gmail; open it in
+  the same browser and the dashboard opens.
 
-The first admin is `clickstool87@gmail.com` (invited as admin).
+The browser stays signed in, so after the first time the dashboard opens
+straight away until someone taps Sign out. Any other account is signed
+straight out ("Only the Clicksone Gmail can open the dashboard").
 
-## Who can sign in
-
-Only people with CSR access. Access is a document in Firestore,
-`team/{uid}`, that the security rules already check (`isTeam()` in
-`frontend/firestore.rules`). A client account without it is signed straight
-out with "This account does not have CSR access".
-
-Turn access on or off from the backend folder (needs `FIREBASE_PROJECT_ID`
-and `FIREBASE_CREDENTIALS_FILE` in `backend/.env`):
-
-```
-.venv/bin/python -m app.team_member add csr@example.com --name "Demo CSR"
-.venv/bin/python -m app.team_member add boss@example.com --role admin
-.venv/bin/python -m app.team_member off csr@example.com
-.venv/bin/python -m app.team_member remove csr@example.com
-```
-
-`add` creates the Firebase account when the email has none and asks for its
-password in the terminal. By hand instead: Firebase console > Authentication >
-add the user; then Firestore > `team` > add a document whose ID is that
-user's UID, with `name`, `email`, `role` ("csr" or "admin") and `active` (true).
+Behind it: the account's `team/{uid}` document in Firestore has
+`role: "admin"` and `active: true`; the security rules check it (`isTeam()` in
+`frontend/firestore.rules`). Older CSR accounts are kept with `active: false`
+and can be switched back on there if the team ever needs separate logins.
 
 ## One-time Firebase setup
 
