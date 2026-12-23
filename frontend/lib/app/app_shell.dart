@@ -7,6 +7,7 @@ import '../core/api/api_client.dart';
 import '../core/theme/app_colors.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/home/screens/home_screen.dart';
+import '../home/clicksone_loading.dart';
 import '../features/messages/data/firestore_notifications.dart';
 import '../features/messages/data/messages_repository.dart';
 import '../features/messages/models/app_notification.dart';
@@ -47,6 +48,15 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell>
     with SingleTickerProviderStateMixin {
   late int _current = widget.initialIndex;
+
+  /// The ClicksOne loading screen shows until Home's island is ready (on a
+  /// phone, when the app opens on Home).
+  late bool _islandLoading =
+      HomeScreen.islandSupported && widget.initialIndex == 0;
+
+  /// Kept on screen only while showing or fading out: its rings stop once
+  /// it is taken away.
+  late bool _islandOverlay = _islandLoading;
 
   /// The tab sliding in, while a switch is under way.
   int? _target;
@@ -298,7 +308,18 @@ class _MainShellState extends State<MainShell>
         ? ProfileRepository(widget.api!, widget.accessToken!)
         : null;
     final tabs = [
-      HomeScreen(profileRepository: profile, messagesRepository: messages),
+      HomeScreen(
+        profileRepository: profile,
+        messagesRepository: messages,
+        onIslandReady: () {
+          if (!mounted || !_islandLoading) return;
+          setState(() => _islandLoading = false);
+          // After its 450 ms fade.
+          Future<void>.delayed(const Duration(milliseconds: 700), () {
+            if (mounted) setState(() => _islandOverlay = false);
+          });
+        },
+      ),
       const ServicesScreen(),
       MessagesInboxScreen(repository: messages),
       ProfileScreen(
@@ -316,7 +337,7 @@ class _MainShellState extends State<MainShell>
       _current,
       ?_target,
     ];
-    return Scaffold(
+    final shell = Scaffold(
       // Behind the nav bar and home indicator.
       backgroundColor: context.colors.surface,
       // Status bar icons follow light/dark mode; a tab such as Services can
@@ -359,6 +380,18 @@ class _MainShellState extends State<MainShell>
           );
         },
       ),
+    );
+    // The ClicksOne loading screen covers the whole app until Apex's
+    // island on Home is ready, then fades out (version 2 Apex package).
+    // Always the same Stack, so taking the overlay away never rebuilds the
+    // app (or reloads the island).
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        shell,
+        if (_islandOverlay)
+          Positioned.fill(child: ClicksOneLoading(visible: _islandLoading)),
+      ],
     );
   }
 }

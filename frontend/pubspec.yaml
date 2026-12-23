@@ -74,8 +74,7 @@ flutter:
   assets:
     - assets/characters/
     - assets/intro/
-    - assets/apex_home/
-    - assets/apex_home/vendor/
+    - assets/apex/apex_home.html
     - assets/brand/
     - assets/specialists/
     - assets/character_videos/

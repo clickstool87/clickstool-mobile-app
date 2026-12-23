@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -17,23 +18,31 @@ import '../../services/data/services_data.dart';
 import '../../services/models/service_model.dart';
 import '../../services/screens/service_detail_screen.dart';
 import '../services/assistant_service.dart';
-import '../widgets/apex_scene.dart';
+import '../../../home/apex_scene.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({
     this.profileRepository,
     this.messagesRepository,
     this.now,
+    this.onIslandReady,
     super.key,
   });
 
   final ProfileRepository? profileRepository;
+
+  /// Apex's island is showing (or could not start, or 12 seconds passed):
+  /// the app hides the ClicksOne loading screen.
+  final VoidCallback? onIslandReady;
 
   /// Lets the bell's message notifications open the live Clicks Team chat.
   final MessagesRepository? messagesRepository;
 
   /// Clock for the greeting; tests pass a fixed time.
   final DateTime Function()? now;
+
+  /// Apex's island is a phone WebView: none in widget tests or on desktop.
+  static final bool islandSupported = Platform.isAndroid || Platform.isIOS;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -47,10 +56,30 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _assistantOpen = false;
   bool _specialistDialogOpen = false;
 
+  static bool get _islandSupported => HomeScreen.islandSupported;
+
+  Timer? _islandLatest;
+  bool _islandShown = false;
+
+  /// Hides the loading screen once, whichever comes first: the island is
+  /// ready, it failed, or 12 seconds passed.
+  void _islandReady() {
+    _islandLatest?.cancel();
+    if (_islandShown) return;
+    _islandShown = true;
+    widget.onIslandReady?.call();
+  }
+
   @override
   void initState() {
     super.initState();
     _loadGreeting();
+    if (_islandSupported) {
+      // Never keep anyone waiting longer than this.
+      _islandLatest = Timer(const Duration(seconds: 12), _islandReady);
+    } else {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _islandReady());
+    }
   }
 
   Future<void> _loadGreeting() async {
@@ -198,6 +227,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _islandLatest?.cancel();
     _scroll.dispose();
     super.dispose();
   }
@@ -230,7 +260,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 SizedBox(
                   key: const ValueKey('home-island'),
                   height: sceneHeight,
-                  child: ApexScene(controller: _apex),
+                  child: _islandSupported
+                      ? ApexScene(
+                          controller: _apex,
+                          onReady: _islandReady,
+                          onFailed: _islandReady,
+                        )
+                      : const ColoredBox(color: Color(0xFF1F1447)),
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 14, 12, 16),
@@ -694,7 +730,7 @@ class _AssistantSheetState extends State<_AssistantSheet> {
                     const CircleAvatar(
                       radius: 17,
                       backgroundImage: AssetImage(
-                        'assets/apex_home/apex-portrait.jpg',
+                        'assets/brand/apex-portrait.jpg',
                       ),
                     ),
                     const SizedBox(width: 8),
