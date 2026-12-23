@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/page_transitions.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/icons/app_icons.dart';
@@ -10,6 +11,8 @@ import '../models/app_notification.dart';
 import '../models/conversation.dart';
 import '../widgets/messages_header.dart';
 import 'conversation_detail_screen.dart';
+import '../../../shared/widgets/app_alert.dart';
+import '../../../shared/widgets/motion.dart';
 
 /// Opened from the bell on Messages. Tapping a notification marks it read;
 /// a message notification also opens the chat.
@@ -31,8 +34,9 @@ class NotificationsScreen extends StatelessWidget {
     if (orderId != null) {
       final orders = OrdersRepository.current();
       Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => OrderDetailScreen(
+        expandRoute<void>(
+          context,
+          (_) => OrderDetailScreen(
             orderId: orderId,
             repository: orders,
             messagesRepository: messagesRepository,
@@ -50,16 +54,15 @@ class NotificationsScreen extends StatelessWidget {
         if (live.isNotEmpty) conversation = live.first;
       } on Exception catch (error) {
         if (!context.mounted) return;
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(error.toString())));
+        showAppAlert(context, friendlyError(error));
         return;
       }
     }
     if (!context.mounted) return;
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => ConversationDetailScreen(
+      expandRoute<void>(
+        context,
+        (_) => ConversationDetailScreen(
           conversation: conversation,
           repository: conversation.isDemo ? null : repository,
         ),
@@ -98,7 +101,7 @@ class NotificationsScreen extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            const WordReveal(
                               'Notifications',
                               style: TextStyle(
                                 color: Colors.white,
@@ -161,19 +164,25 @@ class NotificationsScreen extends StatelessWidget {
                               ),
                             if (today.isNotEmpty) ...[
                               const _SectionLabel('TODAY'),
-                              for (final n in today)
-                                _NotificationTile(
-                                  notification: n,
-                                  onTap: () => _open(context, n),
+                              for (final (i, n) in today.indexed)
+                                FadeSlideIn(
+                                  index: i,
+                                  child: _NotificationTile(
+                                    notification: n,
+                                    onTap: () => _open(context, n),
+                                  ),
                                 ),
                             ],
                             if (earlier.isNotEmpty) ...[
                               const SizedBox(height: 8),
                               const _SectionLabel('EARLIER'),
-                              for (final n in earlier)
-                                _NotificationTile(
-                                  notification: n,
-                                  onTap: () => _open(context, n),
+                              for (final (i, n) in earlier.indexed)
+                                FadeSlideIn(
+                                  index: today.length + i,
+                                  child: _NotificationTile(
+                                    notification: n,
+                                    onTap: () => _open(context, n),
+                                  ),
                                 ),
                             ],
                           ],

@@ -12,6 +12,9 @@ import '../../messages/screens/conversation_detail_screen.dart';
 import '../../messages/widgets/messages_header.dart';
 import '../data/orders_repository.dart';
 import '../models/service_order.dart';
+import '../../../shared/widgets/app_alert.dart';
+import '../../../shared/widgets/loading_dots.dart';
+import '../../../shared/widgets/motion.dart';
 
 /// One order: package, price, brief, status timeline and its chat.
 class OrderDetailScreen extends StatelessWidget {
@@ -86,7 +89,7 @@ class OrderDetailScreen extends StatelessWidget {
                 Expanded(
                   child: order == null
                       ? snapshot.connectionState == ConnectionState.waiting
-                            ? const Center(child: CircularProgressIndicator())
+                            ? const LoadingView(label: 'Loading order')
                             : Center(
                                 child: Text(
                                   'This order could not be found.',
@@ -144,11 +147,10 @@ class _OrderBody extends StatelessWidget {
       await repository.cancel(order.id);
     } on Exception {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('The order could not be cancelled.')),
-        );
+      showAppAlert(
+        context,
+        'The order could not be cancelled. Please try again.',
+      );
     }
   }
 
@@ -274,6 +276,7 @@ Future<void> openOrderChat(
   ServiceOrder order, {
   MessagesRepository? messagesRepository,
 }) async {
+  messagesRepository ??= MessagesRepository.current;
   Conversation conversation;
   MessagesRepository? repository;
   final conversationId = order.conversationId;
@@ -398,48 +401,69 @@ class _Timeline extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         for (final (i, step) in OrderStatus.steps.indexed)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5),
-            child: Row(
-              children: [
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: i <= reached
-                        ? step.color.withValues(alpha: 0.16)
-                        : colors.surfaceMuted,
+          FadeSlideIn(
+            index: i,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Row(
+                children: [
+                  // Reached steps fill with their colour one after another;
+                  // the current one pulses softly.
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: i <= reached ? 1 : 0),
+                    duration: Duration(milliseconds: 300 + 120 * i),
+                    curve: AppMotion.enter,
+                    builder: (context, filled, _) {
+                      final circle = Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Color.lerp(
+                            colors.surfaceMuted,
+                            step.color.withValues(alpha: 0.16),
+                            filled,
+                          ),
+                        ),
+                        child: Icon(
+                          step.icon,
+                          size: 15,
+                          color: Color.lerp(
+                            colors.mutedText,
+                            step.color,
+                            filled,
+                          ),
+                        ),
+                      );
+                      return i == reached
+                          ? Pulse(color: step.color, child: circle)
+                          : circle;
+                    },
                   ),
-                  child: Icon(
-                    step.icon,
-                    size: 15,
-                    color: i <= reached ? step.color : colors.mutedText,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    step.label,
-                    style: TextStyle(
-                      color: i <= reached ? colors.text : colors.mutedText,
-                      fontSize: 13,
-                      fontWeight: i == reached
-                          ? FontWeight.w700
-                          : FontWeight.w500,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      step.label,
+                      style: TextStyle(
+                        color: i <= reached ? colors.text : colors.mutedText,
+                        fontSize: 13,
+                        fontWeight: i == reached
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                      ),
                     ),
                   ),
-                ),
-                if (i == reached)
-                  Text(
-                    'Now',
-                    style: TextStyle(
-                      color: colors.accentText,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
+                  if (i == reached)
+                    Text(
+                      'Now',
+                      style: TextStyle(
+                        color: colors.accentText,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
       ],

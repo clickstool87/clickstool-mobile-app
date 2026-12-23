@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../core/api/api_client.dart';
 import '../core/session/session_store.dart';
+import '../core/theme/page_transitions.dart';
 import '../core/theme/dark_mode.dart';
 import '../features/auth/screens/launch_screen.dart';
 import '../features/auth/data/auth_repository.dart';
@@ -43,6 +44,8 @@ class ClicksoneApp extends StatelessWidget {
       theme: theme,
       darkTheme: darkTheme,
       themeMode: mode,
+      // Remembers where the finger touched, so pages can open out of it.
+      builder: (context, child) => TapOrigin.tracker(child!),
       home: testMode
           ? const LaunchScreen()
           : offlineMode

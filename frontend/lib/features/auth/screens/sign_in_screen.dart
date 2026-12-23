@@ -1,19 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../app/theme.dart';
-import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/session/session_store.dart';
+import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/auth_field.dart';
 import '../../../shared/widgets/brand_mark.dart';
 import '../../../shared/widgets/gradient_button.dart';
+import '../../../shared/widgets/motion.dart';
+import '../../../shared/widgets/press_feedback.dart';
 import '../data/auth_repository.dart';
 import '../data/firebase_auth_repository.dart' show GoogleSignInCanceled;
 import '../models/auth_session.dart';
 import 'forgot_password_screen.dart';
 import 'sign_up_screen.dart';
 import 'verify_email_screen.dart';
+import '../../../shared/widgets/app_back_button.dart';
 
 class SignInScreen extends StatefulWidget {
   const SignInScreen({
@@ -42,6 +46,22 @@ class _SignInScreenState extends State<SignInScreen> {
   bool _passwordVisible = false;
   bool _isSubmitting = false;
 
+  /// Sign In and Sign Up share this page: the tabs swap the fields in place.
+  bool _signUpMode = false;
+
+  /// True after the first tab change: the purple pill then slides over
+  /// from the other tab instead of just appearing.
+  bool _tabSwitched = false;
+
+  void _setSignUpMode(bool value) {
+    if (_signUpMode == value) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _signUpMode = value;
+      _tabSwitched = true;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -50,7 +70,12 @@ class _SignInScreenState extends State<SignInScreen> {
     }
     if (widget.confirmationMessage != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _showPendingMessage(widget.confirmationMessage!);
+        if (mounted) {
+          _showPendingMessage(
+            widget.confirmationMessage!,
+            tone: AlertTone.success,
+          );
+        }
       });
     }
   }
@@ -79,7 +104,10 @@ class _SignInScreenState extends State<SignInScreen> {
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (widget.authRepository == null) {
-      _showPendingMessage('Sign in is ready for backend integration.');
+      _showPendingMessage(
+        'Sign in is ready for backend integration.',
+        tone: AlertTone.info,
+      );
       return;
     }
     setState(() => _isSubmitting = true);
@@ -99,10 +127,10 @@ class _SignInScreenState extends State<SignInScreen> {
         // A new account that has not entered its email code yet.
         _openVerifyEmail(_emailController.text.trim().toLowerCase());
       } else {
-        _showPendingMessage(error.toString());
+        _showPendingMessage(friendlyError(error));
       }
     } on Exception catch (error) {
-      if (mounted) _showPendingMessage(error.toString());
+      if (mounted) _showPendingMessage(friendlyError(error));
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
@@ -124,7 +152,7 @@ class _SignInScreenState extends State<SignInScreen> {
     } on GoogleSignInCanceled {
       // The person closed Google's sheet: stay here, say nothing.
     } on ApiException catch (error) {
-      if (mounted) _showPendingMessage(error.toString());
+      if (mounted) _showPendingMessage(friendlyError(error));
     } on Exception {
       if (mounted) {
         _showPendingMessage('Google sign-in did not work. Please try again.');
@@ -134,18 +162,33 @@ class _SignInScreenState extends State<SignInScreen> {
     }
   }
 
+  /// Sign Up and Verify pop back to this screen and hand over the email and
+  /// any message, so the stack stays Launch -> Sign In.
+  void _backFromAuthFlow(String email, String? message) {
+    if (!mounted) return;
+    setState(() => _signUpMode = false);
+    _emailController.text = email;
+    _passwordController.clear();
+    if (message != null) {
+      _showPendingMessage(message, tone: AlertTone.success);
+    }
+  }
+
   void _openVerifyEmail(String email) {
-    Navigator.of(context).pushReplacement(
+    Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => VerifyEmailScreen(
           email: email,
           authRepository: widget.authRepository!,
           sessionStore: widget.sessionStore,
           onAuthenticated: widget.onAuthenticated,
-          notice:
-              'Please verify your email first. Enter your code or tap '
-              'Resend code.',
+          notice: widget.authRepository is VerifiesByLink
+              ? 'Please verify your email first. Open the link we emailed '
+                    'you, or tap Resend link.'
+              : 'Please verify your email first. Enter your code or tap '
+                    'Resend code.',
           codeJustSent: false,
+          onReturnToSignIn: _backFromAuthFlow,
         ),
       ),
     );
@@ -160,63 +203,89 @@ class _SignInScreenState extends State<SignInScreen> {
     );
   }
 
-  void _openSignUp() {
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        builder: (_) => SignUpScreen(
-          authRepository: widget.authRepository,
-          sessionStore: widget.sessionStore,
-          onAuthenticated: widget.onAuthenticated,
-        ),
-      ),
-    );
-  }
-
-  void _showPendingMessage(String message) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
+  void _showPendingMessage(
+    String message, {
+    AlertTone tone = AlertTone.error,
+  }) => showAppAlert(context, message, tone: tone);
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: ClicksoneColors.background,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.only(bottom: 24),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight - 24,
-                ),
+    // White status bar icons over the dark header.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: ClicksoneColors.background,
+        // The header runs up under the status bar and the white card runs
+        // down to the bottom edge; each adds that inset itself.
+        body: PopScope(
+          // Back from the Sign Up tab returns to Sign In first.
+          canPop: !_signUpMode,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _setSignUpMode(false);
+          },
+          child: CustomScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            slivers: [
+              SliverFillRemaining(
+                hasScrollBody: false,
                 child: Column(
                   children: [
-                    _Header(onBack: () => Navigator.of(context).maybePop()),
-                    _FormCard(
-                      formKey: _formKey,
-                      emailController: _emailController,
-                      passwordController: _passwordController,
-                      passwordVisible: _passwordVisible,
-                      onTogglePassword: () {
-                        setState(() => _passwordVisible = !_passwordVisible);
-                      },
-                      emailValidator: _validateEmail,
-                      passwordValidator: _validatePassword,
-                      onSubmit: _submit,
-                      isSubmitting: _isSubmitting,
-                      onSignUp: _openSignUp,
-                      onPending: _showPendingMessage,
-                      onGoogle: _signInWithGoogle,
-                      onForgotPassword: _openForgotPassword,
+                    _Header(
+                      signUp: _signUpMode,
+                      onBack: () => Navigator.of(context).maybePop(),
+                    ),
+                    Expanded(
+                      // The fields fade over while the tab pill slides.
+                      child: AnimatedSwitcher(
+                        duration: AppMotion.medium,
+                        switchInCurve: AppMotion.enter,
+                        switchOutCurve: AppMotion.exit,
+                        layoutBuilder: (current, previous) => Stack(
+                          alignment: Alignment.topCenter,
+                          children: [...previous, ?current],
+                        ),
+                        child: _signUpMode
+                            ? SignUpForm(
+                                key: const ValueKey('sign-up-form'),
+                                authRepository: widget.authRepository,
+                                sessionStore: widget.sessionStore,
+                                onAuthenticated: widget.onAuthenticated,
+                                onReturnToSignIn: _backFromAuthFlow,
+                                onSignIn: () => _setSignUpMode(false),
+                                top: _AuthTabs(
+                                  signUp: true,
+                                  slide: _tabSwitched,
+                                  onChanged: _setSignUpMode,
+                                ),
+                              )
+                            : _FormCard(
+                                key: const ValueKey('sign-in-form'),
+                                slideTabs: _tabSwitched,
+                                formKey: _formKey,
+                                emailController: _emailController,
+                                passwordController: _passwordController,
+                                passwordVisible: _passwordVisible,
+                                onTogglePassword: () {
+                                  setState(
+                                    () => _passwordVisible = !_passwordVisible,
+                                  );
+                                },
+                                emailValidator: _validateEmail,
+                                passwordValidator: _validatePassword,
+                                onSubmit: _submit,
+                                isSubmitting: _isSubmitting,
+                                onTabChanged: _setSignUpMode,
+                                onPending: _showPendingMessage,
+                                onGoogle: _signInWithGoogle,
+                                onForgotPassword: _openForgotPassword,
+                              ),
+                      ),
                     ),
                   ],
                 ),
               ),
-            );
-          },
+            ],
+          ),
         ),
       ),
     );
@@ -224,46 +293,53 @@ class _SignInScreenState extends State<SignInScreen> {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.onBack});
+  const _Header({required this.onBack, this.signUp = false});
 
   final VoidCallback onBack;
+  final bool signUp;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: ClicksoneColors.headerDecoration,
+      padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),
       child: SizedBox(
-        height: 205,
+        // Shorter on small phones.
+        height: (MediaQuery.sizeOf(context).height * 0.26).clamp(180.0, 225.0),
         child: Stack(
           children: [
             Positioned(
-              top: 4,
-              left: 8,
-              child: IconButton(
+              top: 8,
+              left: 16,
+              child: AppBackButton(
                 onPressed: onBack,
                 tooltip: 'Back to Launch',
-                icon: const Icon(AppIcons.back, color: Colors.white),
               ),
             ),
-            const Align(
-              alignment: Alignment(0, -0.24),
+            Align(
+              alignment: const Alignment(0, 0.05),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  BrandMark(compact: true),
-                  SizedBox(height: 14),
-                  Text(
-                    'Welcome back',
-                    style: TextStyle(
+                  const BrandMark(compact: true, emblem: true),
+                  const SizedBox(height: 14),
+                  WordReveal(
+                    signUp ? 'Create your account' : 'Welcome back',
+                    style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
-                  SizedBox(height: 5),
+                  const SizedBox(height: 5),
                   Text(
-                    'Sign in to your creative universe',
-                    style: TextStyle(color: Color(0xFFC5BFD2), fontSize: 10),
+                    signUp
+                        ? 'Join your creative universe'
+                        : 'Sign in to your creative universe',
+                    style: const TextStyle(
+                      color: Color(0xFFD9D3E6),
+                      fontSize: 14,
+                    ),
                   ),
                 ],
               ),
@@ -286,12 +362,15 @@ class _FormCard extends StatelessWidget {
     required this.passwordValidator,
     required this.onSubmit,
     required this.isSubmitting,
-    required this.onSignUp,
+    required this.onTabChanged,
     required this.onPending,
     required this.onGoogle,
     required this.onForgotPassword,
+    this.slideTabs = false,
+    super.key,
   });
 
+  final bool slideTabs;
   final GlobalKey<FormState> formKey;
   final TextEditingController emailController;
   final TextEditingController passwordController;
@@ -301,7 +380,7 @@ class _FormCard extends StatelessWidget {
   final String? Function(String?) passwordValidator;
   final VoidCallback onSubmit;
   final bool isSubmitting;
-  final VoidCallback onSignUp;
+  final ValueChanged<bool> onTabChanged;
   final ValueChanged<String> onPending;
   final VoidCallback onGoogle;
   final VoidCallback onForgotPassword;
@@ -310,18 +389,23 @@ class _FormCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(22, 18, 22, 30),
+      padding: EdgeInsets.fromLTRB(
+        24,
+        24,
+        24,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
       decoration: BoxDecoration(
         color: context.colors.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: Form(
         key: formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _AuthTabs(onSignUp: onSignUp),
-            const SizedBox(height: 18),
+            _AuthTabs(signUp: false, slide: slideTabs, onChanged: onTabChanged),
+            const SizedBox(height: 20),
             AuthField(
               controller: emailController,
               hintText: 'Email address',
@@ -329,7 +413,7 @@ class _FormCard extends StatelessWidget {
               keyboardType: TextInputType.emailAddress,
               validator: emailValidator,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             AuthField(
               controller: passwordController,
               hintText: 'Password',
@@ -343,7 +427,7 @@ class _FormCard extends StatelessWidget {
               child: TextButton(
                 onPressed: onForgotPassword,
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.only(top: 5),
+                  padding: const EdgeInsets.only(top: 10, bottom: 4),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
@@ -351,17 +435,19 @@ class _FormCard extends StatelessWidget {
                   'Forgot Password?',
                   style: TextStyle(
                     color: context.colors.accentText,
-                    fontSize: 9,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 14),
             GradientButton(
-              label: isSubmitting ? 'Signing in...' : 'Sign In',
+              label: isSubmitting ? 'Signing in' : 'Sign In',
+              loading: isSubmitting,
               onPressed: isSubmitting ? null : onSubmit,
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 18),
             Row(
               children: [
                 Expanded(
@@ -377,7 +463,7 @@ class _FormCard extends StatelessWidget {
                     'or continue with',
                     style: TextStyle(
                       color: context.colors.mutedText.withValues(alpha: 0.8),
-                      fontSize: 9,
+                      fontSize: 13,
                     ),
                   ),
                 ),
@@ -390,7 +476,7 @@ class _FormCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(
@@ -417,29 +503,80 @@ class _FormCard extends StatelessWidget {
 }
 
 class _AuthTabs extends StatelessWidget {
-  const _AuthTabs({required this.onSignUp});
+  const _AuthTabs({
+    required this.signUp,
+    required this.onChanged,
+    this.slide = false,
+  });
 
-  final VoidCallback onSignUp;
+  final bool signUp;
+
+  /// Slide the pill in from the other tab (after a tab change).
+  final bool slide;
+
+  /// Called with true for Sign Up, false for Sign In.
+  final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
+    final end = signUp ? 1.0 : 0.0;
+    final start = slide && !AppMotion.reduced(context) ? 1 - end : end;
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
         color: context.colors.isDark
             ? context.colors.surfaceMuted
             : const Color(0xFFF4F1FA),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: _TabButton(label: 'Sign In', active: true, onPressed: () {}),
-          ),
-          Expanded(
-            child: _TabButton(label: 'Sign Up', onPressed: onSignUp),
-          ),
-        ],
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: start, end: end),
+        duration: AppMotion.medium,
+        curve: AppMotion.enter,
+        builder: (context, t, _) => Stack(
+          children: [
+            Positioned.fill(
+              child: Align(
+                alignment: Alignment(-1 + 2 * t, 0),
+                child: FractionallySizedBox(
+                  widthFactor: 0.5,
+                  heightFactor: 1,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: ClicksoneColors.purple,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: [
+                        BoxShadow(
+                          color: ClicksoneColors.purple.withValues(alpha: 0.35),
+                          blurRadius: 8,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Row(
+              children: [
+                Expanded(
+                  child: _TabButton(
+                    label: 'Sign In',
+                    selected: 1 - t,
+                    onPressed: () => onChanged(false),
+                  ),
+                ),
+                Expanded(
+                  child: _TabButton(
+                    label: 'Sign Up',
+                    selected: t,
+                    onPressed: () => onChanged(true),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -449,25 +586,33 @@ class _TabButton extends StatelessWidget {
   const _TabButton({
     required this.label,
     required this.onPressed,
-    this.active = false,
+    required this.selected,
   });
 
   final String label;
   final VoidCallback onPressed;
-  final bool active;
+
+  /// 1 under the pill, 0 away from it; the text colour follows.
+  final double selected;
 
   @override
   Widget build(BuildContext context) {
     return TextButton(
-      onPressed: onPressed,
+      onPressed: withSelectHaptic(onPressed),
       style: TextButton.styleFrom(
-        backgroundColor: active ? ClicksoneColors.purple : Colors.transparent,
-        foregroundColor: active ? Colors.white : context.colors.mutedText,
-        minimumSize: const Size(0, 30),
+        foregroundColor: Color.lerp(
+          context.colors.mutedText,
+          Colors.white,
+          selected,
+        ),
+        minimumSize: const Size(0, 40),
         padding: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
-      child: Text(label, style: const TextStyle(fontSize: 10)),
+      child: Text(
+        label,
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      ),
     );
   }
 }
@@ -486,7 +631,7 @@ class _ProviderButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return OutlinedButton(
-      onPressed: onPressed,
+      onPressed: withTapHaptic(onPressed),
       style: OutlinedButton.styleFrom(
         backgroundColor: dark
             ? (context.colors.isDark
@@ -509,10 +654,10 @@ class _ProviderButton extends StatelessWidget {
                     ? context.colors.border
                     : const Color(0xFFE0DCE8)),
         ),
-        minimumSize: const Size(0, 31),
+        minimumSize: const Size(0, 46),
         padding: EdgeInsets.zero,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-        textStyle: const TextStyle(fontSize: 9, fontWeight: FontWeight.w600),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
       ),
       child: Text(label),
     );

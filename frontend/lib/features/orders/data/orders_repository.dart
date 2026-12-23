@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/firebase/cloud_user.dart';
 import '../../messages/data/firestore_messages_repository.dart';
+import '../../messages/data/messages_repository.dart';
 import '../../messages/models/app_notification.dart';
 import '../models/service_order.dart';
 
@@ -91,6 +92,14 @@ class FirestoreOrdersRepository implements OrdersRepository {
       'conversationId': '',
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
+      // Paid in the app: Apple/Google charged it and RevenueCat checked the
+      // receipt before the purchase returned, so no server is needed.
+      if (request.payment case final payment?) ...{
+        'paymentStatus': 'paid',
+        'paymentStore': payment.store,
+        'paymentProductId': payment.productId,
+        'paymentTransactionId': payment.transactionId,
+      },
     });
 
     String? conversationId;
@@ -136,20 +145,33 @@ class FirestoreOrdersRepository implements OrdersRepository {
 }
 
 /// Orders kept in memory on this phone, for when Firebase sign-in is not on.
-/// They disappear when the app restarts and are always labelled demo.
+/// They disappear when the app restarts and are always labelled demo. The
+/// order brief is still sent to the signed-in user's Clicks Team chat, so the
+/// team sees it and it is saved with the chat.
 class DemoOrdersRepository implements OrdersRepository {
-  DemoOrdersRepository({NotificationsController? notifications})
-    : _notifications = notifications;
+  DemoOrdersRepository({
+    NotificationsController? notifications,
+    MessagesRepository? Function()? messages,
+  }) : _notifications = notifications,
+       _messages = messages ?? (() => MessagesRepository.current);
 
   static final instance = DemoOrdersRepository();
 
   final NotificationsController? _notifications;
+  final MessagesRepository? Function() _messages;
   final _orders = <ServiceOrder>[];
   final _changes = StreamController<void>.broadcast();
   var _next = 1;
 
   @override
   bool get isDemo => true;
+
+  /// Logout: forgets this phone's demo orders so the next account starts
+  /// empty.
+  void clear() {
+    _orders.clear();
+    _changes.add(null);
+  }
 
   @override
   Stream<List<ServiceOrder>> watchMine() async* {
@@ -184,6 +206,7 @@ class DemoOrdersRepository implements OrdersRepository {
     );
     _orders.insert(0, order);
     _changes.add(null);
+    await _sendBrief(request);
     (_notifications ?? appNotifications).add(
       AppNotification(
         id: 'order-${order.id}',
@@ -197,6 +220,20 @@ class DemoOrdersRepository implements OrdersRepository {
       ),
     );
     return order;
+  }
+
+  /// Posts the order brief in the Clicks Team chat. The order is kept even
+  /// if this fails (offline, signed out).
+  Future<void> _sendBrief(OrderRequest request) async {
+    final messages = _messages();
+    if (messages == null) return;
+    try {
+      final chats = await messages.list();
+      final id = chats.isEmpty ? null : chats.first.id;
+      if (id != null) await messages.send(id, orderMessage(request));
+    } on Exception catch (error) {
+      debugPrint('Order brief not sent to chat: $error');
+    }
   }
 
   @override

@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import '../../../app/theme.dart';
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/page_transitions.dart';
+import '../../../shared/widgets/motion.dart';
 import '../data/services_data.dart';
 import '../data/services_repository.dart';
 import '../theme/service_colors.dart';
@@ -109,9 +111,12 @@ class _ServicesScreenState extends State<ServicesScreen>
     );
   }
 
-  void _open(ServiceModel service) {
-    Navigator.of(context, rootNavigator: true).push(
-      MaterialPageRoute(builder: (_) => ServiceDetailScreen(service: service)),
+  /// Opens the service out of [from]: the character card or the button.
+  void _open(ServiceModel service, BuildContext from) {
+    pushExpanded<void>(
+      from,
+      (_) => ServiceDetailScreen(service: service),
+      rootNavigator: true,
     );
   }
 
@@ -166,9 +171,11 @@ class _ServicesScreenState extends State<ServicesScreen>
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(40, 8, 40, 22),
-                  child: _ViewPackagesButton(
-                    color: glow,
-                    onPressed: () => _open(_selected),
+                  child: Builder(
+                    builder: (button) => _ViewPackagesButton(
+                      color: glow,
+                      onPressed: () => _open(_selected, button),
+                    ),
                   ),
                 ),
               ],
@@ -193,26 +200,43 @@ class _ServicesScreenState extends State<ServicesScreen>
                     _pageController.position.hasContentDimensions
                 ? _pageController.page ?? _page.toDouble()
                 : _page.toDouble();
-            // 0 for the centre card, 1 for its neighbours and beyond.
-            final distance = (current - page).abs().clamp(0.0, 1.0);
-            final scale = 1 - 0.3 * distance;
-            final opacity = 1 - 0.55 * distance;
+            // 0 for the centre card, 1 for its neighbours and beyond; the
+            // sign says which side the card is on.
+            final offset = (page - current).clamp(-1.5, 1.5);
+            final distance = offset.abs().clamp(0.0, 1.0);
+            final scale = 1 - 0.26 * distance;
+            final opacity = 1 - 0.5 * distance;
             final lift = (1 - distance) * math.sin(_float.value * math.pi) * -8;
+            // Side cards turn away like pages of an open book (the
+            // website's 3D orbit), the centre one faces the user.
+            final turn = Matrix4.identity()
+              ..setEntry(3, 2, 0.0014)
+              ..rotateY(-0.62 * offset.clamp(-1.0, 1.0))
+              ..rotateZ(0.04 * offset.clamp(-1.0, 1.0));
 
             return Opacity(
               opacity: opacity,
               child: Transform.translate(
-                offset: Offset(0, lift + 24 * distance),
-                child: Transform.scale(scale: scale, child: child),
+                offset: Offset(
+                  -18 * offset.clamp(-1.0, 1.0),
+                  lift + 26 * distance,
+                ),
+                child: Transform(
+                  transform: turn,
+                  alignment: Alignment.center,
+                  child: Transform.scale(scale: scale, child: child),
+                ),
               ),
             );
           },
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-            child: CharacterCard(
-              service: service,
-              focused: page == _page,
-              onTap: () => page == _page ? _open(service) : _goTo(page),
+            child: Builder(
+              builder: (card) => CharacterCard(
+                service: service,
+                focused: page == _page,
+                onTap: () => page == _page ? _open(service, card) : _goTo(page),
+              ),
             ),
           ),
         );
@@ -240,8 +264,9 @@ class _Header extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          Text(
+          WordReveal(
             'What We Do',
+            textAlign: TextAlign.center,
             style: TextStyle(
               color: context.colors.text,
               fontSize: 28,

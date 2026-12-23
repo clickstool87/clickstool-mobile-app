@@ -28,6 +28,16 @@ class FirestoreNotifications {
     _current?.stop();
     _current = FirestoreNotifications(FirebaseFirestore.instance, uid)
       ..listen(controller);
+    // Lets the team see the client's name in the CSR dashboard.
+    saveClientProfile(FirebaseFirestore.instance);
+  }
+
+  /// Logout: stops the signed-in user's listener and puts the labelled
+  /// sample notifications back, so the next account never sees this one's.
+  static void reset(NotificationsController controller) {
+    _current?.stop();
+    _current = null;
+    controller.disconnect();
   }
 
   CollectionReference<Map<String, dynamic>> get _collection =>

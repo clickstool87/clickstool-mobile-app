@@ -1,165 +1,251 @@
-import 'dart:convert';
-
+import 'package:clicksone_app/core/api/api_client.dart';
+import 'package:clicksone_app/core/firebase/cloud_account.dart';
+import 'package:clicksone_app/features/auth/data/auth_repository.dart';
+import 'package:clicksone_app/features/auth/data/firebase_auth_repository.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 
-import 'package:clicksone_app/core/api/api_client.dart';
-import 'package:clicksone_app/features/auth/data/firebase_auth_repository.dart';
-
+/// Firebase Authentication in memory: accounts by email.
 class FakeIdentity implements FirebaseIdentityClient {
+  final accounts = <String, ({String password, String name, bool verified})>{};
   final calls = <String>[];
-  FirebaseAuthException? signInError;
-  FirebaseAuthException? createError;
+  String? signedIn;
+  bool needsPassword = false;
 
-  @override
-  Future<String> createAccount(String email, String password) async {
-    calls.add('create');
-    if (createError != null) throw createError!;
-    return 'firebase-id-token-create';
-  }
-
-  @override
-  Future<String> signIn(String email, String password) async {
-    calls.add('signIn');
-    if (signInError != null) throw signInError!;
-    return 'firebase-id-token-signin';
-  }
-
-  @override
-  Future<String> signInWithGoogle() async {
-    calls.add('google');
-    return 'firebase-id-token-google';
-  }
-
-  @override
-  Future<void> deleteCurrentAccount() async => calls.add('delete');
-
-  @override
-  Future<void> signOut() async => calls.add('signOut');
-}
-
-const _user = {'id': 9, 'email': 'new@example.com', 'name': 'New'};
-
-({FirebaseAuthRepository repo, FakeIdentity identity, List<http.Request> sent})
-build(http.Response Function(http.Request) reply) {
-  final sent = <http.Request>[];
-  final client = MockClient((request) async {
-    sent.add(request);
-    return reply(request);
-  });
-  final identity = FakeIdentity();
-  final repo = FirebaseAuthRepository(
-    api: ApiClient(baseUrl: 'http://api', client: client),
-    identity: identity,
+  FirebaseAccount _account(String email) => FirebaseAccount(
+    uid: 'uid-$email',
+    email: email,
+    name: accounts[email]!.name,
+    verified: accounts[email]!.verified,
   );
-  return (repo: repo, identity: identity, sent: sent);
+
+  @override
+  Future<FirebaseAccount> createAccount(
+    String name,
+    String email,
+    String password,
+  ) async {
+    calls.add('create');
+    if (accounts.containsKey(email)) {
+      throw FirebaseAuthException(code: 'email-already-in-use');
+    }
+    accounts[email] = (password: password, name: name, verified: false);
+    signedIn = email;
+    calls.add('sendVerification');
+    return _account(email);
+  }
+
+  @override
+  Future<FirebaseAccount> signIn(String email, String password) async {
+    calls.add('signIn');
+    final account = accounts[email];
+    if (account == null || account.password != password) {
+      throw FirebaseAuthException(code: 'invalid-credential');
+    }
+    signedIn = email;
+    return _account(email);
+  }
+
+  @override
+  Future<FirebaseAccount> signInWithGoogle() async {
+    calls.add('google');
+    accounts.putIfAbsent(
+      'g@example.com',
+      () => (password: '', name: 'Google User', verified: true),
+    );
+    signedIn = 'g@example.com';
+    return _account('g@example.com');
+  }
+
+  void openLink(String email) {
+    final a = accounts[email]!;
+    accounts[email] = (password: a.password, name: a.name, verified: true);
+  }
+
+  @override
+  Future<bool> reloadVerified() async => accounts[signedIn]?.verified ?? false;
+
+  @override
+  String? get currentEmail => signedIn;
+
+  @override
+  FirebaseAccount? get currentAccount =>
+      signedIn == null ? null : _account(signedIn!);
+
+  @override
+  Future<void> sendVerificationEmail() async => calls.add('sendVerification');
+
+  @override
+  Future<void> sendPasswordReset(String email) async {
+    calls.add('reset:$email');
+    if (!accounts.containsKey(email)) {
+      throw FirebaseAuthException(code: 'user-not-found');
+    }
+  }
+
+  @override
+  Future<void> signOut() async {
+    calls.add('signOut');
+    signedIn = null;
+  }
+
+  @override
+  Future<void> deleteAccount({String? password}) async {
+    if (needsPassword && password == null) throw const PasswordNeeded();
+    if (password != null && accounts[signedIn]?.password != password) {
+      throw FirebaseAuthException(code: 'wrong-password');
+    }
+    accounts.remove(signedIn);
+    signedIn = null;
+  }
 }
 
 void main() {
-  test(
-    'Sign Up sends the Firebase ID token to FastAPI, then signs out',
-    () async {
-      final t = build(
-        (_) => http.Response(
-          jsonEncode({'message': 'ok', 'user': _user, 'code_sent': true}),
-          201,
-        ),
-      );
-      final result = await t.repo.signUp('New', 'new@example.com', 'Pass!2345');
-      expect(result.user.email, 'new@example.com');
-      final body = jsonDecode(t.sent.single.body) as Map<String, dynamic>;
-      expect(body['firebase_id_token'], 'firebase-id-token-create');
-      expect(t.identity.calls, ['create', 'signOut']);
-    },
-  );
+  late FakeIdentity identity;
+  late FirebaseAuthRepository repo;
 
-  test('A refused Sign Up deletes the new Firebase account', () async {
-    final t = build(
-      (_) => http.Response(jsonEncode({'detail': 'exists'}), 409),
-    );
+  setUp(() {
+    identity = FakeIdentity();
+    repo = FirebaseAuthRepository(identity: identity);
+  });
+
+  test('Everything goes to Firebase: no server is needed', () {
+    expect(repo, isA<VerifiesByLink>());
+  });
+
+  test('Sign Up creates the Firebase account and emails a link', () async {
+    final result = await repo.signUp('New', 'new@example.com', 'Pass!2345');
+    expect(result.user.email, 'new@example.com');
+    expect(result.message, contains('verification link'));
+    expect(identity.calls, ['create', 'sendVerification']);
+  });
+
+  test('Sign In waits for the link, then gives a Firebase session', () async {
+    await repo.signUp('New', 'new@example.com', 'Pass!2345');
+
+    // Not verified yet: 403 makes the app open Verify.
     await expectLater(
-      t.repo.signUp('New', 'new@example.com', 'Pass!2345'),
-      throwsA(isA<ApiException>()),
-    );
-    expect(t.identity.calls, ['create', 'delete', 'signOut']);
-  });
-
-  test('Google sign-in is swapped for a Clicksone session', () async {
-    final t = build(
-      (_) => http.Response(
-        jsonEncode({'access_token': 'clicksone-google', 'user': _user}),
-        200,
-      ),
-    );
-    final session = await t.repo.signInWithGoogle();
-    expect(session.accessToken, 'clicksone-google');
-    expect(t.sent.single.url.path, '/api/v1/auth/firebase/session');
-    final body = jsonDecode(t.sent.single.body) as Map<String, dynamic>;
-    expect(body['id_token'], 'firebase-id-token-google');
-    expect(t.identity.calls, ['google', 'signOut']);
-  });
-
-  test('A refused Google sign-in still signs out of Firebase', () async {
-    final t = build(
-      (_) => http.Response(jsonEncode({'detail': 'exists'}), 409),
-    );
-    await expectLater(t.repo.signInWithGoogle(), throwsA(isA<ApiException>()));
-    expect(t.identity.calls, ['google', 'signOut']);
-  });
-
-  test('Firebase Sign In is swapped for a Clicksone session', () async {
-    final t = build(
-      (_) => http.Response(
-        jsonEncode({'access_token': 'clicksone', 'user': _user}),
-        200,
-      ),
-    );
-    final session = await t.repo.signIn('new@example.com', 'Pass!2345');
-    expect(session.accessToken, 'clicksone');
-    expect(t.sent.single.url.path, '/api/v1/auth/firebase/session');
-    expect(t.identity.calls, ['signIn', 'signOut']);
-  });
-
-  test('Accounts not in Firebase fall back to the FastAPI password', () async {
-    final t = build(
-      (_) => http.Response(
-        jsonEncode({'access_token': 'legacy', 'user': _user}),
-        200,
-      ),
-    );
-    t.identity.signInError = FirebaseAuthException(code: 'invalid-credential');
-    final session = await t.repo.signIn('demo@clicksone.dev', 'Clicksone!123');
-    expect(session.accessToken, 'legacy');
-    expect(t.sent.single.url.path, '/api/v1/auth/login');
-  });
-
-  test('An unverified account surfaces 403 so the app opens Verify', () async {
-    final t = build(
-      (_) => http.Response(jsonEncode({'detail': 'verify'}), 403),
-    );
-    await expectLater(
-      t.repo.signIn('new@example.com', 'Pass!2345'),
+      repo.signIn('new@example.com', 'Pass!2345'),
       throwsA(isA<ApiException>().having((e) => e.statusCode, 'status', 403)),
     );
+    await expectLater(
+      repo.verifyEmail('new@example.com', ''),
+      throwsA(isA<ApiException>()),
+    );
+
+    identity.openLink('new@example.com');
+    expect(
+      await repo.verifyEmail('new@example.com', ''),
+      contains('You can now sign in'),
+    );
+
+    final session = await repo.signIn('new@example.com', 'Pass!2345');
+    expect(session.firebase, isTrue);
+    expect(session.accessToken, 'firebase:uid-new@example.com');
+    expect(session.user.name, 'New');
   });
 
-  test('Firebase sign-up errors read clearly', () async {
-    final t = build((_) => http.Response('{}', 500));
-    t.identity.createError = FirebaseAuthException(
-      code: 'email-already-in-use',
-    );
+  test('Wrong passwords and taken emails read clearly', () async {
+    await repo.signUp('New', 'new@example.com', 'Pass!2345');
     await expectLater(
-      t.repo.signUp('New', 'new@example.com', 'Pass!2345'),
+      repo.signIn('new@example.com', 'nope'),
       throwsA(
         isA<ApiException>().having(
           (e) => e.message,
           'message',
-          'An account with this email already exists.',
+          'Email or password is incorrect.',
         ),
       ),
     );
-    expect(t.sent, isEmpty);
+    await expectLater(
+      repo.signUp('Again', 'new@example.com', 'Pass!2345'),
+      throwsA(
+        isA<ApiException>().having(
+          (e) => e.message,
+          'message',
+          contains('already exists'),
+        ),
+      ),
+    );
+  });
+
+  test('Google sign-in gives a Firebase session', () async {
+    final session = await repo.signInWithGoogle();
+    expect(session.accessToken, 'firebase:uid-g@example.com');
+  });
+
+  test('Forgot Password is sent by Firebase and never says who has an '
+      'account', () async {
+    await repo.requestPasswordReset('nobody@example.com');
+    expect(identity.calls, ['reset:nobody@example.com']);
+  });
+
+  test('Delete Account asks for the password when Firebase needs it, then '
+      'the same email can sign up again', () async {
+    await repo.signUp('New', 'new@example.com', 'Pass!2345');
+    identity.openLink('new@example.com');
+    await repo.signIn('new@example.com', 'Pass!2345');
+
+    identity.needsPassword = true;
+    await expectLater(repo.deleteAccount(), throwsA(isA<PasswordNeeded>()));
+    await expectLater(
+      repo.deleteAccount(password: 'wrong'),
+      throwsA(isA<ApiException>()),
+    );
+    await repo.deleteAccount(password: 'Pass!2345');
+    expect(identity.accounts, isEmpty);
+
+    final again = await repo.signUp('Back', 'new@example.com', 'New!23456');
+    expect(again.user.email, 'new@example.com');
+  });
+
+  test('Deleting removes only that client\'s data from Firestore', () async {
+    final db = FakeFirebaseFirestore();
+    await db.collection('users').doc('u1').set({'name': 'Ali'});
+    await db
+        .collection('users')
+        .doc('u1')
+        .collection('notifications')
+        .doc('n1')
+        .set({'title': 'Hi'});
+    await db.collection('orders').doc('o1').set({'userId': 'u1'});
+    await db.collection('orders').doc('o2').set({'userId': 'u2'});
+    final chat = db.collection('conversations').doc('c1');
+    await chat.set({'userId': 'u1'});
+    await chat.collection('messages').doc('m1').set({
+      'text': 'Photo',
+      'attachment': {'id': 'a1', 'parts': 2},
+    });
+    await chat
+        .collection('attachments')
+        .doc('a1')
+        .collection('parts')
+        .doc('0')
+        .set({'senderId': 'u1'});
+    await chat
+        .collection('attachments')
+        .doc('a1')
+        .collection('parts')
+        .doc('1')
+        .set({'senderId': 'u1'});
+    await db.collection('conversations').doc('c2').set({'userId': 'u2'});
+
+    await deleteCloudData(db, 'u1');
+
+    expect((await db.collection('users').doc('u1').get()).exists, isFalse);
+    expect((await db.collection('users/u1/notifications').get()).docs, isEmpty);
+    expect((await db.collection('orders').get()).docs.single.id, 'o2');
+    expect((await db.collection('conversations').get()).docs.single.id, 'c2');
+    expect((await chat.collection('messages').get()).docs, isEmpty);
+    expect((await chat.collection('attachments/a1/parts').get()).docs, isEmpty);
+  });
+
+  test('Once the link is opened, the app signs straight in', () async {
+    await repo.signUp('New', 'new@example.com', 'Pass!2345');
+    expect(await repo.sessionIfVerified(), isNull);
+    identity.openLink('new@example.com');
+    final session = await repo.sessionIfVerified();
+    expect(session?.accessToken, 'firebase:uid-new@example.com');
   });
 }

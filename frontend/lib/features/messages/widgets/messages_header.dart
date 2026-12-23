@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../../core/icons/app_icons.dart';
+import '../../../shared/widgets/app_back_button.dart';
+import '../../../app/theme.dart';
 
 /// The purple header used by Messages, the chat and Notifications, so the
 /// three screens look like one feature.
@@ -19,39 +20,21 @@ class MessagesHeader extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: padding,
+      // Dark header with a straight bottom edge, as in Figma.
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF2F187A), Color(0xFF6732FF)],
-        ),
-        borderRadius: BorderRadius.vertical(bottom: Radius.circular(28)),
+        gradient: ClicksoneColors.pageHeaderGradient,
       ),
       child: child,
     );
   }
 }
 
-/// Round-cornered back button on the purple header.
+/// Back button on the purple header (the app-wide [AppBackButton]).
 class HeaderBackButton extends StatelessWidget {
   const HeaderBackButton({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white.withValues(alpha: 0.16),
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => Navigator.of(context).maybePop(),
-        child: const SizedBox(
-          width: 38,
-          height: 38,
-          child: Icon(AppIcons.back, color: Colors.white, size: 20),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const AppBackButton();
 }
 
 /// Fill for the Clicks Team avatar (white "C" on orange).

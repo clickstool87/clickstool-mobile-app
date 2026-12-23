@@ -9,6 +9,9 @@ from ..models import User
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
+# Emails of deleted or replaced accounts: deleted-<id>@accounts.clicksone.invalid
+RETIRED_EMAIL_DOMAIN = "@accounts.clicksone.invalid"
+
 
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
@@ -21,6 +24,8 @@ def get_current_user(
         user = db.scalar(select(User).where(User.id == int(subject)))
     except Exception:
         user = None
-    if user is None:
+    # A deleted (or replaced) account keeps an empty placeholder row; its old
+    # tokens must not open it.
+    if user is None or user.email.endswith(RETIRED_EMAIL_DOMAIN):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired token")
     return user

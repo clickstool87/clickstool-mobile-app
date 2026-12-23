@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/theme/page_transitions.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/icons/app_icons.dart';
@@ -9,6 +10,8 @@ import '../../services/data/services_data.dart';
 import '../data/orders_repository.dart';
 import '../models/service_order.dart';
 import 'order_detail_screen.dart';
+import '../../../shared/widgets/loading_dots.dart';
+import '../../../shared/widgets/motion.dart';
 
 /// The customer's orders, newest first, with their status.
 class MyOrdersScreen extends StatelessWidget {
@@ -23,8 +26,9 @@ class MyOrdersScreen extends StatelessWidget {
 
   void _open(BuildContext context, ServiceOrder order) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => OrderDetailScreen(
+      expandRoute<void>(
+        context,
+        (_) => OrderDetailScreen(
           orderId: order.id,
           initial: order,
           repository: repository,
@@ -69,7 +73,7 @@ class MyOrdersScreen extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            const WordReveal(
                               'My Orders',
                               style: TextStyle(
                                 color: Colors.white,
@@ -78,17 +82,24 @@ class MyOrdersScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 3),
-                            Text(
-                              active == null
-                                  ? 'Loading...'
-                                  : active == 0
-                                  ? 'No active orders'
-                                  : '$active active',
-                              style: const TextStyle(
+                            if (active == null)
+                              const LoadingDots(
                                 color: Color(0xFFE2DAFF),
-                                fontSize: 11,
+                                size: 5,
+                              )
+                            else
+                              CountUp(
+                                value: active,
+                                builder: (context, shown) => Text(
+                                  active == 0
+                                      ? 'No active orders'
+                                      : '$shown active',
+                                  style: const TextStyle(
+                                    color: Color(0xFFE2DAFF),
+                                    fontSize: 11,
+                                  ),
+                                ),
                               ),
-                            ),
                           ],
                         ),
                       ),
@@ -103,7 +114,11 @@ class MyOrdersScreen extends StatelessWidget {
                           body: 'Check your connection and try again.',
                         )
                       : orders == null
-                      ? const Center(child: CircularProgressIndicator())
+                      ? const SkeletonList(
+                          round: false,
+                          chip: true,
+                          label: 'Loading your orders',
+                        )
                       : orders.isEmpty
                       ? _Message(
                           icon: AppIcons.orders,
@@ -124,9 +139,12 @@ class MyOrdersScreen extends StatelessWidget {
                                   : const SizedBox.shrink();
                             }
                             final order = orders[index - 1];
-                            return OrderTile(
-                              order: order,
-                              onTap: () => _open(context, order),
+                            return FadeSlideIn(
+                              index: index - 1,
+                              child: OrderTile(
+                                order: order,
+                                onTap: () => _open(context, order),
+                              ),
                             );
                           },
                         ),

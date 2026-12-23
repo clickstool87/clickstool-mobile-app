@@ -1,13 +1,20 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/icons/app_icons.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/page_transitions.dart';
+import '../../../shared/widgets/motion.dart';
 import '../../messages/data/messages_repository.dart';
 import '../../messages/widgets/notification_bell.dart';
 import '../../profile/data/profile_repository.dart';
-import '../../profile/models/profile_service.dart';
-import '../../profile/screens/profile_screen.dart' show ProfileServiceRow;
+import '../../services/data/services_data.dart';
+import '../../services/models/service_model.dart';
+import '../../services/screens/service_detail_screen.dart';
 import '../services/assistant_service.dart';
 import '../widgets/apex_scene.dart';
 
@@ -32,36 +39,29 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final _searchController = TextEditingController();
+  final _scroll = ScrollController();
   final _apex = ApexSceneController();
   final AssistantService _assistant = const LocalAssistantService();
-  String _query = '';
-  List<ProfileService> _services = const [];
   String? _firstName;
-  bool _live = false;
-  String? _error;
+  bool _assistantOpen = false;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _loadGreeting();
   }
 
-  Future<void> _load() async {
+  Future<void> _loadGreeting() async {
+    final repository = widget.profileRepository;
+    if (repository == null) return;
     try {
-      final profileFuture = widget.profileRepository?.fetch();
-      final profile = profileFuture == null ? null : await profileFuture;
-      if (mounted) {
-        setState(() {
-          _services = profile?.services ?? demoProfileServices;
-          _live = profile != null;
-          final name = profile?.name.trim() ?? '';
-          _firstName = name.isEmpty ? null : name.split(RegExp(r'\s+')).first;
-          _error = null;
-        });
+      final profile = await repository.fetch();
+      final name = profile.name.trim();
+      if (mounted && name.isNotEmpty) {
+        setState(() => _firstName = name.split(RegExp(r'\s+')).first);
       }
-    } on Exception catch (error) {
-      if (mounted) setState(() => _error = error.toString());
+    } on Exception {
+      // The time-based greeting is available when the profile cannot load.
     }
   }
 
@@ -75,442 +75,472 @@ class _HomeScreenState extends State<HomeScreen> {
     return _firstName == null ? part : '$part, $_firstName';
   }
 
-  void _clearSearch() {
-    _searchController.clear();
-    setState(() => _query = '');
+  Future<void> _openAssistant() async {
+    if (_assistantOpen) return;
+    _assistantOpen = true;
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    try {
+      await _apex.openAI();
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        requestFocus: false,
+        useSafeArea: true,
+        backgroundColor: context.colors.surface,
+        barrierColor: Colors.black26,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (_) => _AssistantSheet(apex: _apex, service: _assistant),
+      );
+    } finally {
+      await _apex.closeAI();
+      _assistantOpen = false;
+    }
   }
 
-  Future<void> _openAssistant() async {
-    await _apex.openAI();
-    if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: context.colors.surface,
-      barrierColor: Colors.black38,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => _AssistantSheet(apex: _apex, service: _assistant),
+  /// The specialist's card flies out of their tile ([from]) to the middle
+  /// of the screen while the page behind blurs.
+  Future<void> _openSpecialist(
+    HomeSpecialist specialist,
+    BuildContext from,
+  ) async {
+    final service = servicesData.firstWhere(
+      (item) => item.characterName == specialist.name,
     );
-    await _apex.closeAI();
+    final tile = from.findRenderObject();
+    final screen = MediaQuery.sizeOf(context);
+    final start = tile is RenderBox && tile.hasSize
+        ? tile.localToGlobal(tile.size.center(Offset.zero)) -
+              screen.center(Offset.zero)
+        : Offset.zero;
+    final still = AppMotion.reduced(context);
+    await showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Close ${specialist.name} services',
+      barrierColor: Colors.transparent,
+      transitionDuration: Duration(milliseconds: still ? 150 : 520),
+      transitionBuilder: (context, animation, secondaryAnimation, child) =>
+          child,
+      pageBuilder: (context, animation, secondaryAnimation) {
+        final fly = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutBack,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            AnimatedBuilder(
+              animation: animation,
+              builder: (context, _) => BackdropFilter(
+                filter: ui.ImageFilter.blur(
+                  sigmaX: 12 * animation.value,
+                  sigmaY: 12 * animation.value,
+                ),
+                child: ColoredBox(
+                  color: Colors.black.withValues(alpha: 0.26 * animation.value),
+                ),
+              ),
+            ),
+            Center(
+              child: AnimatedBuilder(
+                animation: fly,
+                builder: (context, child) {
+                  final t = still ? 1.0 : fly.value;
+                  return Opacity(
+                    opacity: animation.value.clamp(0.0, 1.0),
+                    child: Transform.translate(
+                      offset: start * (1 - t),
+                      child: Transform.rotate(
+                        angle: 0.25 * (1 - t),
+                        child: Transform.scale(
+                          scale: 0.15 + 0.85 * t,
+                          child: child,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                child: _SpecialistPopup(
+                  specialist: specialist,
+                  service: service,
+                  onOpenServices: (button) {
+                    // The Service page grows out of the button.
+                    final route = expandRoute<void>(
+                      button,
+                      (_) => ServiceDetailScreen(service: service),
+                    );
+                    Navigator.of(context).pop();
+                    Navigator.of(this.context).push(route);
+                  },
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   @override
   void dispose() {
-    _searchController.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
-    final query = _query.trim().toLowerCase();
-    final services = _services
-        .where((service) => service.name.toLowerCase().contains(query))
-        .toList();
-    // White status bar icons on the dark header, in both modes.
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: colors.background,
-        body: CustomScrollView(
-          // Keep the compact demo service list built for accessibility and
-          // for the existing Home widget contract; the page remains scrollable.
-          cacheExtent: 10000,
-          slivers: [
-            SliverToBoxAdapter(
-              child: _HomeHeader(
-                greeting: _greeting,
-                messagesRepository: widget.messagesRepository,
-                search: _HeaderSearchField(
-                  controller: _searchController,
-                  onChanged: (value) => setState(() => _query = value),
-                  onClear: _clearSearch,
-                  onTap: _openAssistant,
+        backgroundColor: dark
+            ? context.colors.background
+            : const Color(0xFFF5F3FF),
+        body: LayoutBuilder(
+          builder: (context, viewport) {
+            // Leave room for the header and both portrait rows on short phones.
+            final topInset = MediaQuery.paddingOf(context).top;
+            final sceneHeight = math.min(
+              (viewport.maxWidth * 1.06).clamp(260.0, 430.0).toDouble(),
+              math.max(230.0, viewport.maxHeight - topInset - 296),
+            );
+            return ListView(
+              controller: _scroll,
+              padding: EdgeInsets.zero,
+              children: [
+                _HomeHeader(
+                  greeting: _greeting,
+                  messagesRepository: widget.messagesRepository,
                 ),
-              ),
-            ),
-            SliverToBoxAdapter(
-              child: SizedBox(height: 280, child: ApexScene(controller: _apex)),
-            ),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (_error != null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          _error!,
-                          style: TextStyle(color: colors.danger, fontSize: 12),
-                        ),
-                      ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Explore services',
-                            style: TextStyle(
-                              color: colors.text,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
+                SizedBox(
+                  key: const ValueKey('home-island'),
+                  height: sceneHeight,
+                  child: ApexScene(controller: _apex),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 14, 12, 16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      FadeSlideIn(
+                        index: 1,
+                        child: OutlinedButton.icon(
+                          key: const ValueKey('home-search'),
+                          onPressed: _openAssistant,
+                          style: OutlinedButton.styleFrom(
+                            alignment: Alignment.centerLeft,
+                            minimumSize: const Size.fromHeight(46),
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            backgroundColor: context.colors.surface,
+                            foregroundColor: context.colors.mutedText,
+                            side: BorderSide(
+                              color: dark
+                                  ? context.colors.primarySoft
+                                  : const Color(0xFFE2DCF3),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
                             ),
                           ),
-                        ),
-                        _Pill(
-                          label: '${services.length} available',
-                          color: colors.accentText,
-                          background: colors.primarySoft,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    Text(
-                      'Specialists',
-                      style: TextStyle(
-                        color: colors.text,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      height: 102,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: homeSpecialists.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 12),
-                        itemBuilder: (context, index) => _SpecialistAvatar(
-                          specialist: homeSpecialists[index],
+                          icon: Icon(
+                            AppIcons.search,
+                            size: 19,
+                            color: context.colors.accentText,
+                          ),
+                          label: const Text('Search services…'),
                         ),
                       ),
-                    ),
-                    if (!_live && _services.isNotEmpty) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        'DEMO DATA - sample services until you sign in.',
-                        style: TextStyle(
-                          color: colors.mutedText,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.4,
+                      const SizedBox(height: 14),
+                      Semantics(
+                        header: true,
+                        child: WordReveal(
+                          'Specialists',
+                          delay: const Duration(milliseconds: 200),
+                          style: TextStyle(
+                            color: context.colors.text,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      _SpecialistGrid(onTap: _openSpecialist),
                     ],
-                    const SizedBox(height: 14),
-                    if (_live && _services.isEmpty)
-                      const _EmptyState(
-                        icon: AppIcons.servicesOutline,
-                        title: 'No services yet',
-                        message:
-                            'Open the Services tab to explore what Clicksone offers.',
-                      )
-                    else if (services.isEmpty && _services.isNotEmpty)
-                      _EmptyState(
-                        title: 'No services match "${_query.trim()}".',
-                        message:
-                            'Try another name, or open the Services tab to browse all.',
-                      )
-                    else
-                      for (final service in services) ...[
-                        ProfileServiceRow(service: service),
-                        const SizedBox(height: 12),
-                      ],
-                  ],
+                  ),
                 ),
-              ),
-            ),
-          ],
+              ],
+            );
+          },
         ),
       ),
     );
   }
 }
 
-/// Dark navy header with a violet glow: greeting, "Clicks Studio", the
-/// notification bell and the service search.
 class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({
-    required this.greeting,
-    required this.search,
-    this.messagesRepository,
-  });
+  const _HomeHeader({required this.greeting, this.messagesRepository});
 
   final String greeting;
-  final Widget search;
   final MessagesRepository? messagesRepository;
 
   @override
-  Widget build(BuildContext context) {
-    final top = MediaQuery.paddingOf(context).top;
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(30)),
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF0B0918),
-              Color(0xFF17102F),
-              Color(0xFF2F187A),
-              Color(0xFF5426E0),
-            ],
-            stops: [0, 0.4, 0.78, 1],
-          ),
-        ),
-        child: Stack(
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: const BoxDecoration(
+      gradient: RadialGradient(
+        center: Alignment(0.45, -0.7),
+        radius: 1.35,
+        colors: [Color(0xFF60449B), Color(0xFF3A2870), Color(0xFF1A1236)],
+        stops: [0, 0.55, 1],
+      ),
+    ),
+    child: SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 11, 14, 13),
+        child: Row(
           children: [
-            // Soft violet glow behind the bell, as on the other dark screens.
-            Positioned(
-              top: -70,
-              right: -60,
-              child: IgnorePointer(
-                child: Container(
-                  width: 220,
-                  height: 220,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        const Color(0xFF7C46FF).withValues(alpha: 0.45),
-                        const Color(0xFF7C46FF).withValues(alpha: 0),
-                      ],
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  WordReveal(
+                    greeting,
+                    maxLines: 1,
+                    style: const TextStyle(
+                      color: Color(0xFFD8D1F7),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(20, top + 18, 20, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              greeting,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Color(0xFFCFC4FF),
-                                fontSize: 13,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            const Text(
-                              'Clicks Studio',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: 26,
-                                fontWeight: FontWeight.w800,
-                                height: 1.15,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.14),
-                          ),
-                        ),
-                        child: NotificationBell(
-                          messagesRepository: messagesRepository,
-                        ),
-                      ),
-                    ],
+                  const SizedBox(height: 3),
+                  _SlideInFromLeft(
+                    child: Image.asset(
+                      'assets/brand/logo-full.png',
+                      key: const ValueKey('home-wordmark'),
+                      semanticLabel: 'ClicksOne',
+                      height: 34,
+                      alignment: Alignment.centerLeft,
+                    ),
                   ),
-                  const SizedBox(height: 20),
-                  search,
                 ],
               ),
+            ),
+            const SizedBox(width: 12),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.12),
+              ),
+              child: NotificationBell(messagesRepository: messagesRepository),
             ),
           ],
         ),
       ),
-    );
-  }
-}
-
-class _HeaderSearchField extends StatelessWidget {
-  const _HeaderSearchField({
-    required this.controller,
-    required this.onChanged,
-    required this.onClear,
-    required this.onTap,
-  });
-
-  final TextEditingController controller;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onClear;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    const hint = Color(0xFFA9A0CC);
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(16),
-      borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
-    );
-    return TextField(
-      key: const ValueKey('home-search'),
-      controller: controller,
-      onTap: onTap,
-      onChanged: onChanged,
-      textInputAction: TextInputAction.search,
-      cursorColor: Colors.white,
-      style: const TextStyle(color: Colors.white, fontSize: 14),
-      decoration: InputDecoration(
-        filled: true,
-        fillColor: Colors.white.withValues(alpha: 0.10),
-        hintText: 'Search services...',
-        hintStyle: const TextStyle(color: hint, fontSize: 14),
-        prefixIcon: const Icon(AppIcons.search, color: hint, size: 21),
-        suffixIcon: ValueListenableBuilder<TextEditingValue>(
-          valueListenable: controller,
-          builder: (context, value, _) => value.text.isEmpty
-              ? const SizedBox.shrink()
-              : IconButton(
-                  tooltip: 'Clear search',
-                  onPressed: onClear,
-                  icon: const Icon(AppIcons.close, color: hint, size: 19),
-                ),
-        ),
-        contentPadding: const EdgeInsets.symmetric(vertical: 14),
-        border: border,
-        enabledBorder: border,
-        focusedBorder: border.copyWith(
-          borderSide: const BorderSide(color: Color(0xFF9E7BFF)),
-        ),
-      ),
-    );
-  }
-}
-
-class _Pill extends StatelessWidget {
-  const _Pill({
-    required this.label,
-    required this.color,
-    required this.background,
-  });
-
-  final String label;
-  final Color color;
-  final Color background;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-    decoration: BoxDecoration(
-      color: background,
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Text(
-      label,
-      style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700),
     ),
   );
 }
 
-/// Shown when a search finds nothing, or a new customer has no services yet.
-class _EmptyState extends StatelessWidget {
-  const _EmptyState({
-    required this.title,
-    required this.message,
-    this.icon = AppIcons.search,
+class _SpecialistGrid extends StatelessWidget {
+  const _SpecialistGrid({required this.onTap});
+
+  final void Function(HomeSpecialist specialist, BuildContext tile) onTap;
+
+  Widget _row(
+    BuildContext context,
+    List<HomeSpecialist> specialists,
+    int rowIndex,
+  ) {
+    final lastRow = specialists.length < 5;
+    return FadeSlideIn(
+      index: 3 + rowIndex,
+      child: Padding(
+        key: ValueKey('specialist-row-$rowIndex'),
+        padding: EdgeInsets.symmetric(horizontal: lastRow ? 10 : 0),
+        child: Row(
+          children: [
+            for (final (i, specialist) in specialists.indexed)
+              Expanded(
+                child: _TilePop(
+                  index: rowIndex * 5 + i,
+                  child: _SpecialistTile(
+                    specialist: specialist,
+                    onTap: (tile) => onTap(specialist, tile),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    key: const ValueKey('home-specialists'),
+    children: [
+      _row(context, homeSpecialists.sublist(0, 5), 0),
+      const SizedBox(height: 12),
+      _row(context, homeSpecialists.sublist(5, 10), 1),
+      const SizedBox(height: 12),
+      _row(context, homeSpecialists.sublist(10), 2),
+    ],
+  );
+}
+
+class _SpecialistTile extends StatelessWidget {
+  const _SpecialistTile({required this.specialist, required this.onTap});
+
+  final HomeSpecialist specialist;
+  final ValueChanged<BuildContext> onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: specialist.name,
+    hint: 'Open ${specialist.name} services',
+    child: InkWell(
+      key: ValueKey('home-specialist-${specialist.name}'),
+      onTap: () => onTap(context),
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 48, maxHeight: 48),
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: specialist.color, width: 2),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(2),
+                    child: ClipOval(
+                      child: Image.asset(
+                        specialist.asset,
+                        fit: BoxFit.cover,
+                        excludeFromSemantics: true,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              specialist.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: context.colors.text,
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _SpecialistPopup extends StatelessWidget {
+  const _SpecialistPopup({
+    required this.specialist,
+    required this.service,
+    required this.onOpenServices,
   });
 
-  final String title;
-  final String message;
-  final IconData icon;
+  final HomeSpecialist specialist;
+  final ServiceModel service;
+
+  /// Gets the button, so the Service page can grow out of it.
+  final ValueChanged<BuildContext> onOpenServices;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 12),
-      child: Column(
-        children: [
-          Icon(icon, color: colors.mutedText, size: 32),
-          const SizedBox(height: 10),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: colors.text,
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
+    return Material(
+      color: Colors.transparent,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 300),
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 24),
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1A0D24).withValues(alpha: 0.96),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: specialist.color, width: 1.5),
+            boxShadow: [
+              BoxShadow(
+                color: specialist.color.withValues(alpha: 0.35),
+                blurRadius: 28,
+                spreadRadius: 2,
+              ),
+            ],
           ),
-          const SizedBox(height: 4),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: colors.mutedText, fontSize: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Align(
+                alignment: Alignment.topRight,
+                child: IconButton(
+                  tooltip: 'Close',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: const Icon(Icons.close, color: Colors.white),
+                ),
+              ),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                // The character art is 2:3; show all of it, head to toe,
+                // as on the Services tab.
+                child: AspectRatio(
+                  aspectRatio: 2 / 3,
+                  child: Image.asset(
+                    service.characterImage!,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.topCenter,
+                    semanticLabel: '${specialist.name} artwork',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                service.title,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: colors.mutedText, fontSize: 13),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: Builder(
+                  builder: (button) => FilledButton(
+                    key: ValueKey('view-${specialist.name}-services'),
+                    onPressed: () => onOpenServices(button),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: specialist.color,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                    ),
+                    child: Text('View ${specialist.name} Services'),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
-}
-
-class _SpecialistAvatar extends StatelessWidget {
-  const _SpecialistAvatar({required this.specialist});
-
-  final HomeSpecialist specialist;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 66,
-    child: Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.all(2),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: specialist.color, width: 2),
-          ),
-          child: CircleAvatar(
-            radius: 24,
-            backgroundImage: AssetImage(specialist.asset),
-          ),
-        ),
-        const SizedBox(height: 4),
-        Text(
-          specialist.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: context.colors.text,
-            fontSize: 10,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        Text(
-          specialist.skill,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: context.colors.mutedText, fontSize: 9),
-        ),
-      ],
-    ),
-  );
 }
 
 class _AssistantSheet extends StatefulWidget {
@@ -524,6 +554,12 @@ class _AssistantSheet extends StatefulWidget {
 }
 
 class _AssistantSheetState extends State<_AssistantSheet> {
+  static const _presets = [
+    'I need a logo',
+    'Redesign my app',
+    'Instagram posts',
+  ];
+
   final _question = TextEditingController();
   AssistantReply? _reply;
   bool _busy = false;
@@ -534,14 +570,16 @@ class _AssistantSheetState extends State<_AssistantSheet> {
     super.dispose();
   }
 
-  Future<void> _send() async {
-    final question = _question.text.trim();
+  Future<void> _send(String input) async {
+    final question = input.trim();
     if (question.isEmpty || _busy) return;
+    FocusScope.of(context).unfocus();
     setState(() => _busy = true);
     await widget.apex.thinking();
     final reply = await widget.service.answer(question);
     if (!mounted) return;
     await widget.apex.answer();
+    if (!mounted) return;
     setState(() {
       _reply = reply;
       _busy = false;
@@ -552,83 +590,205 @@ class _AssistantSheetState extends State<_AssistantSheet> {
   @override
   Widget build(BuildContext context) {
     final reply = _reply;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        14,
-        16,
-        MediaQuery.viewInsetsOf(context).bottom + 16,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Ask Apex',
-              style: TextStyle(
-                color: context.colors.text,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: context.colors.primarySoft,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Text(
-                _busy
-                    ? 'Apex is thinking...'
-                    : reply?.text ??
-                          'Tell me what you need and I will match you with a specialist.',
-                style: TextStyle(color: context.colors.text, fontSize: 14),
-              ),
-            ),
-            if (reply != null && reply.matches.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final specialist in reply.matches)
-                    Chip(
-                      avatar: CircleAvatar(
-                        backgroundImage: AssetImage(specialist.asset),
-                      ),
-                      label: Text('${specialist.name} · ${specialist.skill}'),
-                    ),
-                ],
-              ),
-            ],
-            const SizedBox(height: 10),
-            Row(
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.46,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Expanded(
-                  child: TextField(
-                    controller: _question,
-                    onSubmitted: (_) => _send(),
-                    decoration: const InputDecoration(
-                      hintText: 'Describe your project',
+                Row(
+                  children: [
+                    const CircleAvatar(
+                      radius: 17,
+                      backgroundImage: AssetImage(
+                        'assets/apex_home/apex-portrait.jpg',
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Ask Apex',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Close'),
+                    ),
+                  ],
+                ),
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: context.colors.primarySoft,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                _busy
+                                    ? 'Apex is thinking…'
+                                    : reply?.text ??
+                                          'Tell me what you need and I’ll match you with a specialist.',
+                                style: TextStyle(color: context.colors.text),
+                              ),
+                            ),
+                          ),
+                        ),
+                        if (!_busy)
+                          Wrap(
+                            spacing: 6,
+                            children: [
+                              if (reply == null)
+                                for (final preset in _presets)
+                                  ActionChip(
+                                    label: Text(preset),
+                                    onPressed: () => _send(preset),
+                                  )
+                              else
+                                for (final specialist in reply.matches)
+                                  Chip(
+                                    avatar: CircleAvatar(
+                                      backgroundImage: AssetImage(
+                                        specialist.asset,
+                                      ),
+                                    ),
+                                    label: Text(
+                                      '${specialist.name} · ${specialist.skill}',
+                                    ),
+                                  ),
+                            ],
+                          ),
+                      ],
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: _busy ? null : _send,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: context.colors.primary,
-                  ),
-                  child: const Text('Ask'),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _question,
+                        onSubmitted: _send,
+                        textInputAction: TextInputAction.send,
+                        decoration: const InputDecoration(
+                          hintText: 'Describe your project',
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed: _busy ? null : () => _send(_question.text),
+                      child: const Text('Ask'),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
+}
+
+/// The logo glides in from the left as Home opens.
+class _SlideInFromLeft extends StatelessWidget {
+  const _SlideInFromLeft({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (AppMotion.reduced(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 700),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (context, t, child) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(-40 * (1 - t), 0),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// A specialist's portrait pops up out of nothing, one after another, with
+/// a little spin, when Home first opens.
+class _TilePop extends StatefulWidget {
+  const _TilePop({required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  @override
+  State<_TilePop> createState() => _TilePopState();
+}
+
+class _TilePopState extends State<_TilePop>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 560),
+  );
+  Timer? _delay;
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (AppMotion.reduced(context)) {
+      _controller.value = 1;
+    } else {
+      _delay = Timer(
+        Duration(milliseconds: 260 + 45 * widget.index),
+        _controller.forward,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _delay?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    child: widget.child,
+    builder: (context, child) {
+      final t = Curves.easeOutBack.transform(_controller.value);
+      return Opacity(
+        opacity: _controller.value,
+        child: Transform.rotate(
+          angle: -0.5 * (1 - t),
+          child: Transform.scale(scale: 0.3 + 0.7 * t, child: child),
+        ),
+      );
+    },
+  );
 }

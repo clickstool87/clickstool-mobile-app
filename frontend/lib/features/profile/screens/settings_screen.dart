@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../core/firebase/cloud_account.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/icons/app_icons.dart';
@@ -13,6 +15,10 @@ import '../../messages/models/conversation.dart';
 import '../../messages/screens/conversation_detail_screen.dart';
 import '../../messages/screens/notifications_screen.dart';
 import '../../messages/widgets/messages_header.dart';
+import '../../../shared/widgets/app_alert.dart';
+import '../../../shared/widgets/loading_dots.dart';
+import '../../../shared/widgets/press_feedback.dart';
+import '../../../shared/widgets/motion.dart';
 
 /// Full Settings page, opened from the gear on Profile.
 ///
@@ -28,6 +34,7 @@ class SettingsScreen extends StatelessWidget {
     this.messagesRepository,
     this.notifications,
     this.onSignOut,
+    this.onDeleteAccount,
     super.key,
   });
 
@@ -42,13 +49,19 @@ class SettingsScreen extends StatelessWidget {
   /// Clears the session; the app then shows the signed-out screen.
   final Future<void> Function()? onSignOut;
 
+  /// Deletes the account everywhere, then signs out.
+  final Future<void> Function({String? password})? onDeleteAccount;
+
   NotificationsController get _notifications =>
       notifications ?? appNotifications;
 
   void _openChangePassword(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ForgotPasswordScreen(authRepository: authRepository),
+        builder: (_) => ForgotPasswordScreen(
+          authRepository: authRepository,
+          changePassword: true,
+        ),
       ),
     );
   }
@@ -68,15 +81,25 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _openHelp(BuildContext context) async {
     final repository = messagesRepository!;
     final Conversation conversation;
+    // Show bouncing dots while the team chat is found.
+    final navigator = Navigator.of(context);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: LoadingView(label: 'Opening your team chat'),
+      ),
+    );
     try {
       final live = await repository.list();
+      navigator.pop();
       if (live.isEmpty) return;
       conversation = live.first;
     } on Exception catch (error) {
+      navigator.pop();
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(error.toString())));
+      showAppAlert(context, friendlyError(error));
       return;
     }
     if (!context.mounted) return;
@@ -115,6 +138,118 @@ class SettingsScreen extends StatelessWidget {
     await onSignOut!();
   }
 
+  /// Asks "Are you sure?", then deletes the account. On success the app
+  /// signs out and shows the welcome screen.
+  Future<void> _confirmDeleteAccount(BuildContext context) async {
+    final colors = context.colors;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete your account?'),
+        content: const Text(
+          'Are you sure you want to delete your account? Your profile, '
+          'orders, chats and files will be deleted permanently. This cannot '
+          'be undone.',
+        ),
+        actions: [
+          TextButton(
+            key: const ValueKey('cancel-delete-account'),
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('confirm-delete-account'),
+            style: FilledButton.styleFrom(backgroundColor: colors.danger),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    final navigator = Navigator.of(context);
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const PopScope(
+        canPop: false,
+        child: LoadingView(label: 'Deleting your account'),
+      ),
+    );
+    String? password;
+    while (true) {
+      try {
+        await onDeleteAccount!(password: password);
+        break;
+      } on PasswordNeeded {
+        // Firebase wants the password again before deleting.
+        navigator.pop();
+        if (!context.mounted) return;
+        password = await _askPassword(context);
+        if (password == null || !context.mounted) return;
+        showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => const PopScope(
+            canPop: false,
+            child: LoadingView(label: 'Deleting your account'),
+          ),
+        );
+      } on Exception catch (error) {
+        navigator.pop();
+        if (context.mounted) showAppAlert(context, friendlyError(error));
+        return;
+      }
+    }
+    // Signed out: close Settings and the loading view.
+    navigator.popUntil((route) => route.isFirst);
+  }
+
+  /// Asks for the password before deleting; null if the person cancels.
+  Future<String?> _askPassword(BuildContext context) {
+    final controller = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Enter your password'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('For your security, confirm it is you.'),
+            const SizedBox(height: 14),
+            TextField(
+              key: const ValueKey('delete-account-password'),
+              controller: controller,
+              obscureText: true,
+              autofocus: true,
+              decoration: const InputDecoration(hintText: 'Password'),
+              onSubmitted: (value) =>
+                  Navigator.pop(dialogContext, value.isEmpty ? null : value),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const ValueKey('delete-account-password-ok'),
+            style: FilledButton.styleFrom(
+              backgroundColor: context.colors.danger,
+            ),
+            onPressed: () => Navigator.pop(
+              dialogContext,
+              controller.text.isEmpty ? null : controller.text,
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -136,7 +271,7 @@ class SettingsScreen extends StatelessWidget {
                 children: [
                   HeaderBackButton(),
                   SizedBox(width: 14),
-                  Text(
+                  WordReveal(
                     'Settings',
                     style: TextStyle(
                       color: Colors.white,
@@ -151,7 +286,7 @@ class SettingsScreen extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+                children: staggered([
                   _AccountCard(name: name, email: email),
                   const SizedBox(height: 24),
                   const _SectionTitle('Account'),
@@ -207,7 +342,18 @@ class SettingsScreen extends StatelessWidget {
                         ? null
                         : () => _confirmLogout(context),
                   ),
-                ],
+                  if (onDeleteAccount != null) ...[
+                    const SizedBox(height: 10),
+                    _SettingsRow(
+                      key: const ValueKey('settings-delete-account'),
+                      icon: AppIcons.delete,
+                      title: 'Delete Account',
+                      subtitle: 'Permanently remove your account and data',
+                      destructive: true,
+                      onTap: () => _confirmDeleteAccount(context),
+                    ),
+                  ],
+                ]),
               ),
             ),
           ],
@@ -232,6 +378,7 @@ class _AccountCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(18),
+        border: colors.edgeBorder,
         boxShadow: [
           BoxShadow(
             color: colors.shadow,
@@ -317,10 +464,13 @@ class _SettingsRow extends StatelessWidget {
       opacity: enabled ? 1 : 0.5,
       child: Material(
         color: colors.surface,
-        borderRadius: BorderRadius.circular(16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: colors.edgeSide,
+        ),
         child: InkWell(
           borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
+          onTap: withSelectHaptic(onTap),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             child: Row(

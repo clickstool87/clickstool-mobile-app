@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../icons/app_icons.dart';
 import 'app_colors.dart';
 import 'theme_scope.dart';
+import '../../shared/widgets/press_feedback.dart';
 
 /// A plain switch: on = dark mode. Drop it anywhere, e.g. in a header.
 class DarkModeSwitch extends StatelessWidget {
@@ -34,10 +35,16 @@ class DarkModeTile extends StatelessWidget {
     final dark = controller.isDark(context);
     return Material(
       color: colors.surface,
-      borderRadius: BorderRadius.circular(16),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: colors.edgeSide,
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: () => controller.toggle(context),
+        onTap: () {
+          selectHaptic();
+          controller.toggle(context);
+        },
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Row(
@@ -49,10 +56,19 @@ class DarkModeTile extends StatelessWidget {
                   color: colors.primarySoft,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(
-                  dark ? AppIcons.darkMode : AppIcons.lightMode,
-                  color: colors.primary,
-                  size: 22,
+                // Sun turns into moon (and back) with a quarter turn.
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 320),
+                  transitionBuilder: (child, animation) => RotationTransition(
+                    turns: Tween(begin: -0.25, end: 0.0).animate(animation),
+                    child: FadeTransition(opacity: animation, child: child),
+                  ),
+                  child: Icon(
+                    dark ? AppIcons.darkMode : AppIcons.lightMode,
+                    key: ValueKey(dark),
+                    color: colors.primary,
+                    size: 22,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),

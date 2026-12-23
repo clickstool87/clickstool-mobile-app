@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import auth, messages, profile
+from .api import auth, messages, payments, profile
 from .core.config import get_settings
 
 settings = get_settings()
@@ -28,3 +28,4 @@ def versioned_health() -> dict[str, str]:
 app.include_router(auth.router, prefix="/api/v1")
 app.include_router(profile.router, prefix="/api/v1")
 app.include_router(messages.router, prefix="/api/v1")
+app.include_router(payments.router, prefix="/api/v1")
