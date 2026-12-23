@@ -331,6 +331,17 @@ class SettingsScreen extends StatelessWidget {
                         ? null
                         : () => _openHelp(context),
                   ),
+                  const SizedBox(height: 12),
+                  _SettingsRow(
+                    key: const ValueKey('settings-licences'),
+                    icon: AppIcons.info,
+                    title: 'Licences',
+                    subtitle: 'Open-source software used in the app',
+                    onTap: () => showLicensePage(
+                      context: context,
+                      applicationName: 'Clicksone',
+                    ),
+                  ),
                   const SizedBox(height: 22),
                   _SettingsRow(
                     key: const ValueKey('settings-logout'),
