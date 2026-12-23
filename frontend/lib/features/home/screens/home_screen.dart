@@ -559,11 +559,13 @@ class _SpecialistPopupState extends State<_SpecialistPopup> {
   Widget _artwork() {
     final controller = _videoController;
     final videoAvailable = controller != null && _videoReady && !_videoFailed;
+    final videoLoading = controller != null && !_videoReady && !_videoFailed;
     final aspectRatio = videoAvailable && controller.value.aspectRatio > 0
         ? controller.value.aspectRatio
         : 2 / 3;
-    // The character art is 2:3: shown whole, head to toe, until the video
-    // plays (as on the Services tab).
+    // The character art is 2:3 and remains the fallback only when no assigned
+    // video exists or video initialization fails. Do not show it while a clip
+    // is loading: that briefly exposes the Services artwork before the video.
     final fallback = Image.asset(
       widget.service.characterImage!,
       fit: BoxFit.cover,
@@ -579,20 +581,18 @@ class _SpecialistPopupState extends State<_SpecialistPopup> {
           aspectRatio: aspectRatio,
           child: videoAvailable
               ? VideoPlayer(controller)
-              : Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    fallback,
-                    if (controller != null && !_videoReady && !_videoFailed)
-                      const Center(
-                        child: SizedBox(
-                          width: 28,
-                          height: 28,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                      ),
-                  ],
-                ),
+              : videoLoading
+              ? const ColoredBox(
+                  color: Color(0xFF0F0A19),
+                  child: Center(
+                    child: SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ),
+                )
+              : Stack(fit: StackFit.expand, children: [fallback]),
         ),
       ),
     );
