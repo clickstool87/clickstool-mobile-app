@@ -34,7 +34,3 @@ frontend/.flutter-plugins-dependencies
 # SQLite WAL side files (local database)
 *.db-wal
 *.db-shm
-
-# Vercel (the CSR dashboard is built there from main; see vercel.json)
-.vercel/
-_flutter/

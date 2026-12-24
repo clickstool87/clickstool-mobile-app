@@ -4,7 +4,6 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:gal/gal.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart'
     show ImagePicker, ImageSource, XFile;
 import 'package:path_provider/path_provider.dart';
@@ -15,7 +14,6 @@ import '../../../core/theme/app_colors.dart';
 import '../../../shared/widgets/loading_dots.dart';
 import '../data/chat_attachments.dart';
 import '../models/conversation.dart';
-import 'attachment_download.dart';
 import 'message_reactions.dart';
 
 /// A photo or file the user picked, ready to send.
@@ -79,17 +77,16 @@ Future<PickedFiles> pickChatAttachments(
             _SourceTile(
               key: const ValueKey('attach-gallery'),
               icon: Icons.photo_library_outlined,
-              title: kIsWeb ? 'Photos' : 'Photo library',
+              title: 'Photo library',
               subtitle: 'Choose one or more, up to $limit',
               onTap: () => Navigator.pop(context, _Source.gallery),
             ),
-            if (!kIsWeb)
-              _SourceTile(
-                key: const ValueKey('attach-camera'),
-                icon: Icons.photo_camera_outlined,
-                title: 'Camera',
-                onTap: () => Navigator.pop(context, _Source.camera),
-              ),
+            _SourceTile(
+              key: const ValueKey('attach-camera'),
+              icon: Icons.photo_camera_outlined,
+              title: 'Camera',
+              onTap: () => Navigator.pop(context, _Source.camera),
+            ),
             _SourceTile(
               key: const ValueKey('attach-file'),
               icon: Icons.insert_drive_file_outlined,
@@ -543,7 +540,7 @@ class _SaveBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Tooltip(
-    message: kIsWeb ? 'Download' : 'Save to Photos',
+    message: 'Save to Photos',
     child: Material(
       color: Colors.black.withValues(alpha: 0.55),
       shape: const CircleBorder(),
@@ -612,16 +609,15 @@ class _PhotoViewer extends StatelessWidget {
       actions: [
         IconButton(
           key: const ValueKey('viewer-save'),
-          tooltip: kIsWeb ? 'Download' : 'Save to Photos',
+          tooltip: 'Save to Photos',
           icon: const Icon(Icons.download_rounded),
           onPressed: () => saveAttachment(context, attachment, bytes),
         ),
-        if (!kIsWeb)
-          IconButton(
-            tooltip: 'More',
-            icon: const Icon(Icons.more_horiz),
-            onPressed: () => showAttachmentActions(context, attachment, bytes),
-          ),
+        IconButton(
+          tooltip: 'More',
+          icon: const Icon(Icons.more_horiz),
+          onPressed: () => showAttachmentActions(context, attachment, bytes),
+        ),
       ],
     ),
     body: InteractiveViewer(
@@ -657,18 +653,14 @@ class ChatFileCard extends StatefulWidget {
 class _ChatFileCardState extends State<ChatFileCard> {
   bool _opening = false;
 
-  /// Web: downloads straight away. Phone: offers Download, Open or Share.
+  /// Offers Download, Open or Share.
   Future<void> _open() async {
     if (_opening || widget.pending) return;
     setState(() => _opening = true);
     try {
       final bytes = await widget.load();
       if (!mounted) return;
-      if (kIsWeb) {
-        await saveAttachment(context, widget.attachment, bytes);
-      } else {
-        await showAttachmentActions(context, widget.attachment, bytes);
-      }
+      await showAttachmentActions(context, widget.attachment, bytes);
     } on Object {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -739,8 +731,7 @@ class _ChatFileCardState extends State<ChatFileCard> {
                     Text(
                       widget.pending
                           ? 'Sending...'
-                          : '${widget.attachment.sizeLabel} · '
-                                '${kIsWeb ? 'Click to download' : 'Tap to download'}',
+                          : '${widget.attachment.sizeLabel} · Tap to download',
                       style: TextStyle(color: muted, fontSize: 11),
                     ),
                   ],
@@ -771,11 +762,6 @@ Future<void> shareAttachment(
   MessageAttachment attachment,
   Uint8List bytes,
 ) async {
-  if (kIsWeb) {
-    // The dashboard: straight to the browser's Downloads.
-    final safe = attachment.name.replaceAll(RegExp(r'[/\\:]'), '_');
-    return downloadBytes(bytes, safe, attachment.mime);
-  }
   final box = context.findRenderObject() as RenderBox?;
   final origin = box == null || !box.hasSize
       ? null
@@ -792,9 +778,9 @@ Future<void> shareAttachment(
   );
 }
 
-/// Saves a chat photo or file on this device and says where it went:
-/// the browser's Downloads (dashboard), the phone's Photos (a photo) or a
-/// folder the person picks, such as Downloads (a file).
+/// Saves a chat photo or file on this phone and says where it went: the
+/// phone's Photos (a photo) or a folder the person picks, such as
+/// Downloads (a file).
 Future<void> saveAttachment(
   BuildContext context,
   MessageAttachment attachment,
@@ -806,10 +792,7 @@ Future<void> saveAttachment(
       messenger?.showSnackBar(SnackBar(content: Text(text)));
   final safe = attachment.name.replaceAll(RegExp(r'[/\\:]'), '_');
   try {
-    if (kIsWeb) {
-      await downloadBytes(bytes, safe, attachment.mime);
-      say('Downloaded $safe');
-    } else if (attachment.isImage && !asFile) {
+    if (attachment.isImage && !asFile) {
       final name = safe.contains('.')
           ? safe.substring(0, safe.lastIndexOf('.'))
           : safe;
@@ -841,7 +824,6 @@ Future<void> showAttachmentActions(
   MessageAttachment attachment,
   Uint8List bytes,
 ) async {
-  if (kIsWeb) return saveAttachment(context, attachment, bytes);
   final choice = await showModalBottomSheet<String>(
     context: context,
     showDragHandle: true,
@@ -912,15 +894,6 @@ List<ReactionMenuAction> attachmentMenuActions(
     }
   }
 
-  if (kIsWeb) {
-    return [
-      ReactionMenuAction(
-        icon: Icons.download_rounded,
-        label: 'Download',
-        onTap: () => run((bytes) => saveAttachment(context, attachment, bytes)),
-      ),
-    ];
-  }
   return [
     if (attachment.isImage)
       ReactionMenuAction(

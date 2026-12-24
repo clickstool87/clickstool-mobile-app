@@ -1,9 +1,6 @@
 import 'dart:typed_data';
 
 import 'package:clicksone_app/core/theme/app_themes.dart';
-import 'package:clicksone_app/csr/data/csr_demo_repository.dart';
-import 'package:clicksone_app/csr/data/csr_models.dart';
-import 'package:clicksone_app/csr/data/csr_repository.dart';
 import 'package:clicksone_app/features/messages/data/chat_attachments.dart';
 import 'package:clicksone_app/features/messages/data/firestore_messages_repository.dart';
 import 'package:clicksone_app/features/messages/models/conversation.dart';
@@ -12,8 +9,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'csr_dashboard_test.dart' show openDemo;
 
 final _png = Uint8List.fromList(const [
   137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, //
@@ -77,9 +72,10 @@ void main() {
     expect(const PickedFiles([]).tooBigMessage, isNull);
   });
 
-  test('The team sends a photo that the client app can read', () async {
+  test('A photo the Clicks Team sends can be read in the app', () async {
     final db = FakeFirebaseFirestore();
-    await db.collection('conversations').doc('c1').set({
+    final chat = db.collection('conversations').doc('c1');
+    await chat.set({
       'userId': 'u1',
       'title': 'Logo design',
       'lastMessage': 'Hi',
@@ -88,65 +84,31 @@ void main() {
       'unreadForUser': 0,
     });
     FirestoreAttachmentStore.clearCache();
-    final csr = FirestoreCsrRepository(
+    // What the team sends: the bytes in parts, then a message pointing to them.
+    final (id, parts) = await FirestoreAttachmentStore(
       db,
-      const CsrMember(uid: 'csr-1', email: 'csr@example.com', name: 'CSR'),
-    );
-    final chat = (await csr.conversations().first).single;
-    await csr.sendAttachment(
-      chat,
-      name: 'concept.png',
-      mime: 'image/png',
-      bytes: _png,
-      isImage: true,
-    );
+    ).save('c1', 'team-1', _png);
+    await chat.collection('messages').add({
+      'senderId': 'team-1',
+      'senderRole': 'team',
+      'text': 'Photo',
+      'attachment': MessageAttachment(
+        id: id,
+        name: 'concept.png',
+        mime: 'image/png',
+        size: _png.length,
+        parts: parts,
+        isImage: true,
+      ).toMap(),
+      'createdAt': Timestamp.now(),
+    });
 
-    final conversation = await db.collection('conversations').doc('c1').get();
-    expect(conversation['lastMessage'], 'Sent a photo');
-    expect(conversation['lastSenderRole'], 'team');
-    expect(conversation['unreadForUser'], 1);
-
-    final message = (await csr.messages('c1').first).single;
-    expect(message.fromTeam, isTrue);
-    expect(message.attachment?.isImage, isTrue);
-    expect(message.visibleText, '');
-
-    // The client's app reads the same photo.
     FirestoreAttachmentStore.clearCache();
     final app = FirestoreMessagesRepository(db, 'u1');
     final detail = await app.detail('c1');
     final attachment = detail.messages.single.attachment!;
     expect(attachment.name, 'concept.png');
+    expect(attachment.isImage, isTrue);
     expect(await app.attachmentBytes('c1', attachment), _png);
-  });
-
-  testWidgets('A CSR sends a photo from the inbox and sees it in the chat', (
-    tester,
-  ) async {
-    final repository = await openDemo(tester);
-    await tester.tap(find.text('Inbox').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('chat-co1')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('reply-attach')), findsOneWidget);
-
-    final chat = (await repository.conversations().first).firstWhere(
-      (c) => c.id == 'co1',
-    );
-    await tester.runAsync(
-      () => repository.sendAttachment(
-        chat,
-        name: 'concept.png',
-        mime: 'image/png',
-        bytes: _png,
-        isImage: true,
-      ),
-    );
-    for (var i = 0; i < 5; i++) {
-      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    expect(find.byType(ChatPhoto), findsOneWidget);
-    expect(find.text('Photo'), findsNothing);
   });
 }

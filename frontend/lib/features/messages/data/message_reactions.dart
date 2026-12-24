@@ -1,5 +1,5 @@
-/// Emoji reactions on chat messages, shared by the app and the CSR
-/// dashboard. Each person has at most one reaction per message, stored on
+/// Emoji reactions on chat messages: the client's and the Clicks Team's.
+/// Each person has at most one reaction per message, stored on
 /// the message as `reactions: {uid: emoji}`.
 library;
 

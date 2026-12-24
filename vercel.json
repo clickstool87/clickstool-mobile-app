@@ -1,7 +1,0 @@
-{
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": null,
-  "installCommand": "git clone https://github.com/flutter/flutter.git --depth 1 -b 3.50.0 _flutter && _flutter/bin/flutter config --no-analytics && _flutter/bin/flutter --version",
-  "buildCommand": "cd frontend && ../_flutter/bin/flutter pub get && ../_flutter/bin/flutter build web --release -t lib/main_csr.dart --dart-define-from-file=csr_web.json --output build/csr_web",
-  "outputDirectory": "frontend/build/csr_web"
-}

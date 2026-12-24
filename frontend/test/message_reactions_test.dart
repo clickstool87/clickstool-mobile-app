@@ -1,6 +1,4 @@
 import 'package:clicksone_app/core/theme/app_themes.dart';
-import 'package:clicksone_app/csr/data/csr_models.dart';
-import 'package:clicksone_app/csr/data/csr_repository.dart';
 import 'package:clicksone_app/features/messages/data/firestore_messages_repository.dart';
 import 'package:clicksone_app/features/messages/data/message_reactions.dart';
 import 'package:clicksone_app/features/messages/models/conversation.dart';
@@ -10,8 +8,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'csr_dashboard_test.dart' show openDemo;
 
 const _demoChat = Conversation(
   name: 'Clicks Team',
@@ -49,22 +45,23 @@ void main() {
       'createdAt': Timestamp.now(),
     });
     final app = FirestoreMessagesRepository(db, 'u1');
-    final csr = FirestoreCsrRepository(
-      db,
-      const CsrMember(uid: 'csr-1', email: 'csr@example.com', name: 'CSR'),
-    );
+    // The team's reaction, as the team writes it.
+    Future<void> teamReacts(String? emoji) => chat
+        .collection('messages')
+        .doc('m1')
+        .update({'reactions.csr-1': emoji ?? FieldValue.delete()});
 
     await app.react('c1', 'm1', '👍');
-    await csr.react('c1', 'm1', '✅');
+    await teamReacts('✅');
     // A second reaction from the same person replaces the first.
     await app.react('c1', 'm1', '😊');
 
-    final seenByTeam = (await csr.messages('c1').first).single;
-    expect(seenByTeam.reactions, {'u1': '😊', 'csr-1': '✅'});
+    final seenByTeam = await chat.collection('messages').doc('m1').get();
+    expect(reactionsFrom(seenByTeam['reactions']), {'u1': '😊', 'csr-1': '✅'});
     final seenByClient = (await app.detail('c1')).messages.single;
     expect(seenByClient.reactions, {'u1': '😊', 'csr-1': '✅'});
 
-    await csr.react('c1', 'm1', null);
+    await teamReacts(null);
     expect((await app.detail('c1')).messages.single.reactions, {'u1': '😊'});
   });
 
@@ -103,24 +100,5 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('react-✅')));
     await tester.pumpAndSettle();
     expect(find.byType(ReactionChips), findsNothing);
-  });
-
-  testWidgets('In the dashboard, a CSR reacts with the react button', (
-    tester,
-  ) async {
-    final repository = await openDemo(tester);
-    await tester.tap(find.text('Inbox').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('chat-co1')));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.byTooltip('React').first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('react-🙏')));
-    await tester.pumpAndSettle();
-
-    expect(find.byType(ReactionChips), findsOneWidget);
-    final messages = await repository.messages('co1').first;
-    expect(messages.first.reactions, {'demo-csr': '🙏'});
   });
 }
