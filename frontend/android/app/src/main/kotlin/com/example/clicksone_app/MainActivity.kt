@@ -1,17 +1,31 @@
 package com.example.clicksone_app
 
+import android.content.Context
 import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.media.MediaFormat
 import android.os.Build
+import android.telephony.TelephonyManager
 import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.util.Locale
 
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // The client's country for the team's dashboard ("From"): the SIM's
+        // country, else the network's, else the phone's language setting.
+        // No permission is needed.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "clicksone.device/region")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "country") {
+                    result.success(runCatching { deviceCountry() }.getOrNull())
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "clicksone.apex_intro/video")
             .setMethodCallHandler { call, result ->
                 if (call.method == "supportsFullHd") {
@@ -25,6 +39,15 @@ class MainActivity : FlutterActivity() {
                     result.notImplemented()
                 }
             }
+    }
+
+    private fun deviceCountry(): String? {
+        val telephony = getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
+        return listOf(
+            telephony?.simCountryIso,
+            telephony?.networkCountryIso,
+            Locale.getDefault().country,
+        ).firstOrNull { !it.isNullOrBlank() && it.length == 2 }?.uppercase()
     }
 
     private fun supportsFullIntro(): Boolean {

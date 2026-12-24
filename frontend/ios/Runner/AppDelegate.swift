@@ -17,6 +17,22 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    // The country in Settings > General > Language & Region > Region, for the
+    // client's "From" in the team's dashboard. No permission is needed.
+    FlutterMethodChannel(
+      name: "clicksone.device/region",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    ).setMethodCallHandler { call, result in
+      guard call.method == "country" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      if #available(iOS 16, *) {
+        result(Locale.current.region?.identifier)
+      } else {
+        result(Locale.current.regionCode)
+      }
+    }
     let channel = FlutterMethodChannel(
       name: "clicksone.apex_intro/audio",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()

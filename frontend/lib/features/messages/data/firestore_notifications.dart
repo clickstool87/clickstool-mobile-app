@@ -28,7 +28,7 @@ class FirestoreNotifications {
     _current?.stop();
     _current = FirestoreNotifications(FirebaseFirestore.instance, uid)
       ..listen(controller);
-    // Lets the team see the client's name in the CSR dashboard.
+    // Lets the team see the client's name and country in the CSR dashboard.
     saveClientProfile(FirebaseFirestore.instance);
   }
 
