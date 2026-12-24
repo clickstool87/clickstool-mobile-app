@@ -46,6 +46,13 @@ Future<void> deleteCloudData(FirebaseFirestore db, String uid) async {
   for (final order in orders.docs) {
     await order.reference.delete();
   }
+  final offers = await db
+      .collection('offers')
+      .where('userId', isEqualTo: uid)
+      .get();
+  for (final offer in offers.docs) {
+    await offer.reference.delete();
+  }
   final profile = db.collection('users').doc(uid);
   final notifications = await profile.collection('notifications').get();
   for (final notification in notifications.docs) {

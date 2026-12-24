@@ -4,7 +4,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../orders/models/service_order.dart' show dateFrom;
 import '../models/conversation.dart';
+import '../models/chat_offer.dart';
 import 'chat_attachments.dart';
+import 'chat_offers.dart';
 import 'message_reactions.dart';
 import 'messages_repository.dart';
 import 'typing_status.dart';
@@ -17,7 +19,8 @@ class FirestoreMessagesRepository
         MessagesRepository,
         TypingStatus,
         AttachmentChat,
-        ReactsToMessages {
+        ReactsToMessages,
+        OfferChat {
   FirestoreMessagesRepository(this.db, this.uid)
     : _store = FirestoreAttachmentStore(db);
 
@@ -153,6 +156,26 @@ class FirestoreMessagesRepository
           .update({'reactions.$uid': emoji ?? FieldValue.delete()});
 
   @override
+  Stream<List<ChatOffer>> offers() => db
+      .collection('offers')
+      .where('userId', isEqualTo: uid)
+      .snapshots()
+      .map(
+        (snapshot) => [
+          for (final doc in snapshot.docs)
+            ChatOffer.fromMap(doc.id, doc.data()),
+        ],
+      );
+
+  @override
+  Future<void> answerOffer(ChatOffer offer, {required bool accept}) =>
+      db.collection('offers').doc(offer.id).update({
+        'status': accept ? 'accepted' : 'declined',
+        'respondedAt': FieldValue.serverTimestamp(),
+        'teamSeen': false,
+      });
+
+  @override
   Stream<void> get changes =>
       _conversations.where('userId', isEqualTo: uid).snapshots().map((_) {});
 
@@ -233,6 +256,7 @@ class FirestoreMessagesRepository
       senderName: fromTeam ? 'Clicks Team' : 'You',
       attachment: MessageAttachment.fromMap(data['attachment']),
       reactions: reactionsFrom(data['reactions']),
+      offerId: data['offerId'] as String?,
     );
   }
 }

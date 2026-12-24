@@ -12,6 +12,10 @@ import '../data/typing_status.dart';
 import '../models/conversation.dart';
 import '../widgets/chat_attachment_widgets.dart';
 import '../widgets/message_reactions.dart';
+import '../widgets/offer_card.dart';
+import '../widgets/offer_order_sheet.dart';
+import '../data/chat_offers.dart';
+import '../models/chat_offer.dart';
 import '../widgets/messages_header.dart';
 import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/loading_dots.dart';
@@ -31,7 +35,11 @@ class ChatMessage {
     this.pending = false,
     this.id,
     this.reactions = const {},
+    this.offerId,
   });
+
+  /// A custom offer from the Clicks Team this message carries.
+  final String? offerId;
 
   /// The message's id in the chat, when it has one (for reactions).
   final String? id;
@@ -67,6 +75,7 @@ class ChatMessage {
     loadAttachment: loadAttachment,
     pending: pending,
     reactions: reactions ?? this.reactions,
+    offerId: offerId,
   );
 }
 
@@ -138,6 +147,7 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
           .skip(1)
           .listen((_) => _load(), onError: (Object _) {});
       _watchTyping();
+      _watchOffers();
     } else {
       _messages = [...demoChatMessages];
       _firstSeen = _messages!.length;
@@ -145,6 +155,128 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
   }
 
   StreamSubscription<void>? _changes;
+
+  // The team's custom offers in this chat (Firestore chats only).
+  StreamSubscription<List<ChatOffer>>? _offersSub;
+  Map<String, ChatOffer> _offers = const {};
+  final _answering = <String>{};
+
+  void _watchOffers() {
+    final repository = widget.repository;
+    if (repository is! OfferChat) return;
+    _offersSub = (repository as OfferChat).offers().listen((offers) {
+      if (mounted) setState(() => _offers = {for (final o in offers) o.id: o});
+    }, onError: (Object _) {});
+  }
+
+  /// Accept or decline, after an "are you sure" so a slip does not count.
+  Future<void> _answerOffer(ChatOffer offer, {required bool accept}) async {
+    final repository = widget.repository;
+    if (repository is! OfferChat) return;
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(accept ? 'Accept this offer?' : 'Decline this offer?'),
+        content: Text(
+          accept
+              ? '${offer.serviceTitle} for ${offer.priceLabel}, '
+                    '${offer.deliveryLabel.toLowerCase()}. The Clicks Team '
+                    'will get started.'
+              : 'The Clicks Team will see that you declined '
+                    '${offer.serviceTitle}. You can still chat with them.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Not now'),
+          ),
+          FilledButton(
+            key: const ValueKey('offer-answer-confirm'),
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(accept ? 'Accept offer' : 'Decline offer'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    setState(() => _answering.add(offer.id));
+    try {
+      await (repository as OfferChat).answerOffer(offer, accept: accept);
+      if (mounted) {
+        showAppAlert(
+          context,
+          accept ? 'Offer accepted.' : 'Offer declined.',
+          tone: AlertTone.success,
+        );
+      }
+    } on Exception {
+      if (mounted) {
+        showAppAlert(context, 'Could not send your answer. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _answering.remove(offer.id));
+    }
+  }
+
+  Widget _offerMessage(ChatMessage message, ChatOffer? offer) {
+    final colors = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 6),
+            child: Text(
+              "Clicks Team · Here's your custom offer",
+              style: TextStyle(
+                color: colors.accentText,
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          if (offer == null)
+            _Bubble(message: message, myId: _myId)
+          else
+            OfferCard(
+              offer: offer,
+              maxWidth: MediaQuery.sizeOf(context).width * 0.86,
+              pendingLabel: 'Waiting for your answer',
+              busy: _answering.contains(offer.id),
+              actions: [
+                OutlinedButton(
+                  key: ValueKey('decline-${offer.id}'),
+                  onPressed: () => _answerOffer(offer, accept: false),
+                  child: const Text('Decline'),
+                ),
+                FilledButton(
+                  key: ValueKey('accept-${offer.id}'),
+                  onPressed: () => _answerOffer(offer, accept: true),
+                  child: const Text('Accept'),
+                ),
+              ],
+              doneActions: [
+                if (offer.status == OfferStatus.accepted)
+                  TextButton.icon(
+                    key: ValueKey('view-order-${offer.id}'),
+                    onPressed: () => showOfferOrder(context, offer),
+                    icon: const Icon(Icons.receipt_long_outlined, size: 18),
+                    label: const Text('View order'),
+                  ),
+              ],
+            ),
+          Padding(
+            padding: const EdgeInsets.only(left: 4, top: 4),
+            child: Text(
+              message.time,
+              style: TextStyle(color: colors.mutedText, fontSize: 9),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   /// How many messages were there when the chat opened; newer ones pop in.
   int _firstSeen = 1 << 30;
@@ -207,6 +339,7 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
           for (final m in detail.messages)
             ChatMessage(
               id: m.id,
+              offerId: m.offerId,
               reactions: m.reactions,
               text: m.body,
               time: formatChatTime(m.createdAt),
@@ -402,6 +535,7 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
   @override
   void dispose() {
     _changes?.cancel();
+    _offersSub?.cancel();
     _typingSub?.cancel();
     _typingClock?.cancel();
     _controller.removeListener(_onComposerChanged);
@@ -509,6 +643,10 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
         if (index == 0) return const _DayChip(label: 'Today');
         if (index > messages.length) return const _TypingBubble();
         final message = messages[index - 1];
+        final offerId = message.offerId;
+        if (offerId != null) {
+          return _offerMessage(message, _offers[offerId]);
+        }
         final canReact = !message.pending && (!_live || message.id != null);
         final bubble = _Bubble(
           message: message,

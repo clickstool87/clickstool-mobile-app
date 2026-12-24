@@ -49,10 +49,14 @@ class Message {
     this.source = 'user',
     this.attachment,
     this.reactions = const {},
+    this.offerId,
   });
 
   final String id;
   final String body;
+
+  /// A custom offer from the Clicks Team (`offers/{offerId}`).
+  final String? offerId;
 
   /// Emoji reactions by user id (one each).
   final Map<String, String> reactions;
