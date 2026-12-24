@@ -157,6 +157,65 @@ service cloud.firestore {
       }
     }
 
+    // ---------- Custom offers (sent by the team in a chat) ----------
+    // The team creates and withdraws them; the client accepts or declines
+    // an open one once, before it ends; the team marks answers as seen.
+    match /offers/{offerId} {
+      allow read: if isTeam()
+        || (signedIn() && resource.data.userId == request.auth.uid);
+      allow create: if isTeam()
+        && request.resource.data.keys().hasOnly([
+             'userId', 'conversationId', 'serviceId', 'serviceTitle',
+             'specialistName', 'description', 'price', 'currency',
+             'deliveryDays', 'revisions', 'includes', 'askRequirements',
+             'expiresAt', 'status', 'teamSeen', 'createdBy', 'createdAt'])
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.price is int
+        && request.resource.data.price >= 1
+        && request.resource.data.price <= 20000
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 1500
+        && conversation(request.resource.data.conversationId).userId
+             == request.resource.data.userId;
+      allow update: if
+        // Team: withdraw an open offer, or mark the client's answer as seen.
+        (isTeam()
+          && ((resource.data.status == 'pending'
+               && request.resource.data.status == 'withdrawn'
+               && request.resource.data.diff(resource.data).affectedKeys()
+                    .hasOnly(['status', 'updatedAt']))
+              || (request.resource.data.diff(resource.data).affectedKeys()
+                    .hasOnly(['teamSeen'])
+                  && request.resource.data.teamSeen == true)))
+        // Client: accept or decline their own open offer before it ends.
+        || (signedIn()
+          && resource.data.userId == request.auth.uid
+          && resource.data.status == 'pending'
+          && (resource.data.expiresAt == null
+              || request.time < resource.data.expiresAt)
+          && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['status', 'respondedAt', 'teamSeen'])
+          && request.resource.data.status in ['accepted', 'declined']
+          && request.resource.data.respondedAt == request.time
+          && request.resource.data.teamSeen == false);
+      // Delete Account: the client removes their own offers.
+      allow delete: if signedIn() && resource.data.userId == request.auth.uid;
+    }
+
+    // ---------- The team's saved quick replies ----------
+    match /teamQuickReplies/{replyId} {
+      allow read, delete: if isTeam();
+      allow create: if isTeam()
+        && request.resource.data.keys().hasOnly(['text', 'createdBy', 'createdAt'])
+        && request.resource.data.text is string
+        && request.resource.data.text.size() > 0
+        && request.resource.data.text.size() <= 1000
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+    }
+
     match /orders/{orderId} {
       allow read: if (signedIn() && resource.data.userId == request.auth.uid) || isTeam();
 
@@ -231,9 +290,14 @@ service cloud.firestore {
             && conversation(conversationId).userId == request.auth.uid)
           || isTeam();
         allow create: if signedIn()
-          && request.resource.data.keys().hasOnly(['senderId', 'senderRole', 'text', 'attachment', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['senderId', 'senderRole', 'text', 'attachment', 'offerId', 'createdAt'])
           && (!('attachment' in request.resource.data)
               || validAttachment(request.resource.data.attachment))
+          // Only the team's messages carry a custom offer.
+          && (!('offerId' in request.resource.data)
+              || (request.resource.data.senderRole == 'team'
+                  && request.resource.data.offerId is string
+                  && exists(/databases/$(database)/documents/offers/$(request.resource.data.offerId))))
           && request.resource.data.senderId == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() > 0
