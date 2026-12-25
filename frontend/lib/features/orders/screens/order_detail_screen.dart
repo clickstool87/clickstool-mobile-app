@@ -12,6 +12,7 @@ import '../../messages/screens/conversation_detail_screen.dart';
 import '../../messages/widgets/messages_header.dart';
 import '../data/orders_repository.dart';
 import '../models/service_order.dart';
+import 'order_payment_screen.dart';
 import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/loading_dots.dart';
 import '../../../shared/widgets/motion.dart';
@@ -200,7 +201,42 @@ class _OrderBody extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 14),
-        _Card(child: _Timeline(status: order.status)),
+        if (order.awaitsPayment) ...[
+          _Card(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  order.paymentRequested
+                      ? 'You asked for payment details. The Clicks Team will '
+                            'send them in the chat.'
+                      : 'The Clicks Team starts once your payment is '
+                            'confirmed.',
+                  style: TextStyle(
+                    color: colors.text,
+                    fontSize: 13,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton(
+                  key: const ValueKey('order-pay'),
+                  onPressed: () => openOrderPayment(
+                    context,
+                    orderId: order.id,
+                    initial: order,
+                    repository: repository,
+                  ),
+                  child: Text('Pay ${order.formattedPrice}'),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+        ],
+        _Card(
+          child: _Timeline(status: order.status, steps: order.steps),
+        ),
         const SizedBox(height: 14),
         _Card(
           child: Column(
@@ -366,9 +402,10 @@ class DemoOrdersNote extends StatelessWidget {
 }
 
 class _Timeline extends StatelessWidget {
-  const _Timeline({required this.status});
+  const _Timeline({required this.status, required this.steps});
 
   final OrderStatus status;
+  final List<OrderStatus> steps;
 
   @override
   Widget build(BuildContext context) {
@@ -387,7 +424,7 @@ class _Timeline extends StatelessWidget {
         ],
       );
     }
-    final reached = OrderStatus.steps.indexOf(status);
+    final reached = steps.indexOf(status);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -400,7 +437,7 @@ class _Timeline extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        for (final (i, step) in OrderStatus.steps.indexed)
+        for (final (i, step) in steps.indexed)
           FadeSlideIn(
             index: i,
             child: Padding(

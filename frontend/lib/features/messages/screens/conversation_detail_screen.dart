@@ -15,6 +15,8 @@ import '../widgets/message_reactions.dart';
 import '../widgets/offer_card.dart';
 import '../widgets/offer_order_sheet.dart';
 import '../data/chat_offers.dart';
+import '../../orders/models/service_order.dart';
+import '../../orders/screens/order_payment_screen.dart';
 import '../models/chat_offer.dart';
 import '../widgets/messages_header.dart';
 import '../../../shared/widgets/app_alert.dart';
@@ -159,6 +161,11 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
   // The team's custom offers in this chat (Firestore chats only).
   StreamSubscription<List<ChatOffer>>? _offersSub;
   Map<String, ChatOffer> _offers = const {};
+
+  // The orders accepted offers made, by offer id.
+  StreamSubscription<List<ServiceOrder>>? _ordersSub;
+  Map<String, ServiceOrder> _orders = const {};
+  bool _ordersLoaded = false;
   final _answering = <String>{};
 
   void _watchOffers() {
@@ -167,7 +174,45 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
     _offersSub = (repository as OfferChat).offers().listen((offers) {
       if (mounted) setState(() => _offers = {for (final o in offers) o.id: o});
     }, onError: (Object _) {});
+    _ordersSub = (repository as OfferChat).orders.watchMine().listen((orders) {
+      if (!mounted) return;
+      setState(() {
+        _orders = {for (final o in orders) o.id: o};
+        _ordersLoaded = true;
+      });
+    }, onError: (Object _) {});
   }
+
+  /// Opens the payment of an accepted offer's order.
+  Future<void> _payOffer(ChatOffer offer) async {
+    final repository = widget.repository;
+    if (repository is! OfferChat) return;
+    final chat = repository as OfferChat;
+    setState(() => _answering.add(offer.id));
+    try {
+      if (_orders[offer.id] == null) await chat.ensureOfferOrder(offer);
+      if (!mounted) return;
+      await openOrderPayment(
+        context,
+        orderId: offer.id,
+        initial: _orders[offer.id],
+        repository: chat.orders,
+      );
+    } on Exception {
+      if (mounted) {
+        showAppAlert(context, 'Could not open the payment. Please try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _answering.remove(offer.id));
+    }
+  }
+
+  /// The accepted offer is still to be paid. Offers accepted before orders
+  /// were made automatically have no order yet.
+  bool _offerAwaitsPayment(ChatOffer offer) =>
+      offer.status == OfferStatus.accepted &&
+      _ordersLoaded &&
+      (_orders[offer.id]?.awaitsPayment ?? true);
 
   /// Accept or decline, after an "are you sure" so a slip does not count.
   Future<void> _answerOffer(ChatOffer offer, {required bool accept}) async {
@@ -181,7 +226,7 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
           accept
               ? '${offer.serviceTitle} for ${offer.priceLabel}, '
                     '${offer.deliveryLabel.toLowerCase()}. The Clicks Team '
-                    'will get started.'
+                    'starts once your payment is confirmed.'
               : 'The Clicks Team will see that you declined '
                     '${offer.serviceTitle}. You can still chat with them.',
         ),
@@ -205,7 +250,9 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
       if (mounted) {
         showAppAlert(
           context,
-          accept ? 'Offer accepted.' : 'Offer declined.',
+          accept
+              ? 'Offer accepted. Your order is waiting for payment.'
+              : 'Offer declined.',
           tone: AlertTone.success,
         );
       }
@@ -260,9 +307,19 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
                 if (offer.status == OfferStatus.accepted)
                   TextButton.icon(
                     key: ValueKey('view-order-${offer.id}'),
-                    onPressed: () => showOfferOrder(context, offer),
+                    onPressed: () => showOfferOrder(
+                      context,
+                      offer,
+                      order: _orders[offer.id],
+                    ),
                     icon: const Icon(Icons.receipt_long_outlined, size: 18),
                     label: const Text('View order'),
+                  ),
+                if (_offerAwaitsPayment(offer))
+                  FilledButton(
+                    key: ValueKey('pay-${offer.id}'),
+                    onPressed: () => _payOffer(offer),
+                    child: Text('Pay ${offer.priceLabel}'),
                   ),
               ],
             ),
@@ -536,6 +593,7 @@ class _ConversationDetailScreenState extends State<ConversationDetailScreen> {
   void dispose() {
     _changes?.cancel();
     _offersSub?.cancel();
+    _ordersSub?.cancel();
     _typingSub?.cancel();
     _typingClock?.cancel();
     _controller.removeListener(_onComposerChanged);

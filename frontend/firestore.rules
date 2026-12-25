@@ -216,6 +216,37 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
     }
 
+    // The order for an accepted custom offer. It has the offer's id, so one
+    // offer makes one order, and its price and terms must be the offer's
+    // (getAfter: the client accepts the offer in the same write).
+    function validOfferOrder(orderId, order) {
+      let offer = getAfter(/databases/$(database)/documents/offers/$(orderId)).data;
+      return order.keys().hasOnly([
+             'userId', 'offerId', 'serviceId', 'serviceTitle',
+             'specialistName', 'packageId', 'packageName', 'packageDetails',
+             'price', 'currency', 'deliveryTime', 'revisions', 'requirements',
+             'status', 'paymentStatus', 'conversationId', 'createdAt',
+             'updatedAt'])
+        && order.offerId == orderId
+        && order.userId == request.auth.uid
+        && offer.userId == request.auth.uid
+        && offer.status == 'accepted'
+        && order.serviceId == offer.serviceId
+        && order.serviceTitle == offer.serviceTitle
+        && order.conversationId == offer.conversationId
+        && order.price == offer.price
+        && order.currency == offer.currency
+        && order.revisions == offer.revisions
+        && order.deliveryTime == string(offer.deliveryDays)
+             + (offer.deliveryDays == 1 ? ' day' : ' days')
+        && order.packageId == 'custom'
+        && order.requirements == ''
+        && order.status == 'awaiting_payment'
+        && order.paymentStatus == 'unpaid'
+        && order.createdAt == request.time
+        && order.updatedAt == request.time;
+    }
+
     match /orders/{orderId} {
       allow read: if (signedIn() && resource.data.userId == request.auth.uid) || isTeam();
 
@@ -246,10 +277,26 @@ service cloud.firestore {
                   .packages[request.resource.data.packageId].price
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
+      allow create: if signedIn()
+        && validOfferOrder(orderId, request.resource.data);
 
-      // The team moves the status along; the customer can only cancel a
-      // pending order or link its chat.
-      allow update: if isTeam()
+      // The team moves the status along, but an order awaiting payment only
+      // starts once it is marked as paid. The customer can cancel an order
+      // that has not started, link its chat, or ask to pay; never set "paid".
+      allow update: if (isTeam()
+          && (resource.data.status != 'awaiting_payment'
+              || request.resource.data.status in ['awaiting_payment', 'cancelled']
+              || request.resource.data.get('paymentStatus', '') == 'paid'))
+        || (signedIn()
+            && resource.data.userId == request.auth.uid
+            && resource.data.status == 'awaiting_payment'
+            && request.resource.data.updatedAt == request.time
+            && ((request.resource.data.status == 'cancelled'
+                 && onlyChanged(['status', 'updatedAt']))
+                || (resource.data.paymentStatus == 'unpaid'
+                    && request.resource.data.paymentStatus == 'requested'
+                    && request.resource.data.paymentRequestedAt == request.time
+                    && onlyChanged(['paymentStatus', 'paymentRequestedAt', 'updatedAt']))))
         || (signedIn()
             && resource.data.userId == request.auth.uid
             && resource.data.status == 'pending'

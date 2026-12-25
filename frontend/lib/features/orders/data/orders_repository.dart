@@ -8,6 +8,7 @@ import '../../messages/data/firestore_messages_repository.dart';
 import '../../messages/data/messages_repository.dart';
 import '../../messages/models/app_notification.dart';
 import '../models/service_order.dart';
+import 'offer_orders.dart';
 
 /// The customer's orders.
 ///
@@ -36,8 +37,11 @@ abstract interface class OrdersRepository {
   /// "Order placed" notification.
   Future<ServiceOrder> place(OrderRequest request);
 
-  /// Only while the order is still Pending.
+  /// Only before work has started.
   Future<void> cancel(String id);
+
+  /// Asks the team for payment details for an order awaiting payment.
+  Future<void> requestPayment(String id);
 }
 
 class FirestoreOrdersRepository implements OrdersRepository {
@@ -142,6 +146,10 @@ class FirestoreOrdersRepository implements OrdersRepository {
     'status': OrderStatus.cancelled.value,
     'updatedAt': FieldValue.serverTimestamp(),
   });
+
+  @override
+  Future<void> requestPayment(String id) =>
+      OfferOrders(db, uid).requestPayment(id);
 }
 
 /// Orders kept in memory on this phone, for when Firebase sign-in is not on.
@@ -243,6 +251,10 @@ class DemoOrdersRepository implements OrdersRepository {
     _orders[index] = _orders[index].copyWith(status: OrderStatus.cancelled);
     _changes.add(null);
   }
+
+  /// Custom offers need Firebase, so demo orders never wait for payment.
+  @override
+  Future<void> requestPayment(String id) async {}
 }
 
 /// The first chat message, so the team sees the brief right away.

@@ -4,6 +4,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../orders/models/service_order.dart' show dateFrom;
 import '../models/conversation.dart';
+import '../../orders/data/offer_orders.dart';
+import '../../orders/data/orders_repository.dart';
 import '../models/chat_offer.dart';
 import 'chat_attachments.dart';
 import 'chat_offers.dart';
@@ -169,11 +171,14 @@ class FirestoreMessagesRepository
 
   @override
   Future<void> answerOffer(ChatOffer offer, {required bool accept}) =>
-      db.collection('offers').doc(offer.id).update({
-        'status': accept ? 'accepted' : 'declined',
-        'respondedAt': FieldValue.serverTimestamp(),
-        'teamSeen': false,
-      });
+      OfferOrders(db, uid).answer(offer, accept: accept);
+
+  @override
+  Future<void> ensureOfferOrder(ChatOffer offer) =>
+      OfferOrders(db, uid).ensure(offer);
+
+  @override
+  OrdersRepository get orders => FirestoreOrdersRepository(db, uid);
 
   @override
   Stream<void> get changes =>

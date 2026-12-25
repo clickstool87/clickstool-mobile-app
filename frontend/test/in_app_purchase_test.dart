@@ -63,6 +63,9 @@ class _Orders implements OrdersRepository {
 
   @override
   Future<void> cancel(String id) async {}
+
+  @override
+  Future<void> requestPayment(String id) async {}
 }
 
 final service = servicesData.firstWhere((s) => s.id == 'branding-identity');
