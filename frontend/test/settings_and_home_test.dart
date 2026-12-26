@@ -64,7 +64,11 @@ void main() {
     );
     expect(
       videoAssetFor(homeSpecialists.firstWhere((item) => item.name == 'Knox')),
-      isNull,
+      'assets/character_videos/knox.MP4',
+    );
+    expect(
+      videoAssetFor(homeSpecialists.firstWhere((item) => item.name == 'Jacks')),
+      'assets/character_videos/jacks.mov',
     );
   });
 
