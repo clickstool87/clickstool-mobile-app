@@ -144,10 +144,10 @@ const characterVideoAssets = <String, String?>{
   'jinpark': 'assets/character_videos/jinpark.mp4',
   'nero': 'assets/character_videos/nero.mp4',
   'blaze': 'assets/character_videos/blaze.mp4',
-  'knox': null,
+  'knox': 'assets/character_videos/knox.MP4',
   'nova': 'assets/character_videos/nova_center_popup.mp4',
   'zora': 'assets/character_videos/zora.mp4',
-  'jacks': null,
+  'jacks': 'assets/character_videos/jacks.mov',
   'goldie': 'assets/character_videos/goldie.mp4',
 };
 
